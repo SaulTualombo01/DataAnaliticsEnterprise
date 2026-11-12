@@ -45,6 +45,9 @@ fuentes/activos persistidos y claves foráneas reales. Las pruebas unitarias com
 mantienen las verificaciones de proveedores ausentes/ambiguos y errores. La suite
 integrada comprueba permisos, aislamiento, revocación, migraciones, catálogo y sesiones.
 
-Quedan para el siguiente incremento el caso de uso público de alta/consulta de M1,
-descubrimiento PostgreSQL, contratos de sus respuestas y pantallas. Los contratos de
-autenticación y autorización se mantienen en los documentos adyacentes.
+M1-02 incorpora el caso de uso público de alta/consulta y campos mediante
+CatalogoApi, con comandos/DTO y permisos explícitos: consultar CatalogoApi.md.
+M1-03 incorpora descubrimiento PostgreSQL acotado y claves declaradas; consultar
+DescubrimientoPostgres.md. M1-04 añade dos rutas HTTP de consulta con sesión y permisos, sin escrituras;
+consultar CatalogoHttp.md. Las pantallas continúan pendientes. Los contratos
+de autenticación y autorización se mantienen en los documentos adyacentes.

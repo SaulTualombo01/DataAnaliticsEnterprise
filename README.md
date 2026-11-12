@@ -51,7 +51,8 @@ mvn -f .\DataAnaliticsEnterprise\pom.xml spring-boot:run
 
 El servidor escucha en `http://localhost:8080`. La variable de entorno `PORT`
 permite cambiar el puerto. Detener con `Ctrl+C`.
-Todavía no hay endpoints de negocio ni página de inicio: una petición a `/`
+M1 publica las consultas GET de activo y campos descritas en
+`docs/contratos/CatalogoHttp.md`. No hay página de inicio: una petición a `/`
 devuelve HTTP 401 sin sesión, aunque el servicio esté funcionando.
 
 ### Probar y empaquetar
@@ -61,6 +62,16 @@ Las pruebas unitarias no necesitan PostgreSQL:
 ```powershell
 mvn -f .\DataAnaliticsEnterprise\pom.xml verify
 ```
+
+Para preparar automáticamente plataforma y origen temporales con todos los fixtures:
+
+```powershell
+python .\tools\verificar_postgres.py
+```
+
+El mock local se inicia con `python .\tools\mock_catalogo.py`; ver su consumidor
+y escenarios en el contrato HTTP. El perfil manual siguiente requiere además preparar
+el origen sintético y sus variables TIC_SOURCE_FIXTURE_* según DescubrimientoPostgres.md.
 
 Las pruebas de integración crean datos ficticios. Ejecutarlas **solo en una base
 dedicada de pruebas**, configurando DB_URL, DB_USER y DB_PASSWORD para esa base:
@@ -107,10 +118,22 @@ checksums automáticamente. Detalles: `docs/contratos/IntegracionCatalogoTroncoC
 - Proveedor M1 de jerarquía real para autorización de fuentes y activos.
 - Autenticación local y evaluador RBAC común, sin acceso universal del administrador.
 
-El caso de uso público autorizado de alta/consulta, los conectores de
-descubrimiento, la edición/redescubrimiento versionado, TC13 y las pantallas
-continúan pendientes. No hay endpoints de negocio de catálogo. Su repositorio
-interno no sustituye la autorización del caso de uso. La base puede representar
+La interfaz Java `CatalogoApi` permite registrar metadatos iniciales, consultar
+el activo y listar sus campos con identidad y permisos verificados. Su contrato
+está en `docs/contratos/CatalogoApi.md`; los consumidores no importan internals.
+El alta recibe metadatos técnicos de una fuente ya registrada; no conecta al origen.
+`DescubrimientoPostgresApi` descubre tablas, columnas y claves declaradas en
+esquemas PostgreSQL autorizados, sin leer filas empresariales. Publica el lote
+con restricciones, versiones y auditoría. Acceso/configuración y límites:
+`docs/contratos/DescubrimientoPostgres.md`. `CatalogoApi.listarRestricciones`
+permite consultar las claves con permiso de diccionario.
+Otros conectores, la edición/redescubrimiento versionado, TC13 y las pantallas
+continúan pendientes. M1-04 publica GET `/api/v1/projects/{project_id}/assets/{asset_id}` y
+`/api/v1/projects/{project_id}/assets/{asset_id}/fields`, con sesión real y permisos.
+Campos exige metadata_version_id y ofrece paginación por versión; historial requiere
+su permiso adicional. OpenAPI, esquemas, ejemplos y mock: `docs/contratos/CatalogoHttp.md`.
+No se publican escrituras ni listado de fuentes en este incremento.
+El repositorio interno solo se usa detrás de los casos de uso autorizados. La base puede representar
 varias asignaciones, sin aprobar por sí misma múltiples roles/proyectos por cuenta.
 
 ### Autorización interna
