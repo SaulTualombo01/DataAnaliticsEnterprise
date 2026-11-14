@@ -1,7 +1,38 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## Interfaz web compartida (Q1)
+
+El contenedor React/TypeScript está en [Frontend](Frontend/README.md). Incluye
+navegación para M1–M4, lector de catálogo/diccionario y estados comunes. Desde
+Frontend, ejecutar `npm ci` y `npm run dev:demo` para la demostración explícita,
+o `npm run dev` para utilizar la sesión real y el proxy de API.
+
+La selección real de proyectos y la administración completa pertenecen a Q2.
+Consultar catálogo real requiere el backend de M1-04; la rama TC sola no publica
+esas rutas. Las vistas especializadas M2/M3/M4 siguen pendientes.
+
+[Contenedor y mocks Q1](docs/contratos/ContenedorWebQ1.md) documenta los límites.
+El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) prepara compilación,
+pruebas y verificación del frontend; su ejecución remota requiere publicar los cambios.
+
+## Contrato y mock TC13 (Q1)
+
+David Valencia es responsable técnico provisional de TC13. La base técnica
+[TC13 1.0.0](docs/contratos/tc13/TC13.md) incluye OpenAPI, JSON Schema, ejemplos y
+un mock local para lecturas acotadas, recibos y capturas sintéticas. La revisión
+de M2/M3/M4 sigue pendiente; no es un servicio de extracción empresarial real.
+Ejecutar `python tools/mock_tc13.py` desde este checkout. El workflow valida
+contratos y prueba el mock además de backend y frontend.
+
 ## Backend Spring Boot
+
+El primer bloque administrativo de Q2 incorpora ADMIN_EMPRESA y el ámbito
+ORGANIZATION: alta/consulta de empresas, designación/revocación por el sistema y
+alta/listado de proyectos dentro de la empresa autorizada. Contrato y límites:
+[Administración empresarial](docs/contratos/AdministracionEmpresa.md). V4 añade
+el sexto rol y seis permisos, sin cambiar las migraciones previas. El CRUD de
+cuentas, invitaciones, membresías/roles funcionales y sus pantallas sigue pendiente.
 
 El backend es un monolito modular con Spring Boot 4.1.2. La clase
 `org.dataanaliticsent.DataAnaliticsEnterprise` inicia la aplicación y detecta
@@ -103,6 +134,7 @@ el dominio, persistencia y proveedor de recursos específico de M1.
 - V1_2: alcances PROJECT/SOURCE/ASSET.
 - V2: catálogo M1 y claves foráneas de fuentes/activos sobre los alcances.
 - V3: credenciales locales protegidas y versión para revocar sesiones.
+- V4: administración empresarial, sexto rol y seis permisos nuevos;61 permisos en total.
 
 Usar una base dedicada por conjunto de migraciones. Una base exclusiva de TC que
 ya tiene V3 no dispone de V2: no reutilizarla para M1 ni activar migraciones fuera
@@ -127,14 +159,20 @@ esquemas PostgreSQL autorizados, sin leer filas empresariales. Publica el lote
 con restricciones, versiones y auditoría. Acceso/configuración y límites:
 `docs/contratos/DescubrimientoPostgres.md`. `CatalogoApi.listarRestricciones`
 permite consultar las claves con permiso de diccionario.
-Otros conectores, la edición/redescubrimiento versionado, TC13 y las pantallas
-continúan pendientes. M1-04 publica GET `/api/v1/projects/{project_id}/assets/{asset_id}` y
+Otros conectores, edición/redescubrimiento estable, TC13 real y pantallas de escritura
+continúan pendientes. El contenedor web compartido ya está incorporado. M1-04 publica GET `/api/v1/projects/{project_id}/assets/{asset_id}` y
 `/api/v1/projects/{project_id}/assets/{asset_id}/fields`, con sesión real y permisos.
 Campos exige metadata_version_id y ofrece paginación por versión; historial requiere
 su permiso adicional. OpenAPI, esquemas, ejemplos y mock: `docs/contratos/CatalogoHttp.md`.
 No se publican escrituras ni listado de fuentes en este incremento.
 El repositorio interno solo se usa detrás de los casos de uso autorizados. La base puede representar
-varias asignaciones, sin aprobar por sí misma múltiples roles/proyectos por cuenta.
+varias asignaciones; los servicios de membresías deberán aplicar un rol funcional por
+proyecto y participación dentro de la misma empresa, sin interpretar el esquema como concesión.
+
+V4 amplía la autorización a ORGANIZATION mediante designaciones explícitas de
+ADMIN_EMPRESA, sin convertirlas en asignaciones funcionales PROJECT. Las rutas
+administrativas nuevas utilizan tc.company.* y tc.company_administrators.*;
+los permisos de plataforma anteriores se conservan por compatibilidad del catálogo.
 
 ### Autorización interna
 
@@ -144,7 +182,7 @@ en cada evaluación, sin conservar privilegios en una caché o token local.
 El UUID del actor procede de `IdentidadActualApi` y la sesión verificada en
 servidor; la API de autorización no autentica por sí misma ni acepta peticiones HTTP.
 
-Se distinguen SELF, PLATFORM y PROJECT. El administrador global no hereda acceso
+Se distinguen SELF, PLATFORM, PROJECT y ORGANIZATION. El administrador global no hereda acceso
 a proyectos. Las funciones propias usan titularidad; los recursos SOURCE/ASSET
 usan el proveedor de M1 que resuelve su jerarquía real desde PostgreSQL.
 Sin proveedor, con pertenencia incoherente o con múltiples proveedores ambiguos,
@@ -155,7 +193,7 @@ lista vacía implica no mostrar datos. La comprobación de un recurso concreto
 no habilita listar todo el proyecto. Estados del recurso y reglas funcionales
 siguen siendo responsabilidad del caso de uso propietario.
 
-No se crean endpoints de negocio M1 ni endpoints para cambiar roles. Los cambios de roles/permisos deben realizarse
+No se publican escrituras HTTP de catálogo ni endpoints para cambiar la composición global de roles. Los cambios de roles/permisos deben realizarse
 mediante el futuro servicio administrativo autorizado y auditado. Las pruebas
 modifican fixtures SQL para comprobar que el evaluador refleja esos cambios.
 

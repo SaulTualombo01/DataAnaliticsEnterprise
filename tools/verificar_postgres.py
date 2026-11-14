@@ -51,7 +51,7 @@ try:
     run([pg/'pg_ctl.exe', '-D', cluster, '-l', cluster/'server.log', '-o', f'-h 127.0.0.1 -p {port}', '-w', 'start'], timeout=60)
     started = True
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
-        input=f"CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '{app_password}';\nCREATE DATABASE tic_model_test OWNER tic_test_app;\n", timeout=20)
+        input=f"CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '{app_password}';\nCREATE DATABASE tic_model_test OWNER tic_test_app;\nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;\n", timeout=20)
     reader_password = secrets.token_urlsafe(32)
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
         input=f"CREATE ROLE tic_origin_reader LOGIN NOSUPERUSER PASSWORD '{reader_password}';\nCREATE DATABASE tic_source_test OWNER tic_test_admin;\n", timeout=20)
@@ -64,6 +64,7 @@ try:
                     prefix+'USER':'tic_origin_reader', prefix+'PASSWORD':reader_password if ref=='FIXTURE' else secrets.token_urlsafe(32),
                     prefix+'SSLMODE':'disable'})
     env['DB_URL'] = f'jdbc:postgresql://127.0.0.1:{port}/tic_model_test'
+    env['DB_UPGRADE_URL'] = f'jdbc:postgresql://127.0.0.1:{port}/tic_upgrade_test'
     env['DB_USER'] = 'tic_test_app'
     env['DB_PASSWORD'] = app_password
     maven = os.environ.get('MAVEN_CMD') or shutil.which('mvn.cmd') or shutil.which('mvn') or r'C:\Program Files\Apache Software Foundation\apache-maven-3.9.10\bin\mvn.cmd'
