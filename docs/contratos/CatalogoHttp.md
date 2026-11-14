@@ -1,7 +1,9 @@
 # Consultas HTTP de catálogo — M1-04
 
+> Base técnica v1.0.0 adoptada por David el 13-11-2026. Las versiones anteriores quedan en archive. La implementación real y la aceptación de otros módulos son estados separados. Véase Decisiones_Contratos_v1.md.
+
 Este incremento implementa dos consultas REST sobre CatalogoApi. El contrato del
-backend es catalogo-http.openapi.json (OpenAPI 3.1.1, versión 0.3.0); los esquemas
+backend es catalogo-http.openapi.json (OpenAPI 3.1.1, versión 1.0.0); los esquemas
 autocontenidos están en catalogo-http.schema.json y los ejemplos en
 mocks/catalogo.examples.json. No modifica el candidato 0.2.0 conservado en TIC ni
 presume aprobación colectiva del equipo.
@@ -74,7 +76,7 @@ este incremento no promete un limitador general de consultas ni respuestas429.
   paginación, orden del diccionario y ocultación de recursos del candidato 0.2.0.
 - La seguridad provisional tic_session se sustituye por TICSESSION, mecanismo
   confirmado por David e implementado en el tronco común.
-- El contrato0.3.0 describe solo las dos consultas implementadas. El listado de
+- El contrato1.0.0 describe solo las dos consultas implementadas. El listado de
   fuentes, escrituras y pantallas no se consideran disponibles.
 - Se incluye status de campo y se conserva native_type íntegro, sin aplicar el
   límite propuesto de200 caracteres que el dominio/persistencia no imponían.

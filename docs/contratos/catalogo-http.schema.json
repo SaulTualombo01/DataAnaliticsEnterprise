@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tic:m1:consultas-http:0.3.0",
+  "$id": "urn:tic:m1:consultas-http:1.0.0",
   "$defs": {
     "AssetRead": {
       "type": "object",

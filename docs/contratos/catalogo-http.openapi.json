@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "M1 consultas HTTP implementadas",
-    "version": "0.3.0",
-    "description": "Subconjunto implementado de detalle/campos. Derivado del candidato 0.2.0, con sesión TICSESSION confirmada. No incluye listado de fuentes ni escrituras."
+    "version": "1.0.0",
+    "description": "Base técnica de intercambio M1 adoptada por David el 13-11-2026. Detalle y campos implementados, con sesión TICSESSION. No incluye CRUD, listado de fuentes ni lectura de contenido TC13. La aceptación de otros responsables no se presume."
   },
   "servers": [
     {
@@ -177,7 +177,8 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     },
     "/projects/{project_id}/assets/{asset_id}/fields": {
@@ -385,7 +386,8 @@
               }
             }
           }
-        }
+        },
+        "x-implementation-status": "implemented"
       }
     }
   },
@@ -799,5 +801,6 @@
         "name": "TICSESSION"
       }
     }
-  }
+  },
+  "x-contract-status": "technical-baseline"
 }
