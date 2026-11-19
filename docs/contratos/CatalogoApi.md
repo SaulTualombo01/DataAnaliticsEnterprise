@@ -1,8 +1,8 @@
 # API Java pública del catálogo — M1-02
 
-`org.dataanaliticsent.catalogo.CatalogoApi` es la entrada autorizada al módulo
+`org.dataanaliticsent.Catalogo.CatalogoApi` es la entrada autorizada al módulo
 en el monolito. Sus comandos y respuestas son records públicos propios, sin tipos
-de `catalogo.internal`, de JDBC o de Spring en las firmas. Los otros módulos deben
+de `Catalogo.internal`, de JDBC o de Spring en las firmas. Los otros módulos deben
 inyectar esta interfaz y usar sus DTO, sin acceder al repositorio o al dominio interno.
 
 ## Operaciones y permisos

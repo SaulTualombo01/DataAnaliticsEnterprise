@@ -39,6 +39,11 @@ El backend es un monolito modular con Spring Boot 4.1.2. La clase
 los componentes de los módulos que se añadan bajo `org.dataanaliticsent`.
 El código, las pruebas y los recursos conservan sus rutas en `Backend/src/`.
 
+M1 está agrupado en `org.dataanaliticsent.Catalogo`, con las capas internas
+`aplicacion`, `dominio`, `infraestructura` y `presentacion`. La clase principal
+permanece en el paquete padre. Ver [estructura de M1](docs/Refactor_M1_Catalogo.md)
+para los imports públicos, las pruebas y la integración con TC.
+
 ### Requisitos
 
 - Maven 3.6.3 o superior.
