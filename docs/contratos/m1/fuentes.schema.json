@@ -22,6 +22,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200
+        },
+        "sslmode": {
+          "enum": [
+            "verify-full",
+            "disable"
+          ],
+          "description": "Omitir usa verify-full. disable solo localhost/127.0.0.1 con opt-in del servidor."
         }
       },
       "required": [

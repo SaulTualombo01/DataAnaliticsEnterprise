@@ -1,0 +1,58 @@
+{
+  "store": {
+    "schema": "StoreCredentials",
+    "body": {
+      "expected_revision": 0,
+      "expected_credential_revision": null,
+      "username": "lector_ejemplo",
+      "password": "valor-sintetico-solo-ejemplo",
+      "reason": "Registrar material explícito"
+    }
+  },
+  "change": {
+    "schema": "ChangeCredentials",
+    "body": {
+      "expected_revision": 2,
+      "expected_credential_revision": 1,
+      "reason": "Revocar acceso al origen"
+    }
+  },
+  "test": {
+    "schema": "TestConnection",
+    "body": {
+      "expected_revision": 2
+    }
+  },
+  "credential": {
+    "schema": "CredentialResponse",
+    "body": {
+      "data": {
+        "source_id": "e2dc4d91-a1c6-450d-bde6-6662dc219f21",
+        "project_id": "8030dd3f-c346-4d69-8e4b-a8f38f7ec513",
+        "source_revision": 1,
+        "credential_revision": 1,
+        "status": "active",
+        "configured": true
+      },
+      "meta": {
+        "request_id": "b11ee6e4-83a3-4987-8b2b-a3b632be7b52"
+      }
+    }
+  },
+  "connection": {
+    "schema": "ConnectionResponse",
+    "body": {
+      "data": {
+        "source_id": "e2dc4d91-a1c6-450d-bde6-6662dc219f21",
+        "project_id": "8030dd3f-c346-4d69-8e4b-a8f38f7ec513",
+        "source_revision": 2,
+        "code": "success",
+        "duration_ms": 10,
+        "checked_at": "2026-11-20T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "b11ee6e4-83a3-4987-8b2b-a3b632be7b52"
+      }
+    }
+  }
+}

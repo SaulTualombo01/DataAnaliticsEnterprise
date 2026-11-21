@@ -12,5 +12,7 @@ public interface RepositorioFuentes {
     Optional<Registro> buscar(UUID proyecto,UUID fuente,boolean bloquear);
     List<Registro> listar(UUID proyecto,List<AlcanceAutorizado> alcances,String estado,String query,long offset,int limit);
     void crear(FuenteDatos fuente,UUID actor,String reason);
+    void vincular(FuenteDatos anterior,FuenteDatos nueva,UUID actor);
+    void auditarPrueba(FuenteDatos fuente,UUID actor,String resultado);
     void actualizar(FuenteDatos anterior,FuenteDatos nueva,UUID actor,String action,String reason);
 }

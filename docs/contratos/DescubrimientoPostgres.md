@@ -35,32 +35,24 @@ El localizador conserva la referencia declarada en la FK de origen; no concede
 permiso para consultar ese destino. Los nombres con puntos/comillas se preservan
 en un localizador estructurado, sin concatenarlos como SQL o interpretar su contenido.
 
-## Configuración provisional de acceso
+## Acceso protegido — actualización M1-06
 
-TC-11 aún no está implementado. AccesoPostgresConfigurado es un adaptador local
-reemplazable, no una bóveda ni una administración común de secretos. La referencia
-credentialRef debe ser canónica: `[a-z][a-z0-9_]{0,63}`. Para la referencia `demo`,
-el operador configura en el proceso del servidor:
+Desde el20/11/2026 el descubrimiento usa AccesoPostgresProtegido y la API pública
+SecretosApi de TC-11 con el proveedor real de M1. Se retiró el adaptador provisional
+AccesoPostgresConfigurado. Los alias TIC_SOURCE_* no se consultan en producción;
+las referencias anteriores requieren ingreso explícito de material y vinculación
+cifrada, sin migración automática. Ver [ConexionPostgres.md](m1/ConexionPostgres.md).
 
-| Variable | Significado |
-| --- | --- |
-| TIC_SOURCE_DEMO_HOST | Host autorizado para esta referencia |
-| TIC_SOURCE_DEMO_PORT | Puerto autorizado |
-| TIC_SOURCE_DEMO_DATABASE | Base autorizada |
-| TIC_SOURCE_DEMO_USER | Cuenta de metadatos |
-| TIC_SOURCE_DEMO_PASSWORD | Contraseña, nunca almacenada en catálogo |
-| TIC_SOURCE_DEMO_SSLMODE | verify-full por defecto; disable solo en el entorno local de pruebas |
+El operador autoriza destinos exactos y mantiene las claves/CA. TLS verify-full
+es el valor predeterminado; disable queda exclusivamente en laboratorio local
+con opt-in. No se usa la cuenta DB_USER/DB_PASSWORD de la plataforma como credencial
+del origen. No hay fallback a una clave o contraseña anterior.
 
-Host/puerto/base de la fuente deben coincidir exactamente con la vinculación del
-servidor. Cambiar la fuente no permite enviar una credencial a otro destino. Los
-parámetros de usuario/contraseña se entregan por Properties, separados de la URL;
-el nombre de base se codifica. No se usa DB_USER/DB_PASSWORD de plataforma como
-credencial implícita del origen. No hay credenciales predeterminadas.
-
-Los modos permitidos son disable, require, verify-ca y verify-full. El operador
-debe mantener los certificados requeridos por pgJDBC. Las variables de entorno son
-configuración del proceso; Java/JDBC pueden mantener Strings temporales en memoria.
-No se promete borrado seguro de todas sus copias. No se serializan ni se registran.
+El conector cierra la conexión antes de finalizar la resolución TC-11, revalida
+fuente/permiso/referencia y mantiene las llamadas externas fuera de transacciones
+SQL de plataforma. Los queries de metadatos y el contrato Java de descubrimiento
+se conservan. La cuota de conexión/login se limita por separado del presupuesto
+de consultas de60s descrito abajo; no se promete un timeout total que incluya DNS.
 
 ## Límites y publicación
 

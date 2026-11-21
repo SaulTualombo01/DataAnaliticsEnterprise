@@ -16,6 +16,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.ticfixtures.CredencialesOrigen;
 import org.dataanaliticsent.Catalogo.CatalogoApi.*;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +49,7 @@ class CatalogoHttpPostgresTests {
     @Autowired DescubrimientoPostgresApi descubrimiento;
     @Autowired UserDetailsService usuarios;
     @Autowired JdbcClient jdbc;
+    @Autowired org.dataanaliticsent.TroncoComun.secretos.SecretosApi secretos;
     @Autowired PasswordEncoder encoder;
     @Autowired ObjectMapper json;
     @AfterEach void limpiarIdentidad() { SecurityContextHolder.clearContext(); }
@@ -303,7 +305,9 @@ class CatalogoHttpPostgresTests {
                     'port',CAST(:port AS text),'database',CAST(:database AS text)),'fixture',:actor,now(),now())
                 """).param("id",source).param("project",project).param("host",env("TIC_SOURCE_FIXTURE_HOST"))
                 .param("port",env("TIC_SOURCE_FIXTURE_PORT")).param("database",env("TIC_SOURCE_FIXTURE_DATABASE")).param("actor",user).update();
-        return new Fixture(user,email,org,project,source,assignment);
+        var f=new Fixture(user,email,org,project,source,assignment);
+        if(role.equals("GESTOR_CATALOGO"))como(f,()->{CredencialesOrigen.preparar(jdbc,secretos,project,source,"fixture");return true;});
+        return f;
     }
     private String env(String name) { String v=System.getenv(name); assertNotNull(v,"Ejecutar tools/verificar_postgres.py"); return v; }
     private String ruta(Fixture f,UUID asset) { return "/api/v1/projects/"+f.project()+"/assets/"+asset; }

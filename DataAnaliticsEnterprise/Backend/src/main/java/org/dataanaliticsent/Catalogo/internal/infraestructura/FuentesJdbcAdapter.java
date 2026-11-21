@@ -59,6 +59,21 @@ public class FuentesJdbcAdapter implements RepositorioFuentes {
         if(n!=1)throw new FuentesException(FuentesException.Tipo.REVISION);
         auditar(next,actor,action,reason);
     }
+    @Override public void vincular(FuenteDatos before,FuenteDatos next,UUID actor){
+        int n=jdbc.sql("UPDATE catalogo.fuente SET credential_ref=:ref,revision=:next,updated_at=:instant WHERE id=:id AND project_id=:project AND revision=:expected")
+            .param("ref",next.credentialRef()).param("next",next.revision()).param("instant",Timestamp.from(next.updatedAt())).param("id",next.id()).param("project",next.projectId()).param("expected",before.revision()).update();
+        if(n!=1)throw new org.dataanaliticsent.Catalogo.ConexionFuenteException(org.dataanaliticsent.Catalogo.ConexionFuenteException.Codigo.CONFLICT);
+        eventoConexion(next,actor,"m1.sources.credentials.write","CHANGED");
+    }
+    @Override public void auditarPrueba(FuenteDatos f,UUID actor,String result){eventoConexion(f,actor,"m1.sources.connection.test",result);}
+    private void eventoConexion(FuenteDatos f,UUID actor,String action,String result){
+        jdbc.sql("""
+            INSERT INTO auditoria.evento(id,actor_type,actor_id,project_id,resource_type,resource_id,action,occurred_at,outcome,request_id,safe_details)
+            VALUES(:id,'USER',:actor,:project,'catalogo.fuente',:source,:action,clock_timestamp(),:outcome,:request,
+                jsonb_build_object('source_revision',CAST(:revision AS bigint),'result',CAST(:result AS text)))
+            """).param("id",UUID.randomUUID()).param("actor",actor).param("project",f.projectId()).param("source",f.id()).param("action",action)
+            .param("outcome",result.equals("CHANGED")||result.equals("SUCCESS")?"SUCCESS":"FAILURE").param("request",correlacion.actual()).param("revision",f.revision()).param("result",result).update();
+    }
     private void auditar(FuenteDatos f,UUID actor,String action,String reason){
         jdbc.sql("""
             INSERT INTO auditoria.evento(id,actor_type,actor_id,project_id,resource_type,resource_id,action,occurred_at,outcome,request_id,safe_details)

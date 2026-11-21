@@ -1,6 +1,7 @@
 # M1-05 — Gestión de fuentes PostgreSQL
 
-Base técnica implementada1.0.0,20 de noviembre de2026. Contratos adyacentes:
+Base técnica implementada1.1.0,20 de noviembre de2026. M1-06 añade sslmode opcional;
+el valor omitido conserva verify-full y las solicitudes anteriores siguen siendo válidas. Contratos adyacentes:
 fuentes.openapi.json, fuentes.schema.json y fuentes.examples.json.
 Complementa el contrato de consultas de activos/campos1.0.0, que no cambia.
 
@@ -69,14 +70,14 @@ campos duplicados/desconocidos, valores numéricos donde se exige texto, revisio
 decimales/fuera de rango, valores nulos y contenido adicional después del objeto.
 Se rechazan password, token, actor_id, credential_ref o equivalentes fuera de
 los campos admitidos; tampoco se aceptan secretos dentro de configuration.
-La API de fuentes no guarda ni devuelve credenciales.
+Estas rutas de metadatos no guardan ni devuelven credenciales. M1-06 incorpora
+una entrada separada y protegida: [ConexionPostgres.md](ConexionPostgres.md).
 
 ## Ciclo de vida y concurrencia
 
 La fuente nace disabled y sin credential_ref. Enabled indica habilitación lógica;
-no certifica conexión, credenciales ni descubrimiento. Probar conexión y vincular
-SecretosApi corresponde a M1-06. El conector provisional existente falla cerrado
-si la nueva fuente todavía no tiene una referencia de servidor configurada.
+no certifica conexión, credenciales ni descubrimiento. M1-06 ya prueba conexión y vincula
+SecretosApi; sin referencia cifrada activa, el conector falla cerrado.
 
 El cambio de destino solo se admite estando disabled, sin credenciales vinculadas,
 sin activos y sin descubrimientos previos. Para otro origen ya utilizado se debe
@@ -153,5 +154,5 @@ Las bases/JAR de prueba son temporales y se detienen al terminar.
 
 Esta entrega es backend/API. Las pantallas de gestión de fuentes corresponden
 a M1-08. La interfaz compartida TC ya existente mantiene su funcionamiento.
-Siguiente: M1-06 conexión PostgreSQL y proveedor de fuentes para SecretosApi;
-después CSV y lectura real TC13 según la planificación.
+M1-06 ya incorpora conexión PostgreSQL y el proveedor real de SecretosApi.
+Siguiente: CSV y lectura real TC13 según la planificación.

@@ -1,7 +1,6 @@
 package org.dataanaliticsent.Catalogo.internal.infraestructura;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -12,64 +11,67 @@ import org.dataanaliticsent.Catalogo.DescubrimientoFallidoException.Codigo;
 import org.dataanaliticsent.Catalogo.internal.aplicacion.LimitesDescubrimiento;
 import org.dataanaliticsent.Catalogo.internal.dominio.*;
 import org.springframework.stereotype.Component;
+import org.dataanaliticsent.TroncoComun.secretos.SecretosApi.Uso;
+import org.dataanaliticsent.Catalogo.ConexionFuenteException;
+import org.dataanaliticsent.TroncoComun.secretos.SecretosException;
 
 @Component
 public class ExtractorMetadatosPostgres implements ExtractorPostgres {
-    private final AccesoPostgresConfigurado acceso;
+    private final AccesoPostgresProtegido acceso;
     private final LimitesDescubrimiento limites;
-    public ExtractorMetadatosPostgres(AccesoPostgresConfigurado acceso, LimitesDescubrimiento limites) {
+    public ExtractorMetadatosPostgres(AccesoPostgresProtegido acceso, LimitesDescubrimiento limites) {
         this.acceso = acceso; this.limites = limites;
     }
 
     @Override
     public List<Tabla> extraer(FuenteDatos fuente, List<String> schemas) {
-        var configurado = acceso.resolver(fuente, limites);
+        try{return acceso.ejecutar(fuente,Uso.DESCUBRIR_METADATOS,conn->extraerConConexion(conn,schemas));}
+        catch(ConexionFuenteException e){throw new DescubrimientoFallidoException(switch(e.codigo()){
+            case TIMEOUT->Codigo.LIMITE_EXCEDIDO;
+            case AUTHENTICATION_FAILED,ORIGIN_UNAVAILABLE->Codigo.ORIGEN_NO_DISPONIBLE;
+            default->Codigo.CONFIGURACION_ORIGEN;
+        });}catch(SecretosException e){throw new DescubrimientoFallidoException(Codigo.CONFIGURACION_ORIGEN);}
+    }
+    private List<Tabla> extraerConConexion(Connection conn,List<String> schemas)throws SQLException {
         long deadline = System.nanoTime() + limites.getTotalTimeoutSeconds() * 1_000_000_000L;
-        try (Connection conn = DriverManager.getConnection(configurado.url(), configurado.properties())) {
-            conn.setReadOnly(true);
-            conn.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
-            conn.setAutoCommit(false);
-            List<TablaRef> tablas = new ArrayList<>();
-            for (String schema : schemas) {
-                try (var q = preparar(conn, """
-                        SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n
-                            WHERE n.nspname=? AND pg_catalog.has_schema_privilege(n.oid,'USAGE'))
-                        """, deadline, 1)) {
-                    q.setString(1, schema);
-                    try (var rs = q.executeQuery()) {
-                        if (!rs.next() || !rs.getBoolean(1)) throw new DescubrimientoFallidoException(Codigo.ALCANCE_NO_ACCESIBLE);
-                    }
+        conn.setReadOnly(true);
+        conn.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+        conn.setAutoCommit(false);
+        List<TablaRef> tablas = new ArrayList<>();
+        for (String schema : schemas) {
+            try (var q = preparar(conn, """
+                    SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_namespace n
+                        WHERE n.nspname=? AND pg_catalog.has_schema_privilege(n.oid,'USAGE'))
+                    """, deadline, 1)) {
+                q.setString(1, schema);
+                try (var rs = q.executeQuery()) {
+                    if (!rs.next() || !rs.getBoolean(1)) throw new DescubrimientoFallidoException(Codigo.ALCANCE_NO_ACCESIBLE);
                 }
-                try (var q = preparar(conn, """
-                        SELECT c.oid,n.nspname,c.relname FROM pg_catalog.pg_class c
-                        JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-                        WHERE n.nspname=? AND c.relkind IN ('r','p')
-                            AND (pg_catalog.has_table_privilege(c.oid,'SELECT')
-                                OR pg_catalog.has_table_privilege(c.oid,'REFERENCES'))
-                        ORDER BY c.relname,c.oid
-                        """, deadline, limites.getMaxTables() + 1)) {
-                    q.setString(1, schema);
-                    try (var rs = q.executeQuery()) {
-                        while (rs.next()) {
-                            tablas.add(new TablaRef(rs.getLong(1), new LocalizadorTabla(rs.getString(2),rs.getString(3))));
-                            if (tablas.size() > limites.getMaxTables()) throw limite();
-                        }
+            }
+            try (var q = preparar(conn, """
+                    SELECT c.oid,n.nspname,c.relname FROM pg_catalog.pg_class c
+                    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+                    WHERE n.nspname=? AND c.relkind IN ('r','p')
+                        AND (pg_catalog.has_table_privilege(c.oid,'SELECT')
+                            OR pg_catalog.has_table_privilege(c.oid,'REFERENCES'))
+                    ORDER BY c.relname,c.oid
+                    """, deadline, limites.getMaxTables() + 1)) {
+                q.setString(1, schema);
+                try (var rs = q.executeQuery()) {
+                    while (rs.next()) {
+                        tablas.add(new TablaRef(rs.getLong(1), new LocalizadorTabla(rs.getString(2),rs.getString(3))));
+                        if (tablas.size() > limites.getMaxTables()) throw limite();
                     }
                 }
             }
-            List<Tabla> resultado = new ArrayList<>();
-            for (TablaRef tabla : tablas) {
-                resultado.add(new Tabla(tabla.locator(), columnas(conn,tabla.oid(),deadline), claves(conn,tabla.oid(),deadline)));
-            }
-            if (System.nanoTime() >= deadline) throw limite();
-            conn.commit();
-            return List.copyOf(resultado);
-        } catch (SQLException error) {
-            // No se propaga el mensaje del driver: puede incluir host, usuario o SQL de origen.
-            throw new DescubrimientoFallidoException(Codigo.ORIGEN_NO_DISPONIBLE);
-        } finally {
-            configurado.properties().clear();
         }
+        List<Tabla> resultado = new ArrayList<>();
+        for (TablaRef tabla : tablas) {
+            resultado.add(new Tabla(tabla.locator(), columnas(conn,tabla.oid(),deadline), claves(conn,tabla.oid(),deadline)));
+        }
+        if (System.nanoTime() >= deadline) throw limite();
+        conn.commit();
+        return List.copyOf(resultado);
     }
 
     private List<Columna> columnas(Connection conn, long oid, long deadline) throws SQLException {

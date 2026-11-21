@@ -23,7 +23,7 @@ public record FuenteDatos(UUID id, UUID projectId, String name, Tipo type, Estad
         if (credentialRef != null) Validacion.texto(credentialRef, "Referencia de credencial", 128);
         configuration = Map.copyOf(configuration);
         Set<String> allowed = switch (type) {
-            case POSTGRESQL, MYSQL -> Set.of("host", "port", "database");
+            case POSTGRESQL, MYSQL -> Set.of("host", "port", "database", "sslmode");
             case CSV -> Set.of("file_ref", "encoding", "delimiter");
             case JSON -> Set.of("file_ref", "records_pointer");
             case REST -> Set.of("base_url", "records_pointer");

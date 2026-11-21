@@ -81,6 +81,24 @@ def main():
             assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
             if response['schema']=='SourceList':assert len(body['data'])==body['meta']['page_info']['returned_count']
     print(f'M1-05: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas.')
+    connection_folder=ROOT/'docs/contratos/m1'
+    connection=json.loads((connection_folder/'conexion.schema.json').read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(connection)
+    validate(json.loads((connection_folder/'conexion.openapi.json').read_text(encoding='utf-8')))
+    samples=json.loads((connection_folder/'conexion.examples.json').read_text(encoding='utf-8'))
+    for sample in samples.values():
+        Draft202012Validator({**connection,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m106.json'
+    count=0
+    if evidence.exists():
+        responses=json.loads(evidence.read_text(encoding='utf-8'));count=len(responses)
+        for response in responses:
+            body=response['body']
+            Draft202012Validator({**connection,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            if response['schema']!='Problem':
+                assert not set(body['data'])&{'username','password','ciphertext','nonce','key_id','credential_ref','reference_id'}
+    print(f'M1-06: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas sin secretos.')
     contexto_path=ROOT/'docs/contratos/contexto.schema.json'
     if contexto_path.exists():
         contexto=json.loads(contexto_path.read_text(encoding='utf-8'))

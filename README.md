@@ -1,12 +1,20 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## M1-06: conexión y credenciales PostgreSQL
+
+[Contrato y configuración](docs/contratos/m1/ConexionPostgres.md): M1 vincula
+credenciales cifradas con TC-11, consulta su estado, las reemplaza/deshabilita/retira
+y prueba conexión real. El descubrimiento usa el mismo conector protegido, sin
+fallback de contraseñas de entorno. Requiere destinos autorizados y claves TC-11
+del operador; TLS verify-full por defecto. No genera claves reales automáticamente.
+
 ## M1-05: gestión de fuentes
 
 [FuentesApi y contrato HTTP](docs/contratos/m1/Fuentes.md) implementa alta,
 listado/detalle, edición y habilitación/deshabilitación/retiro lógico de fuentes
 PostgreSQL con RBAC, sesión/CSRF, revisión y auditoría atómica. El alta queda
-deshabilitada y sin credenciales. M1-06 integra conexión/SecretosApi; las pantallas
+deshabilitada y sin credenciales. M1-06 ya integra conexión/SecretosApi; las pantallas
 de fuentes corresponden a M1-08. No se alteran migraciones históricas.
 
 ## Interfaz web compartida (Q1 y TC-10)
@@ -41,8 +49,8 @@ contratos y prueba el mock además de backend y frontend.
 PostgreSQL cifradas, ciclo de vida, revisiones, auditoría y recuperación exclusiva
 por callback autorizado. V7 añade el almacén; las claves AES-256 vienen del
 entorno del servidor y no hay lectura HTTP de secretos. Sin claves, el resto
-del backend arranca y el almacén falla cerrado. La integración con el adaptador
-de M1 y los formularios de fuentes corresponde a M1-05/06.
+del backend arranca y el almacén falla cerrado. La integración con el adaptador de M1 ya está implementada en M1-06;
+los formularios de fuentes siguen previstos para M1-08.
 
 ## Backend Spring Boot
 

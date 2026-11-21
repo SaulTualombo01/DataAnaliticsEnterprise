@@ -90,6 +90,10 @@ public class SeguridadWebConfig {
                 .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources","/api/v1/projects/*/sources/*/activations",
                     "/api/v1/projects/*/sources/*/deactivations","/api/v1/projects/*/sources/*/retirements").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/sources/*/credentials").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*/credentials").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources/*/credentials/deactivations",
+                    "/api/v1/projects/*/sources/*/credentials/retirements","/api/v1/projects/*/sources/*/connection-tests").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors->errors
                 .authenticationEntryPoint((req,res,error)->problemas.escribir(req,res,401,"AUTHENTICATION_REQUIRED","Inicia sesión para continuar"))

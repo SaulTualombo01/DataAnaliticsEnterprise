@@ -18,8 +18,9 @@ public class ServicioFuentes implements FuentesApi {
     private final AutorizacionApi permisos;
     private final RepositorioFuentes datos;
     private final Clock clock;
-    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock){
-        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;
+    private final boolean local;
+    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock,@org.springframework.beans.factory.annotation.Value("${tic.secrets.allow-local-insecure:false}") boolean local){
+        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;this.local=local;
     }
     private static FuentesException error(FuentesException.Tipo t){return new FuentesException(t);}
     private static String texto(String s,int max){
@@ -27,14 +28,17 @@ public class ServicioFuentes implements FuentesApi {
         return s.strip();
     }
     private static UUID id(UUID id){if(id==null)throw error(FuentesException.Tipo.INVALIDA);return id;}
-    private static Map<String,String> configuration(Map<String,String> map){
+    private Map<String,String> configuration(Map<String,String> map){
         try {
-            if(map==null||!map.keySet().equals(Set.of("host","port","database")))throw error(FuentesException.Tipo.INVALIDA);
+            if(map==null||!(map.keySet().equals(Set.of("host","port","database"))||map.keySet().equals(Set.of("host","port","database","sslmode"))))throw error(FuentesException.Tipo.INVALIDA);
             String host=texto(map.get("host"),253),port=texto(map.get("port"),5),database=texto(map.get("database"),200);
             if(!port.matches("[0-9]{1,5}")||Integer.parseInt(port)<1||Integer.parseInt(port)>65535)throw error(FuentesException.Tipo.INVALIDA);
             if(host.chars().anyMatch(c->"@/?#%\\".indexOf(c)>=0))throw error(FuentesException.Tipo.INVALIDA);
             if(new URI("postgresql",null,host,Integer.parseInt(port),null,null,null).getHost()==null)throw error(FuentesException.Tipo.INVALIDA);
-            return Map.of("host",host,"port",Integer.toString(Integer.parseInt(port)),"database",database);
+            var result=new HashMap<String,String>(Map.of("host",host,"port",Integer.toString(Integer.parseInt(port)),"database",database));
+            String tls=map.getOrDefault("sslmode","verify-full");
+            if(tls==null||!Set.of("verify-full","disable").contains(tls)||("disable".equals(tls)&&!(local&&Set.of("localhost","127.0.0.1").contains(host))))throw error(FuentesException.Tipo.INVALIDA);
+            if(tls.equals("disable"))result.put("sslmode",tls);return Map.copyOf(result);
         } catch(java.net.URISyntaxException|NumberFormatException e){throw error(FuentesException.Tipo.INVALIDA);}
     }
     private UUID escribir(UUID project,UUID source,String permission){

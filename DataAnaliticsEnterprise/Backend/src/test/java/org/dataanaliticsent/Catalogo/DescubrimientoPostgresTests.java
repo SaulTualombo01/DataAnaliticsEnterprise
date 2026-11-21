@@ -4,6 +4,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
+import org.ticfixtures.CredencialesOrigen;
 import org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException;
 import org.dataanaliticsent.Catalogo.CatalogoApi.*;
 import org.dataanaliticsent.Catalogo.DescubrimientoFallidoException.Codigo;
@@ -32,6 +33,7 @@ class DescubrimientoPostgresTests {
     @Autowired DescubrimientoPostgresApi discovery;
     @Autowired CatalogoApi catalogo;
     @Autowired JdbcClient jdbc;
+    @Autowired org.dataanaliticsent.TroncoComun.secretos.SecretosApi secretos;
     @Autowired LimitesDescubrimiento limites;
     @MockitoBean IdentidadActualApi identidad;
     @MockitoSpyBean ExtractorPostgres extractor;
@@ -219,6 +221,7 @@ class DescubrimientoPostgresTests {
                 .param("port",env("TIC_SOURCE_FIXTURE_PORT")).param("database",env("TIC_SOURCE_FIXTURE_DATABASE"))
                 .param("ref",ref).param("actor",user).update();
         when(identidad.usuarioId()).thenReturn(user);
+        if(role.equals("GESTOR_CATALOGO"))CredencialesOrigen.preparar(jdbc,secretos,project,source,ref);
         return new Fixture(user,project,source,assignment);
     }
     private record Fixture(UUID user,UUID project,UUID source,UUID assignment) { }

@@ -1,49 +1,36 @@
 package org.dataanaliticsent.Catalogo.internal.infraestructura;
-
 import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-import org.dataanaliticsent.Catalogo.DescubrimientoFallidoException;
-import org.dataanaliticsent.Catalogo.internal.aplicacion.LimitesDescubrimiento;
-import org.dataanaliticsent.Catalogo.internal.dominio.CampoDatos;
-import org.dataanaliticsent.Catalogo.internal.dominio.FuenteDatos;
+import java.util.*;
+import org.dataanaliticsent.Catalogo.ConexionFuenteException;
+import org.dataanaliticsent.Catalogo.internal.dominio.*;
+import org.dataanaliticsent.TroncoComun.secretos.SecretosApi.DestinoPostgres;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.env.MockEnvironment;
-
+import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
-
+/** Sustituye las pruebas del adaptador provisional de entorno retirado. */
 class AccesoPostgresTests {
-    private MockEnvironment entorno() {
-        return new MockEnvironment().withProperty("TIC_SOURCE_TEST_HOST","localhost")
-                .withProperty("TIC_SOURCE_TEST_PORT","5432").withProperty("TIC_SOURCE_TEST_DATABASE","origen/a?b")
-                .withProperty("TIC_SOURCE_TEST_USER","fixture").withProperty("TIC_SOURCE_TEST_PASSWORD","synthetic-test-only");
+    @Test void urlCodificaBaseYNoAceptaParametrosLibres(){
+        String url=AccesoPostgresProtegido.url(new DestinoPostgres("db.example.test",5432,"origen/a?b","verify-full"));
+        assertEquals("jdbc:postgresql://db.example.test:5432/origen%2Fa%3Fb",url);assertFalse(url.contains("password"));
     }
-    private FuenteDatos fuente(String host,String ref) {
-        var id=UUID.randomUUID(); var now=Instant.EPOCH;
-        return new FuenteDatos(id,id,"Prueba",FuenteDatos.Tipo.POSTGRESQL,FuenteDatos.Estado.ENABLED,
-                Map.of("host",host,"port","5432","database","origen/a?b"),ref,id,now,now,0);
+    @Test void listaVaciaDeniegaYDestinoDebeCoincidirCompleto(){
+        var d=new DestinoPostgres("db.example.test",5432,"origen","verify-full");
+        var empty=new PoliticaDestinosPostgres(new ObjectMapper(),"[]",false,"jdbc:postgresql://localhost:5432/platform");
+        assertThrows(ConexionFuenteException.class,()->empty.exigir(d));
+        String targets="[{\"host\":\"db.example.test\",\"port\":5432,\"database\":\"origen\",\"sslmode\":\"verify-full\"}]";
+        var p=new PoliticaDestinosPostgres(new ObjectMapper(),targets,false,"jdbc:postgresql://localhost:5432/platform");
+        assertDoesNotThrow(()->p.exigir(d));assertThrows(ConexionFuenteException.class,()->p.exigir(new DestinoPostgres(d.host(),5433,d.database(),d.sslmode())));
+        assertThrows(ConexionFuenteException.class,()->p.exigir(new DestinoPostgres(d.host(),d.port(),"otra",d.sslmode())));
     }
-    @Test void urlCodificaNombreYSeparaSecretosConTlsPredeterminado() {
-        var acceso=new AccesoPostgresConfigurado(entorno()).resolver(fuente("localhost","test"),new LimitesDescubrimiento());
-        assertEquals("jdbc:postgresql://localhost:5432/origen%2Fa%3Fb",acceso.url());
-        assertEquals("verify-full",acceso.properties().getProperty("sslmode"));
-        assertFalse(acceso.url().contains("synthetic-test-only"));
-        assertFalse(acceso.toString().contains("synthetic-test-only"));
+    @Test void noHayFallbackAReferenciasDeEntorno(){
+        UUID id=UUID.randomUUID();var f=new FuenteDatos(id,id,"Legacy",FuenteDatos.Tipo.POSTGRESQL,FuenteDatos.Estado.ENABLED,Map.of("host","localhost","port","5432","database","db"),"fixture",id,Instant.EPOCH,Instant.EPOCH,0);
+        assertThrows(ConexionFuenteException.class,()->DestinoFuentePostgres.referencia(f));
     }
-    @Test void destinoModificadoNoRecibeUnaCredencialConfigurada() {
-        var error=assertThrows(DescubrimientoFallidoException.class,()->new AccesoPostgresConfigurado(entorno())
-                .resolver(fuente("otro.example.test","test"),new LimitesDescubrimiento()));
-        assertEquals(DescubrimientoFallidoException.Codigo.CONFIGURACION_ORIGEN,error.codigo());
-        assertNull(error.getCause());
-    }
-    @Test void referenciaNoCanonicaNoLeeOtrasPropiedades() {
-        assertThrows(DescubrimientoFallidoException.class,()->new AccesoPostgresConfigurado(entorno())
-                .resolver(fuente("localhost","../DB_PASSWORD"),new LimitesDescubrimiento()));
-    }
-    @Test void claveAusenteRechazaConexion() {
-        var env=entorno(); env.getPropertySources().remove("mockProperties");
-        assertThrows(DescubrimientoFallidoException.class,()->new AccesoPostgresConfigurado(env)
-                .resolver(fuente("localhost","test"),new LimitesDescubrimiento()));
+    @Test void transporteInseguroYBasePlataformaSeRechazan(){
+        String t="[{\"host\":\"127.0.0.1\",\"port\":5432,\"database\":\"platform\",\"sslmode\":\"verify-full\"},{\"host\":\"localhost\",\"port\":5432,\"database\":\"origen\",\"sslmode\":\"disable\"}]";
+        var p=new PoliticaDestinosPostgres(new ObjectMapper(),t,false,"jdbc:postgresql://127.0.0.1:5432/platform");
+        assertThrows(ConexionFuenteException.class,()->p.exigir(new DestinoPostgres("127.0.0.1",5432,"platform","verify-full")));
+        assertThrows(ConexionFuenteException.class,()->p.exigir(new DestinoPostgres("localhost",5432,"origen","disable")));
     }
     @Test void tipoNativoDesconocidoNoSeInventaALeerDatos() {
         assertEquals(CampoDatos.TipoLogico.UNKNOWN,ExtractorMetadatosPostgres.tipo("jsonb","U"));

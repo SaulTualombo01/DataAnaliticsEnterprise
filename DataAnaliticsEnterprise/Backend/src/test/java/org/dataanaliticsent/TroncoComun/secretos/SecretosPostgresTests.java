@@ -28,13 +28,14 @@ class SecretosPostgresTests {
     @Autowired JdbcClient jdbc;@Autowired Fuentes fuentes;@Autowired ObjectMapper json;
     @Autowired org.ticfixtures.RecursosPersistidos recursos;
     @MockitoBean IdentidadActualApi identidad;
+    @MockitoBean(name="proveedorFuentesSecretosCatalogo") ProveedorFuentesSecretos propietarioM1;
     final ThreadLocal<UUID> actor=new ThreadLocal<>();
     @DynamicPropertySource static void keys(DynamicPropertyRegistry r){
         byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
         String key=Base64.getEncoder().encodeToString(bytes);Arrays.fill(bytes,(byte)0);
         r.add("tic.secrets.key-ids",()->"test");r.add("tic.secrets.active-key-id",()->"test");r.add("TIC_SECRETS_KEY_TEST",()->key);
     }
-    @BeforeEach void init(){when(identidad.usuarioId()).thenAnswer(a->actor.get());fuentes.rows.clear();}
+    @BeforeEach void init(){when(propietarioM1.consultar(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenReturn(Optional.empty());when(identidad.usuarioId()).thenAnswer(a->actor.get());fuentes.rows.clear();}
     record F(UUID root,UUID user,UUID org,UUID project,UUID member,UUID source,DestinoPostgres target){}
     UUID user(){
         UUID id=UUID.randomUUID();jdbc.sql("INSERT INTO identidad.usuario(id,email,display_name) VALUES(:id,:email,'Prueba TC11')")

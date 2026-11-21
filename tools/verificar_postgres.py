@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import base64
 import os
 import re
 import secrets
@@ -27,7 +28,7 @@ env = dict(os.environ)
 env['PGPASSWORD'] = admin_password
 env['JAVA_HOME'] = os.environ.get('JAVA_HOME', r'C:\Program Files\Java\jdk-24')
 env['BOOTSTRAP_ADMIN_ENABLED'] = 'false'
-env.update(TIC_SECRETS_KEY_IDS='', TIC_SECRETS_ACTIVE_KEY_ID='', TIC_SECRETS_ALLOW_LOCAL_INSECURE='false')
+env.update(TIC_SECRETS_KEY_IDS='m1_test', TIC_SECRETS_ACTIVE_KEY_ID='m1_test', TIC_SECRETS_ALLOW_LOCAL_INSECURE='true', TIC_SECRETS_KEY_M1_TEST=base64.b64encode(secrets.token_bytes(32)).decode('ascii'))
 env['PATH'] = env['JAVA_HOME'] + r'\bin;' + env['PATH']
 with socket.socket() as socket_:
     socket_.bind(('127.0.0.1', 0))
@@ -45,6 +46,7 @@ def run(args, **kwargs):
     return result
 
 started = False
+unreachable = None
 try:
     run([pg/'initdb.exe', '-D', cluster, '-U', 'tic_test_admin', '--auth=scram-sha-256',
          '--pwfile', password_file, '--encoding=UTF8', '--locale=C'], timeout=60)
@@ -71,6 +73,14 @@ try:
         env.update({prefix+'HOST':'127.0.0.1', prefix+'PORT':str(port), prefix+'DATABASE':'tic_source_test',
                     prefix+'USER':'tic_origin_reader', prefix+'PASSWORD':reader_password if ref=='FIXTURE' else secrets.token_urlsafe(32),
                     prefix+'SSLMODE':'disable'})
+    unreachable=socket.socket();unreachable.bind(('127.0.0.1',0))
+    unreachable_port=unreachable.getsockname()[1]
+    env['TIC_SOURCE_UNREACHABLE_PORT']=str(unreachable_port)
+    env['TIC_CATALOGO_POSTGRES_MAX_CONNECTIONS']='4'
+    env['TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS']=json.dumps([
+        {'host':'127.0.0.1','port':port,'database':'tic_source_test','sslmode':'disable'},
+        {'host':'127.0.0.1','port':port,'database':'tic_source_test','sslmode':'verify-full'},
+        {'host':'127.0.0.1','port':unreachable_port,'database':'tic_source_test','sslmode':'disable'}])
     env['DB_URL'] = f'jdbc:postgresql://127.0.0.1:{port}/tic_model_test'
     env['DB_UPGRADE_URL'] = f'jdbc:postgresql://127.0.0.1:{port}/tic_upgrade_test'
     env['DB_USER'] = 'tic_test_app'
@@ -122,6 +132,7 @@ try:
     (work/'verification.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     print(f'EVIDENCIA: {work}', flush=True)
 finally:
+    if unreachable is not None: unreachable.close()
     if password_file.exists():
         password_file.unlink()
     if started:
