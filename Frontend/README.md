@@ -118,3 +118,11 @@ al finalizar. No usa una base existente ni intercepta la API. La prueba está en
 e2e-real/tc10.spec.ts; test:e2e:real por sí solo requiere las variables que
 prepara el verificador. Evidencias sanitizadas en una carpeta temporal y en
 test-results. Este recorrido local complementa la CI ordinaria, no la sustituye.
+
+## Interfaces de fuentes M1-08
+
+En modo real, M1 incorpora fuentes PostgreSQL/CSV, carga CSV, credenciales TC-11,
+prueba de conexión y descubrimiento con apertura del diccionario. Ejecutar `npm run dev`
+con el backend M1 disponible y seleccionar un proyecto con permisos funcionales.
+El modo demo conserva Q1. Ver [guía y límites](../docs/contratos/m1/InterfazFuentes.md).
+El cierre integrado de la planificación depende todavía de TC-12/lectura CSV real TC13.

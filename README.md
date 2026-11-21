@@ -1,6 +1,14 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## M1-08: interfaces reales de fuentes
+
+[Interfaz y flujo](docs/contratos/m1/InterfazFuentes.md): listado/registro/edición,
+ciclo de vida, credenciales protegidas, prueba PostgreSQL y descubrimiento CSV/PG
+con apertura del diccionario. Desde Frontend usar `npm run dev` y seleccionar un
+proyecto autorizado. El cierre integrado del bloque conserva la dependencia TC-12,
+lectura CSV real del componente TC13; no se declara Q2 completo.
+
 ## M1-07: archivos CSV y catálogo inferido
 
 [Perfil, API y configuración CSV](docs/contratos/m1/Csv.md): carga acotada de un
@@ -60,7 +68,7 @@ PostgreSQL cifradas, ciclo de vida, revisiones, auditoría y recuperación exclu
 por callback autorizado. V7 añade el almacén; las claves AES-256 vienen del
 entorno del servidor y no hay lectura HTTP de secretos. Sin claves, el resto
 del backend arranca y el almacén falla cerrado. La integración con el adaptador de M1 ya está implementada en M1-06;
-los formularios de fuentes siguen previstos para M1-08.
+los formularios de fuentes están disponibles en M1-08 sobre esta rama M1.
 
 ## Backend Spring Boot
 

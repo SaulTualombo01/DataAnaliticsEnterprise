@@ -1,14 +1,15 @@
 import { createPlatformClient } from '../platform/client';
+import { createSourcesClient } from '../modules/catalogo/sources-client';
 import type { Asset, Envelope, FieldPage, Gateway, Profile } from './contracts';
 
 import { aborted, ApiError, UUID } from './errors';
 export { aborted, ApiError, UUID, message } from './errors';
 
 export function createHttpGateway(fetcher: typeof fetch = fetch): Gateway {
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(path: string, init: RequestInit = {}, timeoutMs=15000): Promise<T> {
     let response: Response;
     try {
-      const signal = init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
+      const signal = init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
       response = await fetcher(path, { ...init, signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error', headers: { Accept: 'application/json', ...init.headers } });
     } catch (error) { if (aborted(error)) throw error; throw new ApiError(0, 'CONNECTION_FAILED'); }
     if (response.status === 204) return undefined as T;
@@ -31,6 +32,11 @@ export function createHttpGateway(fetcher: typeof fetch = fetch): Gateway {
     return `/api/v1/projects/${project}/assets/${asset}`;
   }
   const api: Gateway = {
+    sources:createSourcesClient({
+      get:(path,signal)=>request(path,{signal}),
+      async write(method,path,body,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method,signal,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)},75000);},
+      async upload(path,file,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method:'POST',signal,headers:{...headers,'Content-Type':'text/csv; charset=utf-8'},body:file},75000);},
+    }),
     platform: createPlatformClient({
       get: (path, signal) => request(path,{signal}),
       async write(method,path,body,signal) {

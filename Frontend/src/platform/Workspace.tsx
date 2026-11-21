@@ -6,8 +6,9 @@ import { Brand } from '../shared/Brand';
 import { modules } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
+import { Sources } from '../modules/catalogo/Sources';
 import type { PlatformClient } from './client';
-import type { WorkContext } from './contracts';
+import type { Grant, WorkContext } from './contracts';
 import { Auth } from './Auth';
 import { Administration } from './Admin';
 import { Empty, ErrorNote, Field, Load, Paginator, roleNames, Status, Table, useAction, useQuery } from './ui';
@@ -68,7 +69,7 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
       {data.selected?.project_status==='archived'?<p className="warning-note">Proyecto de trabajo archivado: solo lecturas autorizadas de información conservada.</p>:null}
       {view==='contexts'?<Contexts api={api} selected={data.selected} expired={expired} changed={()=>{setEpoch(n=>n+1);setView('catalogo');setNotice('Proyecto de trabajo seleccionado.');}}/>:
        view==='administration'?null:
-       view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
+       view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} grants={data.grants} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
        <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module?.label.toLowerCase()}.</p><button className="secondary" onClick={()=>setView('contexts')}>Volver a mis proyectos</button></section>}
     </>}</Load>
     {view==='administration'&&adminData?<div className="retained-view" hidden={!ready}><Administration initial={adminData.access} refreshKey={epoch} api={api} expired={expired} notify={setNotice}/></div>:null}
@@ -81,12 +82,12 @@ function Contexts({api,selected,expired,changed}:{api:PlatformClient;selected:Wo
     <Load query={q.state} retry={q.reload}>{rows=><>{rows.data.length?<Table caption="Mis proyectos" headings={['Proyecto y empresa','Estado','Función asignada','Acciones']}>{rows.data.map(c=><tr key={c.membership_id}><th scope="row">{c.project_name}<small className="cell-detail">{c.organization_name}</small></th><td><Status value={c.project_status}/></td><td>{c.role_code?roleNames[c.role_code]:'Sin rol funcional'}</td><td><button className="secondary" disabled={action.pending} onClick={()=>void action.run(s=>api.select(c.project_id,s),changed)}>{selected?.project_id===c.project_id?'Continuar en '+c.project_name:'Trabajar en '+c.project_name}</button></td></tr>)}</Table>:<Empty title="Todavía no participas en proyectos">Tu administrador debe incorporarte a un proyecto de tu empresa. Administrar la empresa no concede esa participación automáticamente.</Empty>}<Paginator info={rows.meta.page_info} change={setPage}/></>}</Load>
   </section>;
 }
-function CatalogWorkspace({gateway,selected,allowed,expired,choose}:{api:PlatformClient;gateway:Gateway;selected:WorkContext|null;allowed:boolean;expired():void;choose():void}) {
+function CatalogWorkspace({gateway,selected,grants,allowed,expired,choose}:{api:PlatformClient;gateway:Gateway;selected:WorkContext|null;grants:Grant[];allowed:boolean;expired():void;choose():void}) {
   const [asset,setAsset]=useState(''),[invalid,setInvalid]=useState(false);
   if(!selected)return <section className="notice"><h2>Selecciona un proyecto de trabajo</h2><p>El catálogo se consulta dentro de una pertenencia autorizada.</p><button onClick={choose}>Elegir proyecto</button></section>;
-  if(!allowed)return <section className="notice"><h2>Sin acceso al diccionario en este proyecto</h2><p>La participación o función actual no concede las lecturas necesarias. Solicita una asignación explícita al administrador de tu empresa.</p><button className="secondary" onClick={choose}>Volver a mis proyectos</button></section>;
   function open(e:FormEvent<HTMLFormElement>) {e.preventDefault();const id=String(new FormData(e.currentTarget).get('asset')||'').trim();if(!UUID.test(id)){setInvalid(true);return;}setInvalid(false);setAsset(id);}
-  return <><section className="open-resource"><h2>Abrir un activo autorizado</h2><p>Proyecto: <strong>{selected.project_name}</strong>. Introduce el identificador del activo que necesitas consultar.</p><form className="resource-form" onSubmit={open}><Field label="Identificador del activo" name="asset" required spellCheck={false} pattern={UUID.source}/><button type="submit">Abrir activo</button>{invalid?<p className="error-text" role="alert">Escribe un identificador UUID completo en minúsculas.</p>:null}</form></section>
+  return <>{gateway.sources&&grants.some(g=>['m1.sources.read','m1.sources.create'].includes(g.permission)&&g.scopes.some(s=>s.resource_scope!=='ASSET'))?<Sources api={gateway.sources} context={selected} grants={grants} expired={expired} openAsset={setAsset}/>:null}
+    {allowed?<><section className="open-resource"><h2>Abrir un activo autorizado</h2><p>Proyecto: <strong>{selected.project_name}</strong>. Introduce el identificador del activo que necesitas consultar.</p><form className="resource-form" onSubmit={open}><Field label="Identificador del activo" name="asset" required spellCheck={false} pattern={UUID.source}/><button type="submit">Abrir activo</button>{invalid?<p className="error-text" role="alert">Escribe un identificador UUID completo en minúsculas.</p>:null}</form></section>
     {asset?<Catalogo key={selected.project_id+':'+asset} gateway={gateway} projectId={selected.project_id} assetId={asset} onExpired={expired}/>:<Empty title="Selecciona un activo para comenzar">El diccionario aparecerá aquí cuando abras un activo disponible para tu cuenta.</Empty>}
-  </>;
+    </>:<section className="notice"><h2>Sin acceso al diccionario en este proyecto</h2><p>Se requieren permisos de lectura sobre los activos y sus campos.</p><button className="secondary" onClick={choose}>Volver a mis proyectos</button></section>}</>;
 }

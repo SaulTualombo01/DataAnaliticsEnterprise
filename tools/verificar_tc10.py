@@ -1,6 +1,6 @@
 """Recorrido navegador real TC-10: base temporal/JAR/Vite propios; nunca usa la BD instalada."""
 from pathlib import Path
-import json,os,re,secrets,shutil,signal,socket,subprocess,tempfile,time,urllib.request
+import base64,json,os,re,secrets,shutil,signal,socket,subprocess,tempfile,time,urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
 JAVA=Path(os.environ.get('JAVA_HOME',r'C:\Program Files\Java\jdk-24'))/'bin'/('java.exe' if os.name=='nt' else 'java')
@@ -15,6 +15,7 @@ ROOT_PASSWORD='TIC10-'+secrets.token_urlsafe(24)
 TEST_PASSWORD='Empleado-'+secrets.token_urlsafe(24)
 EMAIL='tc10-root-'+secrets.token_hex(5)+'@example.test'
 private=[ADMIN,APP,ROOT_PASSWORD,TEST_PASSWORD]
+M108=os.environ.get('TIC_VERIFY_M108')=='true'
 def redact(text):
     for value in private: text=text.replace(value,'[REDACTED]')
     return re.sub(r'(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])','[REDACTED_TOKEN]',text)
@@ -64,6 +65,17 @@ try:
         'INVITATION_MANUAL_DELIVERY_ENABLED':'true','LOGIN_IP_LIMIT':'1000','ACTIVATION_IP_LIMIT':'1000',
         'API_PROXY_TARGET':f'http://127.0.0.1:{backendport}','TC10_FRONTEND_URL':f'http://127.0.0.1:{frontport}',
         'TC10_ROOT_EMAIL':EMAIL,'TC10_ROOT_PASSWORD':ROOT_PASSWORD,'TC10_TEST_PASSWORD':TEST_PASSWORD}
+    if M108:
+        origin_password=secrets.token_urlsafe(32);key=base64.b64encode(secrets.token_bytes(32)).decode('ascii');private.extend([origin_password,key])
+        files=BASE/'csv-files';files.mkdir()
+        run([exe('psql'),'-h','127.0.0.1','-p',pgport,'-U','tc10_admin','-d','postgres','-v','ON_ERROR_STOP=1'],settings=pg_env,
+            input=f"CREATE ROLE m108_reader LOGIN NOSUPERUSER PASSWORD '{origin_password}';\nCREATE DATABASE m108_origin OWNER tc10_admin;\n",timeout=20)
+        run([exe('psql'),'-h','127.0.0.1','-p',pgport,'-U','tc10_admin','-d','m108_origin','-v','ON_ERROR_STOP=1'],settings=pg_env,
+            input="CREATE TABLE public.items(id integer PRIMARY KEY, label text NOT NULL); INSERT INTO public.items VALUES(1,'M108_NEVER_COPY_ROW'); GRANT USAGE ON SCHEMA public TO m108_reader; GRANT REFERENCES ON public.items TO m108_reader;",timeout=20)
+        own_env.update(M108_ENABLED='true',M108_ORIGIN_PORT=str(pgport),M108_ORIGIN_PASSWORD=origin_password,
+            TIC_CATALOGO_CSV_DIRECTORY=str(files.resolve()),TIC_SECRETS_KEY_IDS='m108_test',TIC_SECRETS_ACTIVE_KEY_ID='m108_test',
+            TIC_SECRETS_KEY_M108_TEST=key,TIC_SECRETS_ALLOW_LOCAL_INSECURE='true',
+            TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS=json.dumps([{'host':'127.0.0.1','port':pgport,'database':'m108_origin','sslmode':'disable'}]))
     print('Iniciando JAR y proxy propios sobre PostgreSQL temporal.',flush=True)
     def launch(args,cwd,filename):
         out=(BASE/filename).open('w',encoding='utf-8'); handles.append(out)
@@ -100,7 +112,7 @@ try:
     print('Ejecutando Chromium con cuentas sintéticas y sin interceptar la API.',flush=True)
     run([npm,'run','test:e2e:real'],settings=own_env,cwd=ROOT/'Frontend',timeout=180,log=BASE/'browser.log')
     result={'result':'PASS','api':'real','postgres_temporary':True,'cluster':str(CLUSTER),'frontend_url':own_env['TC10_FRONTEND_URL'],
-        'backend_port':backendport,'credentials':'generated in process only','intercepted_api':False}
+        'backend_port':backendport,'credentials':'generated in process only','intercepted_api':False,'m108_enabled':M108}
     (BASE/'verification.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     print('Recorrido real PASS. EVIDENCIA: '+str(BASE),flush=True)
 finally:

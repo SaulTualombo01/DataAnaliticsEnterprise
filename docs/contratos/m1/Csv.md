@@ -155,6 +155,7 @@ Verificar con tools/verificar_postgres.py (JDK24), tools/validar_contratos.py y 
 pruebas InferidorCsvTests/AlmacenCsvLocalTests. El verificador configura archivos
 y PostgreSQL temporales propios; no usa datos empresariales ni el directorio real.
 
-Siguiente: M1-08, pantallas de fuentes, conexión y CSV sobre el frontend compartido.
+Actualización M1-08: pantallas de fuentes, conexión y CSV implementadas sobre el
+frontend compartido; véase [InterfazFuentes.md](InterfazFuentes.md).
 TC13 real conserva su planificación/dependencias y requiere autorización de contenido,
 retención y coordinación de consumidores antes de declarar lectura empresarial integrada.

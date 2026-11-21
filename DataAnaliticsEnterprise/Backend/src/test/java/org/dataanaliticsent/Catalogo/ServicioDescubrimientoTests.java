@@ -51,6 +51,10 @@ class ServicioDescubrimientoTests {
         assertThrows(AccesoDenegadoException.class,()->api.descubrir(solicitud()));
         verifyNoInteractions(datos,extractor,publicador);
     }
+    @Test void revisionHttpObsoletaNoAbreOrigenNiPublica() {
+        assertThrows(FuentesException.class,()->api.descubrir(new DescubrimientoPostgresApi.Solicitud(project,source,List.of("ventas"),1L)));
+        verifyNoInteractions(extractor,publicador);
+    }
     @Test void esquemasDuplicadosOSistemaNoAccedenAlOrigen() {
         for (List<String> schemas:List.of(List.<String>of(),List.of("ventas","ventas"),List.of("pg_catalog"),List.of(""))) {
             assertThrows(IllegalArgumentException.class,()->api.descubrir(new DescubrimientoPostgresApi.Solicitud(project,source,schemas)));
@@ -94,7 +98,7 @@ class ServicioDescubrimientoTests {
         when(extractor.extraer(fuente,List.of("ventas"))).thenReturn(List.of());
         doNothing().doThrow(new AccesoDenegadoException(DecisionAcceso.Motivo.PERMISO_NO_CONCEDIDO))
                 .when(autorizacion).exigir(eq(actor),any());
-        api=servicio(new PublicadorDescubrimiento(autorizacion,datos));
+        api=servicio(new PublicadorDescubrimiento(autorizacion,datos,mock(RepositorioFuentes.class)));
         assertThrows(AccesoDenegadoException.class,()->api.descubrir(solicitud()));
         verify(datos,never()).registrarDescubrimiento(any(),any(),any(),any(),any(),any());
     }

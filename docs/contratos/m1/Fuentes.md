@@ -157,4 +157,5 @@ Las bases/JAR de prueba son temporales y se detienen al terminar.
 Esta entrega es backend/API. Las pantallas de gestión de fuentes corresponden
 a M1-08. La interfaz compartida TC ya existente mantiene su funcionamiento.
 M1-06 ya incorpora conexión PostgreSQL y el proveedor real de SecretosApi.
-Siguiente: pantallas M1-08 y lectura real TC13 según la planificación.
+Las pantallas están implementadas en [InterfazFuentes.md](InterfazFuentes.md).
+El cierre integrado conserva la dependencia de lectura real TC13 (TC-12).

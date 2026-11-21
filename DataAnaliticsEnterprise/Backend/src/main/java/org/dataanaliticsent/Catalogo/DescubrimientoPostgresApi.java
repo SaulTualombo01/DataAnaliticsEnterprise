@@ -9,10 +9,12 @@ import java.util.UUID;
 public interface DescubrimientoPostgresApi {
     Resultado descubrir(Solicitud solicitud);
 
-    record Solicitud(UUID projectId, UUID sourceId, List<String> schemas) {
+    record Solicitud(UUID projectId, UUID sourceId, List<String> schemas, Long expectedRevision) {
+        public Solicitud(UUID projectId,UUID sourceId,List<String> schemas){this(projectId,sourceId,schemas,null);}
         public Solicitud {
             Objects.requireNonNull(projectId); Objects.requireNonNull(sourceId);
             schemas = List.copyOf(schemas);
+            if(expectedRevision!=null&&expectedRevision<0)throw new IllegalArgumentException("Revisión inválida");
         }
     }
     record Resultado(UUID requestId, UUID projectId, UUID sourceId, Instant completedAt,

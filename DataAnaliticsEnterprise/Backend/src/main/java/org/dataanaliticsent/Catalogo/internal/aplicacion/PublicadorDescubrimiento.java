@@ -16,12 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PublicadorDescubrimiento {
     private final AutorizacionApi autorizacion;
     private final RepositorioCatalogo datos;
-    public PublicadorDescubrimiento(AutorizacionApi autorizacion, RepositorioCatalogo datos) {
-        this.autorizacion=autorizacion; this.datos=datos;
+    private final RepositorioFuentes fuentes;
+    public PublicadorDescubrimiento(AutorizacionApi autorizacion, RepositorioCatalogo datos,RepositorioFuentes fuentes) {
+        this.autorizacion=autorizacion; this.datos=datos;this.fuentes=fuentes;
     }
     @Transactional
     public void publicar(UUID actor, FuenteDatos fuente, List<String> schemas, List<EstadoCatalogo> estados,
             UUID requestId, Instant instante) {
+        fuentes.bloquearAdministracion();
         autorizacion.exigir(actor,SolicitudAcceso.recurso("m1.discovery.execute",fuente.projectId(),
                 SolicitudAcceso.TipoRecurso.SOURCE,fuente.id()));
         try { datos.registrarDescubrimiento(fuente,schemas,estados,actor,requestId,instante); }

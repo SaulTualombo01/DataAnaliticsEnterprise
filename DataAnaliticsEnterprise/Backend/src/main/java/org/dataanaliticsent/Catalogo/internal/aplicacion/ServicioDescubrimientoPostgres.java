@@ -42,6 +42,7 @@ public class ServicioDescubrimientoPostgres implements DescubrimientoPostgresApi
             throw new IllegalArgumentException("Esquemas de descubrimiento inválidos");
         }
         FuenteDatos fuente = datos.buscarFuente(solicitud.projectId(),solicitud.sourceId()).orElseThrow();
+        if(solicitud.expectedRevision()!=null&&fuente.revision()!=solicitud.expectedRevision())throw new org.dataanaliticsent.Catalogo.FuentesException(org.dataanaliticsent.Catalogo.FuentesException.Tipo.REVISION);
         if (fuente.type() != FuenteDatos.Tipo.POSTGRESQL || fuente.status() != FuenteDatos.Estado.ENABLED) {
             throw new IllegalArgumentException("El descubrimiento exige fuente PostgreSQL habilitada");
         }
