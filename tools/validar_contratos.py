@@ -64,6 +64,23 @@ def main():
                 assert len(body['data'])==body['meta']['page_info']['returned_count']
         print(f'M1: {len(responses)} respuestas HTTP reales válidas.')
     else: print('M1: no hay evidencia HTTP local; se validaron contratos y ejemplos.')
+    sources_path=ROOT/'docs/contratos/m1/fuentes.schema.json'
+    sources=json.loads(sources_path.read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(sources)
+    validate(json.loads((sources_path.parent/'fuentes.openapi.json').read_text(encoding='utf-8')))
+    samples=json.loads((sources_path.parent/'fuentes.examples.json').read_text(encoding='utf-8'))
+    for sample in samples.values():
+        Draft202012Validator({**sources,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m105.json'
+    count=0
+    if evidence.exists():
+        responses=json.loads(evidence.read_text(encoding='utf-8'));count=len(responses)
+        for response in responses:
+            body=response['body']
+            Draft202012Validator({**sources,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            if response['schema']=='SourceList':assert len(body['data'])==body['meta']['page_info']['returned_count']
+    print(f'M1-05: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas.')
     contexto_path=ROOT/'docs/contratos/contexto.schema.json'
     if contexto_path.exists():
         contexto=json.loads(contexto_path.read_text(encoding='utf-8'))

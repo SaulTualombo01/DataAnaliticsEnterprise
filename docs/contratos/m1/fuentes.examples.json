@@ -1,0 +1,101 @@
+{
+  "create": {
+    "schema": "CreateSource",
+    "body": {
+      "name": "Ventas",
+      "type": "postgresql",
+      "configuration": {
+        "host": "db.example.test",
+        "port": "5432",
+        "database": "empresa"
+      },
+      "reason": "Registrar origen autorizado"
+    }
+  },
+  "edit": {
+    "schema": "EditSource",
+    "body": {
+      "name": "Ventas actualizadas",
+      "configuration": {
+        "host": "db.example.test",
+        "port": "5432",
+        "database": "empresa"
+      },
+      "expected_revision": 0,
+      "reason": "Actualizar nombre"
+    }
+  },
+  "state": {
+    "schema": "ChangeState",
+    "body": {
+      "expected_revision": 0,
+      "reason": "Habilitar metadatos de la fuente"
+    }
+  },
+  "receipt": {
+    "schema": "SourceReceipt",
+    "body": {
+      "data": {
+        "id": "e2dc4d91-a1c6-450d-bde6-6662dc219f21",
+        "project_id": "8030dd3f-c346-4d69-8e4b-a8f38f7ec513",
+        "status": "disabled",
+        "revision": 0,
+        "updated_at": "2026-11-20T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "b11ee6e4-83a3-4987-8b2b-a3b632be7b52"
+      }
+    }
+  },
+  "detail": {
+    "schema": "SourceResponse",
+    "body": {
+      "data": {
+        "id": "e2dc4d91-a1c6-450d-bde6-6662dc219f21",
+        "organization_id": "973a4c3f-7838-4116-a563-9bf01fe851c0",
+        "project_id": "8030dd3f-c346-4d69-8e4b-a8f38f7ec513",
+        "name": "Ventas",
+        "type": "postgresql",
+        "status": "disabled",
+        "revision": 0,
+        "created_at": "2026-11-20T12:00:00Z",
+        "updated_at": "2026-11-20T12:00:00Z",
+        "configuration": {
+          "host": "db.example.test",
+          "port": "5432",
+          "database": "empresa"
+        }
+      },
+      "meta": {
+        "request_id": "b11ee6e4-83a3-4987-8b2b-a3b632be7b52"
+      }
+    }
+  },
+  "list": {
+    "schema": "SourceList",
+    "body": {
+      "data": [
+        {
+          "id": "e2dc4d91-a1c6-450d-bde6-6662dc219f21",
+          "organization_id": "973a4c3f-7838-4116-a563-9bf01fe851c0",
+          "project_id": "8030dd3f-c346-4d69-8e4b-a8f38f7ec513",
+          "name": "Ventas",
+          "type": "postgresql",
+          "status": "disabled",
+          "revision": 0,
+          "created_at": "2026-11-20T12:00:00Z",
+          "updated_at": "2026-11-20T12:00:00Z"
+        }
+      ],
+      "meta": {
+        "request_id": "b11ee6e4-83a3-4987-8b2b-a3b632be7b52",
+        "page_info": {
+          "page": 1,
+          "page_size": 25,
+          "returned_count": 1,
+          "has_next": false
+        }
+      }
+    }
+  }
+}

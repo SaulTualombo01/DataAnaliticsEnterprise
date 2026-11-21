@@ -1,6 +1,14 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## M1-05: gestión de fuentes
+
+[FuentesApi y contrato HTTP](docs/contratos/m1/Fuentes.md) implementa alta,
+listado/detalle, edición y habilitación/deshabilitación/retiro lógico de fuentes
+PostgreSQL con RBAC, sesión/CSRF, revisión y auditoría atómica. El alta queda
+deshabilitada y sin credenciales. M1-06 integra conexión/SecretosApi; las pantallas
+de fuentes corresponden a M1-08. No se alteran migraciones históricas.
+
 ## Interfaz web compartida (Q1 y TC-10)
 
 El contenedor React/TypeScript está en [Frontend](Frontend/README.md). Incluye
@@ -264,7 +272,8 @@ continúan pendientes. El contenedor web compartido ya está incorporado. M1-04 
 `/api/v1/projects/{project_id}/assets/{asset_id}/fields`, con sesión real y permisos.
 Campos exige metadata_version_id y ofrece paginación por versión; historial requiere
 su permiso adicional. OpenAPI, esquemas, ejemplos y mock: `docs/contratos/CatalogoHttp.md`.
-No se publican escrituras ni listado de fuentes en este incremento.
+M1-04 no publica escrituras. M1-05 incorpora el listado y gestión de fuentes
+en su contrato complementario [Fuentes](docs/contratos/m1/Fuentes.md).
 El repositorio interno solo se usa detrás de los casos de uso autorizados. La base puede representar
 varias asignaciones; los servicios de membresías deberán aplicar un rol funcional por
 proyecto y participación dentro de la misma empresa, sin interpretar el esquema como concesión.
@@ -293,7 +302,7 @@ lista vacía implica no mostrar datos. La comprobación de un recurso concreto
 no habilita listar todo el proyecto. Estados del recurso y reglas funcionales
 siguen siendo responsabilidad del caso de uso propietario.
 
-No se publican escrituras HTTP de catálogo. TC-08/09 implementa asignación y
+No se publican escrituras HTTP de activos. M1-05 añade la gestión de fuentes. TC-08/09 implementa asignación y
 revocación administrativa de roles funcionales. El catálogo de permisos aún
 no tiene editor web; su evaluación se actualiza sin reiniciar.
 
