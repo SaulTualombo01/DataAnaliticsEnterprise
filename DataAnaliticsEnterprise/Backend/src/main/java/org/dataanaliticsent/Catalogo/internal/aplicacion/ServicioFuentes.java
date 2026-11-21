@@ -19,8 +19,9 @@ public class ServicioFuentes implements FuentesApi {
     private final RepositorioFuentes datos;
     private final Clock clock;
     private final boolean local;
-    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock,@org.springframework.beans.factory.annotation.Value("${tic.secrets.allow-local-insecure:false}") boolean local){
-        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;this.local=local;
+    private final RepositorioCsv archivos;
+    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock,@org.springframework.beans.factory.annotation.Value("${tic.secrets.allow-local-insecure:false}") boolean local,RepositorioCsv archivos){
+        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;this.local=local;this.archivos=archivos;
     }
     private static FuentesException error(FuentesException.Tipo t){return new FuentesException(t);}
     private static String texto(String s,int max){
@@ -28,7 +29,16 @@ public class ServicioFuentes implements FuentesApi {
         return s.strip();
     }
     private static UUID id(UUID id){if(id==null)throw error(FuentesException.Tipo.INVALIDA);return id;}
-    private Map<String,String> configuration(Map<String,String> map){
+    private Map<String,String> configuration(UUID project,Tipo type,Map<String,String> map){
+        if(type==Tipo.CSV){
+            if(map==null||!map.keySet().equals(Set.of("file_ref","encoding","delimiter"))||!"utf-8".equals(map.get("encoding")))throw error(FuentesException.Tipo.INVALIDA);
+            UUID file;try{String ref=map.get("file_ref");file=UUID.fromString(ref);if(!file.toString().equals(ref))throw error(FuentesException.Tipo.INVALIDA);}
+            catch(IllegalArgumentException|NullPointerException e){throw error(FuentesException.Tipo.INVALIDA);}
+            var registered=archivos.archivo(project,file).orElseThrow(()->error(FuentesException.Tipo.INVALIDA));
+            if(!registered.delimiter().equals(map.get("delimiter")))throw error(FuentesException.Tipo.INVALIDA);
+            return Map.copyOf(map);
+        }
+        if(type!=Tipo.POSTGRESQL)throw error(FuentesException.Tipo.INVALIDA);
         try {
             if(map==null||!(map.keySet().equals(Set.of("host","port","database"))||map.keySet().equals(Set.of("host","port","database","sslmode"))))throw error(FuentesException.Tipo.INVALIDA);
             String host=texto(map.get("host"),253),port=texto(map.get("port"),5),database=texto(map.get("database"),200);
@@ -56,9 +66,8 @@ public class ServicioFuentes implements FuentesApi {
     @Override public Recibo registrar(Alta s){
         if(s==null)throw error(FuentesException.Tipo.INVALIDA);
         UUID actor=escribir(s.projectId(),null,"m1.sources.create");
-        if(s.type()!=Tipo.POSTGRESQL)throw error(FuentesException.Tipo.INVALIDA);
-        String name=texto(s.name(),200),reason=texto(s.reason(),500);var config=configuration(s.configuration());var now=clock.instant();
-        var f=new FuenteDatos(UUID.randomUUID(),s.projectId(),name,FuenteDatos.Tipo.POSTGRESQL,FuenteDatos.Estado.DISABLED,config,null,actor,now,now,0);
+        String name=texto(s.name(),200),reason=texto(s.reason(),500);var config=configuration(s.projectId(),s.type(),s.configuration());var now=clock.instant();
+        var f=new FuenteDatos(UUID.randomUUID(),s.projectId(),name,FuenteDatos.Tipo.valueOf(s.type().name()),FuenteDatos.Estado.DISABLED,config,null,actor,now,now,0);
         datos.crear(f,actor,reason);return recibo(f);
     }
     @Override @Transactional(readOnly=true) public Optional<Detalle> consultar(UUID project,UUID source){
@@ -77,7 +86,7 @@ public class ServicioFuentes implements FuentesApi {
     @Override public Recibo editar(Edicion s){
         if(s==null)throw error(FuentesException.Tipo.INVALIDA);
         UUID actor=escribir(s.projectId(),id(s.sourceId()),"m1.sources.update");var r=modificar(s.projectId(),s.sourceId(),s.expectedRevision());var f=r.fuente();
-        String name=texto(s.name(),200),reason=texto(s.reason(),500);var config=configuration(s.configuration());
+        String name=texto(s.name(),200),reason=texto(s.reason(),500);var config=configuration(s.projectId(),Tipo.valueOf(f.type().name()),s.configuration());
         if(f.status()==FuenteDatos.Estado.RETIRED)throw error(FuentesException.Tipo.ESTADO);
         boolean changed=!f.configuration().equals(config);
         if(changed&&(f.status()!=FuenteDatos.Estado.DISABLED||f.credentialRef()!=null||r.destinoUtilizado()))throw error(FuentesException.Tipo.DESTINO_PROTEGIDO);

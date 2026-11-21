@@ -1,0 +1,91 @@
+{
+  "file": {
+    "schema": "FileResponse",
+    "body": {
+      "data": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "size_bytes": 5,
+        "sha256": "7cde7fb64fd82bd152710cf238e017b9ab46c0592483edc067ba4f6c75fac108",
+        "encoding": "utf-8",
+        "delimiter": ",",
+        "column_count": 1,
+        "sampled_rows": 1,
+        "sample_complete": true,
+        "created_at": "2026-11-21T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "44444444-4444-4444-8444-444444444444"
+      }
+    }
+  },
+  "request": {
+    "schema": "Discover",
+    "body": {
+      "expected_revision": 1
+    }
+  },
+  "discovery": {
+    "schema": "DiscoveryResponse",
+    "body": {
+      "data": {
+        "execution_id": "55555555-5555-4555-8555-555555555555",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "source_id": "33333333-3333-4333-8333-333333333333",
+        "source_revision": 1,
+        "asset_id": "66666666-6666-4666-8666-666666666666",
+        "metadata_version_id": "77777777-7777-4777-8777-777777777777",
+        "outcome": "created",
+        "field_count": 1,
+        "sampled_rows": 1,
+        "sample_complete": true,
+        "completed_at": "2026-11-21T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "44444444-4444-4444-8444-444444444444"
+      }
+    }
+  },
+  "unchanged": {
+    "schema": "DiscoveryResponse",
+    "body": {
+      "data": {
+        "execution_id": "55555555-5555-4555-8555-555555555555",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "source_id": "33333333-3333-4333-8333-333333333333",
+        "source_revision": 1,
+        "asset_id": "66666666-6666-4666-8666-666666666666",
+        "metadata_version_id": "77777777-7777-4777-8777-777777777777",
+        "outcome": "unchanged",
+        "field_count": 1,
+        "sampled_rows": 1,
+        "sample_complete": true,
+        "completed_at": "2026-11-21T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "44444444-4444-4444-8444-444444444444"
+      }
+    }
+  },
+  "sample": {
+    "schema": "DiscoveryResponse",
+    "body": {
+      "data": {
+        "execution_id": "55555555-5555-4555-8555-555555555555",
+        "project_id": "11111111-1111-4111-8111-111111111111",
+        "source_id": "33333333-3333-4333-8333-333333333333",
+        "source_revision": 1,
+        "asset_id": "66666666-6666-4666-8666-666666666666",
+        "metadata_version_id": "77777777-7777-4777-8777-777777777777",
+        "outcome": "created",
+        "field_count": 1,
+        "sampled_rows": 1000,
+        "sample_complete": false,
+        "completed_at": "2026-11-21T12:00:00Z"
+      },
+      "meta": {
+        "request_id": "44444444-4444-4444-8444-444444444444"
+      }
+    }
+  }
+}

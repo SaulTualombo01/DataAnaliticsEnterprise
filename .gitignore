@@ -8,3 +8,6 @@
 
 # Secretos de Docker Compose locales.
 /.docker/secrets/
+
+# Almacén local de archivos de origen. Configurar fuera del checkout.
+/.local-data/

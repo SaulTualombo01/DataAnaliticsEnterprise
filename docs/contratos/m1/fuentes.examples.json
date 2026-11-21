@@ -97,5 +97,18 @@
         }
       }
     }
+  },
+  "create_csv": {
+    "schema": "CreateSource",
+    "body": {
+      "name": "Clientes CSV",
+      "type": "csv",
+      "configuration": {
+        "file_ref": "22222222-2222-4222-8222-222222222222",
+        "encoding": "utf-8",
+        "delimiter": ","
+      },
+      "reason": "Registrar archivo de prueba"
+    }
   }
 }

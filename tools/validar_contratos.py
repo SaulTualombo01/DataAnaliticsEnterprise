@@ -99,6 +99,23 @@ def main():
             if response['schema']!='Problem':
                 assert not set(body['data'])&{'username','password','ciphertext','nonce','key_id','credential_ref','reference_id'}
     print(f'M1-06: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas sin secretos.')
+    csv_schema=json.loads((connection_folder/'csv.schema.json').read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(csv_schema)
+    validate(json.loads((connection_folder/'csv.openapi.json').read_text(encoding='utf-8')))
+    samples=json.loads((connection_folder/'csv.examples.json').read_text(encoding='utf-8'))
+    for sample in samples.values():
+        Draft202012Validator({**csv_schema,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m107.json'
+    count=0
+    if evidence.exists():
+        responses=json.loads(evidence.read_text(encoding='utf-8'));count=len(responses)
+        for response in responses:
+            body=response['body']
+            Draft202012Validator({**csv_schema,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            assert 'NO_EXPONER_CELDA' not in json.dumps(body)
+            if response['schema']!='Problem':assert not set(body['data'])&{'records','rows','values','path','password','credential_ref'}
+    print(f'M1-07: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas sin celdas.')
     contexto_path=ROOT/'docs/contratos/contexto.schema.json'
     if contexto_path.exists():
         contexto=json.loads(contexto_path.read_text(encoding='utf-8'))

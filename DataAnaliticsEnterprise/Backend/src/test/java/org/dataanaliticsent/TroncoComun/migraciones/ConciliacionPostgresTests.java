@@ -38,7 +38,7 @@ class ConciliacionPostgresTests {
         return consulta(db,"SELECT concat(script,':',checksum) FROM flyway_schema_history WHERE version='4'");
     }
     private void finalCorrecto(int db) throws Exception {
-        var f=nuevo(db);f.migrate();assertEquals("8",f.info().current().getVersion().getVersion());
+        var f=nuevo(db);f.migrate();assertEquals("9",f.info().current().getVersion().getVersion());
         assertEquals(0,f.migrate().migrationsExecuted);assertTrue(f.validateWithResult().validationSuccessful);
         assertEquals("78",consulta(db,"SELECT count(*) FROM autorizacion.permiso"));
         assertEquals("6",consulta(db,"SELECT count(*) FROM autorizacion.rol"));
@@ -57,9 +57,9 @@ class ConciliacionPostgresTests {
         assertEquals(snapshot,consulta(2,"SELECT (to_jsonb(u)-'admin_revision')::text FROM identidad.usuario u WHERE id='"+u+"'"));
         assertEquals("1",consulta(2,"SELECT count(*) FROM auditoria.evento WHERE id='"+e+"'"));
     }
-    @Test void actualizaV7M0ConUnSoloPaso() throws Exception {
+    @Test void actualizaV7M0ConV8YV9() throws Exception {
         anterior(3,M0,"7").migrate();String history=historial(3);
-        assertEquals(1,nuevo(3).migrate().migrationsExecuted);finalCorrecto(3);assertEquals(history,historial(3));
+        assertEquals(2,nuevo(3).migrate().migrationsExecuted);finalCorrecto(3);assertEquals(history,historial(3));
     }
     @Test void actualizaV4M4ConservandoPermisoOriginal() throws Exception {
         anterior(4,M4,"4").migrate();String history=historial(4);

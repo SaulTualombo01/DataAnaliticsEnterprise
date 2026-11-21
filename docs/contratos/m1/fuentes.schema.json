@@ -1,40 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "M1-05 fuentes 1.0.0",
+  "title": "Gestión de fuentes PostgreSQL/CSV 1.2.0",
   "$defs": {
     "Configuration": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "host": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 253
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PostgresConfiguration"
         },
-        "port": {
-          "type": "string",
-          "pattern": "^(?:[0-9]{1,4}|[0-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$",
-          "not": {
-            "pattern": "^0+$"
-          }
-        },
-        "database": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "sslmode": {
-          "enum": [
-            "verify-full",
-            "disable"
-          ],
-          "description": "Omitir usa verify-full. disable solo localhost/127.0.0.1 con opt-in del servidor."
+        {
+          "$ref": "#/$defs/CsvConfiguration"
         }
-      },
-      "required": [
-        "host",
-        "port",
-        "database"
       ]
     },
     "CreateSource": {
@@ -47,7 +22,10 @@
           "maxLength": 200
         },
         "type": {
-          "const": "postgresql"
+          "enum": [
+            "postgresql",
+            "csv"
+          ]
         },
         "configuration": {
           "$ref": "#/$defs/Configuration"
@@ -63,6 +41,40 @@
         "type",
         "configuration",
         "reason"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "postgresql"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "configuration": {
+                "$ref": "#/$defs/PostgresConfiguration"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "csv"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "configuration": {
+                "$ref": "#/$defs/CsvConfiguration"
+              }
+            }
+          }
+        }
       ]
     },
     "EditSource": {
@@ -469,6 +481,68 @@
         "instance",
         "code",
         "request_id"
+      ]
+    },
+    "PostgresConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253
+        },
+        "port": {
+          "type": "string",
+          "pattern": "^(?:[0-9]{1,4}|[0-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$",
+          "not": {
+            "pattern": "^0+$"
+          }
+        },
+        "database": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sslmode": {
+          "enum": [
+            "verify-full",
+            "disable"
+          ],
+          "description": "Omitir usa verify-full. disable solo localhost/127.0.0.1 con opt-in del servidor."
+        }
+      },
+      "required": [
+        "host",
+        "port",
+        "database"
+      ]
+    },
+    "CsvConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file_ref": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "encoding": {
+          "const": "utf-8"
+        },
+        "delimiter": {
+          "enum": [
+            ",",
+            ";",
+            "\t",
+            "|"
+          ]
+        }
+      },
+      "required": [
+        "file_ref",
+        "encoding",
+        "delimiter"
       ]
     }
   }

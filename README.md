@@ -1,6 +1,16 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## M1-07: archivos CSV y catálogo inferido
+
+[Perfil, API y configuración CSV](docs/contratos/m1/Csv.md): carga acotada de un
+archivo UTF-8, referencia por proyecto, fuente CSV y descubrimiento de un dataset
+con campos y tipos inferidos. Usa hasta 1.000 filas e indica si cubren todo el
+archivo; no entrega celdas ni evalúa calidad. Repetir conserva IDs y versión.
+Requiere un directorio local privado configurado por el operador; no se crea
+automáticamente. V9 añade el manifiesto, preservando las migraciones anteriores.
+TC13 real y las pantallas M1-08 mantienen su planificación.
+
 ## M1-06: conexión y credenciales PostgreSQL
 
 [Contrato y configuración](docs/contratos/m1/ConexionPostgres.md): M1 vincula
@@ -13,7 +23,7 @@ del operador; TLS verify-full por defecto. No genera claves reales automáticame
 
 [FuentesApi y contrato HTTP](docs/contratos/m1/Fuentes.md) implementa alta,
 listado/detalle, edición y habilitación/deshabilitación/retiro lógico de fuentes
-PostgreSQL con RBAC, sesión/CSRF, revisión y auditoría atómica. El alta queda
+PostgreSQL/CSV con RBAC, sesión/CSRF, revisión y auditoría atómica. El alta queda
 deshabilitada y sin credenciales. M1-06 ya integra conexión/SecretosApi; las pantallas
 de fuentes corresponden a M1-08. No se alteran migraciones históricas.
 

@@ -45,8 +45,8 @@ public class FuentesJdbcAdapter implements RepositorioFuentes {
     @Override public void crear(FuenteDatos f,UUID actor,String reason){
         jdbc.sql("""
             INSERT INTO catalogo.fuente(id,project_id,name,type,status,connection_configuration,created_by,created_at,updated_at,revision)
-            VALUES(:id,:project,:name,'postgresql','disabled',CAST(:config AS jsonb),:actor,:instant,:instant,0)
-            """).param("id",f.id()).param("project",f.projectId()).param("name",f.name()).param("config",json.writeValueAsString(f.configuration()))
+            VALUES(:id,:project,:name,:type,'disabled',CAST(:config AS jsonb),:actor,:instant,:instant,0)
+            """).param("id",f.id()).param("project",f.projectId()).param("name",f.name()).param("type",f.type().name().toLowerCase(Locale.ROOT)).param("config",json.writeValueAsString(f.configuration()))
             .param("actor",actor).param("instant",Timestamp.from(f.createdAt())).update();
         auditar(f,actor,"m1.sources.create",reason);
     }

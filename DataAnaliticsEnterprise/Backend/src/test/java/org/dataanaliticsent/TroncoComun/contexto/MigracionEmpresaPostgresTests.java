@@ -58,8 +58,11 @@ class MigracionEmpresaPostgresTests {
             assertEquals(1,v7.migrate().migrationsExecuted);assertEquals("7",v7.info().current().getVersion().getVersion());assertEquals(0,v7.migrate().migrationsExecuted);
             try(var rows=sql.executeQuery("SELECT count(*) FROM secretos.referencia")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             try(var rows=sql.executeQuery("SELECT count(*) FROM auditoria.evento WHERE id='"+event+"'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
-            var v8=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").load();
+            var v8=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("8").load();
             assertEquals(1,v8.migrate().migrationsExecuted);assertEquals("8",v8.info().current().getVersion().getVersion());assertEquals(0,v8.migrate().migrationsExecuted);
+            var v9=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").load();
+            assertEquals(1,v9.migrate().migrationsExecuted);assertEquals("9",v9.info().current().getVersion().getVersion());assertEquals(0,v9.migrate().migrationsExecuted);
+            try(var rows=sql.executeQuery("SELECT count(*) FROM catalogo.archivo_csv")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             try(var rows=sql.executeQuery("SELECT row_to_json(f)::text FROM catalogo.fuente f WHERE id='"+sourceBefore+"'")){assertTrue(rows.next());assertEquals(sourceSnapshot,rows.getString(1));}
 
 

@@ -1,6 +1,7 @@
-# M1-05 — Gestión de fuentes PostgreSQL
+# M1-05 — Gestión de fuentes PostgreSQL y CSV
 
-Base técnica implementada1.1.0,20 de noviembre de2026. M1-06 añade sslmode opcional;
+Base técnica implementada 1.2.0, 21 de noviembre de 2026. M1-07 agrega CSV.
+M1-06 añade sslmode opcional;
 el valor omitido conserva verify-full y las solicitudes anteriores siguen siendo válidas. Contratos adyacentes:
 fuentes.openapi.json, fuentes.schema.json y fuentes.examples.json.
 Complementa el contrato de consultas de activos/campos1.0.0, que no cambia.
@@ -48,8 +49,9 @@ Alta de ejemplo, sin conectarse al origen:
 }
 ```
 
-El alta admite PostgreSQL en esta entrega. MySQL, CSV, JSON y REST conservan
-su planificación posterior; no se ofrecen conectores ficticios. Los DTO de
+El alta admite PostgreSQL y CSV. CSV requiere carga previa mediante [Csv.md](Csv.md)
+y configuración exacta file_ref/encoding/delimiter del mismo proyecto.
+MySQL, JSON y REST conservan su planificación posterior. Los DTO de
 lectura admiten los tipos del modelo existente para futuras incorporaciones.
 
 PUT requiere name, configuration, expected_revision y reason; reemplaza nombre
@@ -155,4 +157,4 @@ Las bases/JAR de prueba son temporales y se detienen al terminar.
 Esta entrega es backend/API. Las pantallas de gestión de fuentes corresponden
 a M1-08. La interfaz compartida TC ya existente mantiene su funcionamiento.
 M1-06 ya incorpora conexión PostgreSQL y el proveedor real de SecretosApi.
-Siguiente: CSV y lectura real TC13 según la planificación.
+Siguiente: pantallas M1-08 y lectura real TC13 según la planificación.
