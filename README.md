@@ -8,7 +8,8 @@ concesiones explícitas de contenido y recibos persistentes sin filas. Incluye
 gestión administrativa del acceso y lectura desde el diccionario. No concede
 contenido automáticamente por rol. El criterio CSV integrado de M1-08 se probó
 con API real; capturas, otros conectores y aceptación del equipo quedan pendientes.
-Este código común está integrado en M1; la rama M0 permanece sin cambios.
+El núcleo común está conciliado con M0 como componente opcional: desactivado en
+M0 aislado y activo en M1. Véase [conciliación TC-12](docs/Conciliacion_TC12_M0_M1.md).
 
 ## M1-08: interfaces reales de fuentes
 

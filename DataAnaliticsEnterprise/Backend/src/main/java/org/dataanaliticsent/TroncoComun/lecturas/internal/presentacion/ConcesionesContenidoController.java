@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.presentacion;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.io.IOException;
 import java.util.*;
 import jakarta.servlet.http.*;
@@ -7,6 +9,7 @@ import org.dataanaliticsent.TroncoComun.lecturas.ConcesionesContenidoApi;
 import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
 import org.springframework.web.bind.annotation.*;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @RestController
 @RequestMapping("/api/v1/organizations/{org}/projects/{project}/content-grants")
 public class ConcesionesContenidoController {

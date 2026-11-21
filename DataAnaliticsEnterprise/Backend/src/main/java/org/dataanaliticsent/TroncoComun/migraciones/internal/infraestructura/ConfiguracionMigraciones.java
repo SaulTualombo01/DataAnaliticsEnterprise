@@ -12,10 +12,21 @@ public class ConfiguracionMigraciones {
     public static final String COMUN="classpath:db/migration";
     public static final String M0="classpath:db/migration-m0";
     public static final String M4="classpath:db/migration-m4";
+    public static final String LECTURAS="classpath:db/migration-lecturas";
 
-    @Bean FlywayConfigurationCustomizer historialV4() { return ConfiguracionMigraciones::preparar; }
+    @Bean FlywayConfigurationCustomizer historialV4(
+            @org.springframework.beans.factory.annotation.Value("${tic.reads.enabled:false}") boolean lecturas) {
+        return configuration -> preparar(configuration,lecturas);
+    }
 
     public static void preparar(FluentConfiguration configuration) {
+        preparar(configuration,catalogoDisponible());
+    }
+
+    /** El arranque Spring pasa la opción explícita; los clientes Java conservan el perfil del artefacto. */
+    public static void preparar(FluentConfiguration configuration,boolean lecturas) {
+        if(lecturas&&!catalogoDisponible())throw new IllegalStateException(
+            "TC-12 requiere la aplicación integrada con catálogo y sus migraciones V2/V9; M0 solo mantiene tic.reads.enabled=false");
         if(configuration.getDataSource()==null)throw fallo();
         String schema=configuration.getDefaultSchema();
         if(schema==null) {
@@ -35,6 +46,12 @@ public class ConfiguracionMigraciones {
                 try(var rows=s.executeQuery()){rows.next();exists=rows.getBoolean(1);}
             }
             if(exists) {
+                try(var s=c.prepareStatement("SELECT script,success FROM \""+schema+"\".\""+table+"\" WHERE version='10'")) {
+                    try(var rows=s.executeQuery()) {
+                        if(rows.next()&&(!lecturas||!rows.getBoolean(2)||!rows.getString(1).equals("V10__lecturas_csv_y_concesiones_explicitas.sql")))
+                            throw new IllegalStateException("V10 de TC-12 ya aplicada o no reconocida; no desactivar ni omitir sus recursos de migración");
+                    }
+                }
                 // Identificadores de configuración validados arriba; ninguna entrada HTTP.
                 try(var s=c.prepareStatement("SELECT script,success FROM \""+schema+"\".\""+table+"\" WHERE version='4'")) {
                     try(var rows=s.executeQuery()) {
@@ -54,8 +71,14 @@ public class ConfiguracionMigraciones {
         // Evitar una configuración mezclada o que omita recursos históricos sin advertir.
         Set<String> requested=new HashSet<>();
         for(var location:configuration.getLocations())requested.add(location.getDescriptor());
-        if(!requested.equals(Set.of(COMUN))&&!requested.equals(Set.of(COMUN,selected)))throw fallo();
-        configuration.locations(COMUN,selected).validateOnMigrate(true).cleanDisabled(true);
+        Set<String> full=lecturas?Set.of(COMUN,selected,LECTURAS):Set.of(COMUN,selected);
+        if(!requested.equals(Set.of(COMUN))&&!requested.equals(Set.of(COMUN,selected))&&!requested.equals(full))throw fallo();
+        configuration.locations(full.toArray(String[]::new)).validateOnMigrate(true).cleanDisabled(true);
+    }
+    private static boolean catalogoDisponible() {
+        var loader=ConfiguracionMigraciones.class.getClassLoader();
+        return loader.getResource("db/migration/V2__catalogo_m1.sql")!=null
+            && loader.getResource("db/migration/V9__archivos_csv_catalogo.sql")!=null;
     }
     private static IllegalStateException fallo(){
         return new IllegalStateException("Historial Flyway no reconocido o no consultable; revisar configuracion y V4 antes de migrar");

@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.aplicacion;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.util.UUID;
 import org.dataanaliticsent.TroncoComun.autorizacion.*;
 import org.dataanaliticsent.TroncoComun.lecturas.*;
@@ -8,6 +10,7 @@ import org.dataanaliticsent.TroncoComun.lecturas.internal.dominio.RepositorioLec
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @Service
 public class PublicadorLecturas {
     private final RepositorioLecturas datos;private final AutorizacionApi permisos;

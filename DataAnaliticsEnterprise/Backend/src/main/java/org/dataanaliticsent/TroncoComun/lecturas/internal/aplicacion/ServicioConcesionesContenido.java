@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.aplicacion;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.time.Clock;
 import java.util.*;
 import org.dataanaliticsent.TroncoComun.autorizacion.*;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static org.dataanaliticsent.TroncoComun.lecturas.LecturasException.Codigo.*;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @Service
 @Transactional
 public class ServicioConcesionesContenido implements ConcesionesContenidoApi {

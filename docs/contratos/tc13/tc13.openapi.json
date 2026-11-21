@@ -1683,6 +1683,7 @@
     "capture": "unavailable",
     "postgres_content": "not_implemented",
     "content_grants": "explicit_per_assignment_source_or_asset",
-    "automatic_role_grants": false
+    "automatic_role_grants": false,
+    "activation": "tic.reads.enabled=true; requires integrated catalogue V2/V9; false in standalone M0"
   }
 }

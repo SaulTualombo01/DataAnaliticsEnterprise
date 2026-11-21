@@ -3,6 +3,7 @@ package org.dataanaliticsent.TroncoComun.contexto;
 import java.sql.DriverManager;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
+import org.dataanaliticsent.TroncoComun.migraciones.internal.infraestructura.ConfiguracionMigraciones;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,7 +64,9 @@ class MigracionEmpresaPostgresTests {
             var v9=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("9").load();
             assertEquals(1,v9.migrate().migrationsExecuted);assertEquals("9",v9.info().current().getVersion().getVersion());assertEquals(0,v9.migrate().migrationsExecuted);
             try(var rows=sql.executeQuery("SELECT count(*) FROM catalogo.archivo_csv")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
-            var v10=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").load();
+            var configuracionV10=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0");
+            ConfiguracionMigraciones.preparar(configuracionV10);
+            var v10=configuracionV10.load();
             assertEquals(1,v10.migrate().migrationsExecuted);assertEquals("10",v10.info().current().getVersion().getVersion());assertEquals(0,v10.migrate().migrationsExecuted);
             try(var rows=sql.executeQuery("SELECT count(*) FROM lecturas.recibo")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             try(var rows=sql.executeQuery("SELECT count(*) FROM autorizacion.rol_permiso rp JOIN autorizacion.permiso p ON p.id=rp.permission_id WHERE p.code LIKE 'tc13.%'")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}

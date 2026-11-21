@@ -13,8 +13,9 @@ import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class ParticipacionJdbcAdapter implements RepositorioParticipacion {
+    private final boolean lecturasHabilitadas;
     private final JdbcClient jdbc; private final Clock clock; private final CorrelacionOperacionApi correlacion; private final ObjectMapper json;
-    public ParticipacionJdbcAdapter(JdbcClient jdbc,Clock clock,CorrelacionOperacionApi correlacion,ObjectMapper json) { this.jdbc=jdbc; this.clock=clock; this.correlacion=correlacion; this.json=json; }
+    public ParticipacionJdbcAdapter(JdbcClient jdbc,Clock clock,CorrelacionOperacionApi correlacion,ObjectMapper json, @org.springframework.beans.factory.annotation.Value("${tic.reads.enabled:false}") boolean lecturasHabilitadas) { this.lecturasHabilitadas=lecturasHabilitadas; this.jdbc=jdbc; this.clock=clock; this.correlacion=correlacion; this.json=json; }
     @Override public void bloquear() { jdbc.sql("SELECT pg_advisory_xact_lock(937245813)").query((r,n)->true).single(); }
     @Override public boolean empresaActiva(UUID org) { return jdbc.sql("SELECT status FROM contexto.organizacion WHERE id=:id FOR SHARE").param("id",org).query(String.class).optional().filter("active"::equals).isPresent(); }
     @Override public boolean usuarioActivo(UUID user) { return jdbc.sql("SELECT status FROM identidad.usuario WHERE id=:id FOR UPDATE").param("id",user).query(String.class).optional().filter("active"::equals).isPresent(); }
@@ -89,10 +90,10 @@ public class ParticipacionJdbcAdapter implements RepositorioParticipacion {
         SELECT DISTINCT p.code FROM autorizacion.asignacion_rol a JOIN autorizacion.rol r ON r.id=a.role_id
         JOIN autorizacion.rol_permiso rp ON rp.role_id=r.id JOIN autorizacion.permiso p ON p.id=rp.permission_id
         WHERE a.user_id=:u AND a.project_id=:p AND a.scope_type='PROJECT' AND a.status='active' AND a.revoked_at IS NULL AND r.status='active' AND p.available AND p.operation_scope='PROJECT'
+        """+(lecturasHabilitadas?"""
         UNION SELECT g.permission_code FROM autorizacion.concesion_contenido g JOIN autorizacion.asignacion_rol a ON a.id=g.role_assignment_id AND a.project_id=g.project_id
         JOIN autorizacion.permiso pe ON pe.code=g.permission_code WHERE a.user_id=:u AND a.project_id=:p AND a.status='active' AND a.revoked_at IS NULL AND g.status='active' AND pe.available
-        ORDER BY code
-        """).param("u",user).param("p",project).query(String.class).list(); }
+        """:"")+" ORDER BY code").param("u",user).param("p",project).query(String.class).list(); }
     @Override public void auditar(UUID actor,UUID org,UUID project,String type,UUID resource,String action,String reason,UUID subject) {
         Map<String,Object> details=new LinkedHashMap<>(); details.put("organization_id",org); details.put("reason",reason); if(subject!=null) details.put("subject_user_id",subject);
         jdbc.sql("INSERT INTO auditoria.evento(id,actor_type,actor_id,project_id,resource_type,resource_id,action,occurred_at,outcome,request_id,safe_details) VALUES(:id,'USER',:a,:p,:t,:r,:action,:at,'SUCCESS',:request,CAST(:details AS jsonb))")

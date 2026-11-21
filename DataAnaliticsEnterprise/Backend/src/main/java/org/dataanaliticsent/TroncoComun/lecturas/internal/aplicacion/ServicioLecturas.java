@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.aplicacion;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.time.Clock;
 import java.util.*;
 import java.util.concurrent.Semaphore;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import static org.dataanaliticsent.TroncoComun.lecturas.LecturasException.Codigo.*;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @Service
 @Transactional(propagation=Propagation.NOT_SUPPORTED)
 public class ServicioLecturas implements LecturasApi {

@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.presentacion;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.io.IOException;
 import jakarta.servlet.http.*;
 import org.dataanaliticsent.TroncoComun.lecturas.LecturasException;
@@ -12,6 +14,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.*;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @RestControllerAdvice(assignableTypes={LecturasController.class,ConcesionesContenidoController.class})
 public class ErroresLecturasHttp {
     private final ProblemasHttp salida;

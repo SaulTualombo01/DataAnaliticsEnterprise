@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.infraestructura;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.sql.Timestamp;
 import java.util.*;
 import org.dataanaliticsent.TroncoComun.lecturas.LecturasApi.Recibo;
@@ -8,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @Repository
 public class RecibosJdbcAdapter implements RepositorioLecturas {
     private final JdbcClient jdbc;private final ObjectMapper json;

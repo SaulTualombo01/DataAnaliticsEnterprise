@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.infraestructura;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.io.*;
 import java.text.Normalizer;
 import java.util.*;
@@ -8,6 +10,7 @@ import org.dataanaliticsent.TroncoComun.lecturas.LecturasApi.*;
 import org.dataanaliticsent.TroncoComun.lecturas.ProveedorOrigenLectura;
 import org.dataanaliticsent.TroncoComun.lecturas.internal.dominio.CodecRawCells;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @org.springframework.stereotype.Component
 public final class LectorCsvAcotado implements org.dataanaliticsent.TroncoComun.lecturas.internal.dominio.LectorContenidoCsv {
     public Lectura leer(Reader input,ProveedorOrigenLectura.Origen origen,Solicitud request,long deadline){

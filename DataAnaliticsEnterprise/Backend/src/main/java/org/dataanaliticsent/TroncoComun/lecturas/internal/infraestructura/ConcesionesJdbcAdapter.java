@@ -1,5 +1,7 @@
 package org.dataanaliticsent.TroncoComun.lecturas.internal.infraestructura;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.sql.*;
 import java.time.Instant;
 import java.util.*;
@@ -10,6 +12,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
+@ConditionalOnProperty(name="tic.reads.enabled", havingValue="true")
 @Repository
 public class ConcesionesJdbcAdapter implements RepositorioConcesiones {
     private final JdbcClient jdbc;private final CorrelacionOperacionApi correlacion;private final ObjectMapper json;

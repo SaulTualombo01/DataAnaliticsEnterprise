@@ -12,7 +12,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PermisosJdbcAdapter implements RepositorioPermisos {
     private final JdbcClient jdbc;
-    public PermisosJdbcAdapter(JdbcClient jdbc) { this.jdbc = jdbc; }
+    private final boolean lecturasHabilitadas;
+    public PermisosJdbcAdapter(JdbcClient jdbc, @org.springframework.beans.factory.annotation.Value("${tic.reads.enabled:false}") boolean lecturasHabilitadas) { this.jdbc = jdbc; this.lecturasHabilitadas = lecturasHabilitadas; }
 
     @Override
     public boolean cuentaActiva(UUID usuarioId) {
@@ -84,6 +85,7 @@ public class PermisosJdbcAdapter implements RepositorioPermisos {
 
     @Override public List<AlcanceAutorizado> alcances(UUID user,String permission,UUID project) {
         if(!permission.startsWith("tc13."))return alcancesRol(user,permission,project);
+        if(!lecturasHabilitadas)return List.of();
         var explicit=jdbc.sql("""
             SELECT DISTINCT g.project_id,g.resource_scope,g.source_id,g.asset_id
             FROM autorizacion.concesion_contenido g JOIN autorizacion.asignacion_rol ar ON ar.id=g.role_assignment_id AND ar.project_id=g.project_id

@@ -24,7 +24,7 @@ password_file = work / 'temporary-password.txt'
 admin_password = secrets.token_urlsafe(32)
 app_password = secrets.token_urlsafe(32)
 password_file.write_text(admin_password, encoding='utf-8')
-env = dict(os.environ)
+env = dict(os.environ); env['TIC_READS_ENABLED']='true'
 env['PGPASSWORD'] = admin_password
 env['JAVA_HOME'] = os.environ.get('JAVA_HOME', r'C:\Program Files\Java\jdk-24')
 env['BOOTSTRAP_ADMIN_ENABLED'] = 'false'
@@ -60,7 +60,7 @@ try:
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
         input=f"CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '{app_password}';\nCREATE DATABASE tic_model_test OWNER tic_test_app;\nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;\n", timeout=20)
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
-        input=''.join(f"CREATE DATABASE tic_reconcile_{i} OWNER tic_test_app;\n" for i in range(1,11)),timeout=20)
+        input=''.join(f"CREATE DATABASE tic_reconcile_{i} OWNER tic_test_app;\n" for i in range(1,12)),timeout=20)
     env['DB_RECONCILE_BASE']=f'jdbc:postgresql://127.0.0.1:{port}/tic_reconcile_'
     tc11_password=secrets.token_urlsafe(32)
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
