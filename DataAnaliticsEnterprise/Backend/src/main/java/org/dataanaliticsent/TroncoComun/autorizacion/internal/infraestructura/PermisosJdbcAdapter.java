@@ -82,8 +82,28 @@ public class PermisosJdbcAdapter implements RepositorioPermisos {
                 """).param("user",usuarioId).param("org",organizacionId).param("permission",permiso).query(Boolean.class).single();
     }
 
-    @Override
-    public List<AlcanceAutorizado> alcances(UUID usuarioId, String permiso, UUID proyectoId) {
+    @Override public List<AlcanceAutorizado> alcances(UUID user,String permission,UUID project) {
+        if(!permission.startsWith("tc13."))return alcancesRol(user,permission,project);
+        var explicit=jdbc.sql("""
+            SELECT DISTINCT g.project_id,g.resource_scope,g.source_id,g.asset_id
+            FROM autorizacion.concesion_contenido g JOIN autorizacion.asignacion_rol ar ON ar.id=g.role_assignment_id AND ar.project_id=g.project_id
+            JOIN autorizacion.rol r ON r.id=ar.role_id JOIN autorizacion.permiso pe ON pe.code=g.permission_code
+            JOIN contexto.membresia_proyecto mp ON mp.id=ar.project_membership_id AND mp.user_id=ar.user_id AND mp.project_id=ar.project_id
+            JOIN contexto.membresia_organizacion mo ON mo.id=mp.organization_membership_id
+            JOIN contexto.proyecto pr ON pr.id=mp.project_id JOIN contexto.organizacion o ON o.id=pr.organization_id JOIN identidad.usuario u ON u.id=ar.user_id
+            WHERE ar.user_id=:user AND ar.project_id=:project AND ar.scope_type='PROJECT' AND ar.status='active' AND ar.revoked_at IS NULL
+              AND r.status='active' AND g.status='active' AND g.permission_code=:permission AND pe.available AND pe.operation_scope='PROJECT'
+              AND mp.status='active' AND mo.status='active' AND u.status='active' AND o.status='active'
+              AND (pr.status='active' OR (pr.status='archived' AND pe.archived_read))
+              AND EXISTS(SELECT 1 FROM autorizacion.alcance_asignacion a WHERE a.role_assignment_id=ar.id AND a.project_id=g.project_id
+                AND (a.resource_scope='PROJECT' OR (a.resource_scope='SOURCE' AND a.source_id=g.source_id)
+                  OR (g.resource_scope='ASSET' AND a.resource_scope='ASSET' AND a.asset_id=g.asset_id)))
+            """).param("user",user).param("project",project).param("permission",permission)
+            .query((r,n)->new AlcanceAutorizado(r.getObject("project_id",UUID.class),AlcanceAutorizado.Tipo.valueOf(r.getString("resource_scope")),
+                r.getObject(r.getString("resource_scope").equals("SOURCE")?"source_id":"asset_id",UUID.class))).list();
+        return explicit.stream().distinct().toList();
+    }
+    private List<AlcanceAutorizado> alcancesRol(UUID usuarioId, String permiso, UUID proyectoId) {
         return jdbc.sql("""
                 SELECT DISTINCT aa.project_id,aa.resource_scope,aa.source_id,aa.asset_id
                 FROM autorizacion.asignacion_rol ar JOIN autorizacion.rol r ON r.id=ar.role_id

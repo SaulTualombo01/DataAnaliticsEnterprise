@@ -52,6 +52,20 @@ def main():
         source=ROOT/'docs/contratos'/filename
         if source.exists(): assert source.read_bytes()==(m1/filename).read_bytes(),filename
     print(f'OpenAPI TC13 válido; {len(examples)} ejemplos y fixture de identidad/contexto válidos.')
+    grants=json.loads((FOLDER/'content-grants.schema.json').read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(grants);validate(json.loads((FOLDER/'content-grants.openapi.json').read_text(encoding='utf-8')))
+    for sample in json.loads((FOLDER/'content-grants.examples.json').read_text(encoding='utf-8')).values():
+        Draft202012Validator({**grants,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    for label,evidence in [('backend',ROOT/'DataAnaliticsEnterprise/target/contract-evidence/tc12.json'),('browser',ROOT/'Frontend/test-results/tc12-browser-contracts.json')]:
+        if not evidence.exists():continue
+        responses=json.loads(evidence.read_text(encoding='utf-8'))
+        for response in responses:
+            body=response['body'];defs=grants if response['schema'].startswith('Grant') else schema
+            Draft202012Validator({**defs,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            if response['schema']=='ReadResponse':validate_read(body['data'])
+            if response['schema']=='ReceiptResponse':assert not set(body['data'])&{'records','rows','values'}
+        print(f'TC-12 {label}: {len(responses)} respuestas HTTP y bytes canónicos válidos.')
     print(f'OpenAPI M1 válido; {len(m1_examples)} ejemplos válidos. Base técnica v1.0.0.')
     m1_evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m104.json'
     if m1_evidence.exists():

@@ -31,6 +31,7 @@ env['BOOTSTRAP_ADMIN_ENABLED'] = 'false'
 csv_files = work / 'csv-files'
 csv_files.mkdir()
 env['TIC_CATALOGO_CSV_DIRECTORY'] = str(csv_files.resolve())
+env.update(TIC_READS_MAX_ROWS='10000',TIC_READS_MAX_BYTES='10485760',TIC_READS_MAX_TIMEOUT_MS='60000',TIC_READS_MAX_RECEIPTS_PER_PROJECT='1000',TIC_READS_MAX_CONCURRENT='2')
 env.update(TIC_SECRETS_KEY_IDS='m1_test', TIC_SECRETS_ACTIVE_KEY_ID='m1_test', TIC_SECRETS_ALLOW_LOCAL_INSECURE='true', TIC_SECRETS_KEY_M1_TEST=base64.b64encode(secrets.token_bytes(32)).decode('ascii'))
 env['PATH'] = env['JAVA_HOME'] + r'\bin;' + env['PATH']
 with socket.socket() as socket_:

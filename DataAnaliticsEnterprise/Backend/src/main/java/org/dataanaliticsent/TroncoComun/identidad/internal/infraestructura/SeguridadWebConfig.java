@@ -92,6 +92,10 @@ public class SeguridadWebConfig {
                 .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/csv-files","/api/v1/projects/*/sources/*/csv-discoveries").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources/*/postgres-discoveries").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/reads").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/reads/*").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/organizations/*/projects/*/content-grants").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/organizations/*/projects/*/content-grants","/api/v1/organizations/*/projects/*/content-grants/*/revocations").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/sources/*/credentials").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*/credentials").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources/*/credentials/deactivations",

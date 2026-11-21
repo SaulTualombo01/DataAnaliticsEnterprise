@@ -1,13 +1,22 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## TC-12: lectura CSV real y recibos
+
+[TC-12](docs/contratos/TC12.md) implementa lecturas CSV acotadas de TC13,
+concesiones explícitas de contenido y recibos persistentes sin filas. Incluye
+gestión administrativa del acceso y lectura desde el diccionario. No concede
+contenido automáticamente por rol. El criterio CSV integrado de M1-08 se probó
+con API real; capturas, otros conectores y aceptación del equipo quedan pendientes.
+Este código común está integrado en M1; la rama M0 permanece sin cambios.
+
 ## M1-08: interfaces reales de fuentes
 
 [Interfaz y flujo](docs/contratos/m1/InterfazFuentes.md): listado/registro/edición,
 ciclo de vida, credenciales protegidas, prueba PostgreSQL y descubrimiento CSV/PG
 con apertura del diccionario. Desde Frontend usar `npm run dev` y seleccionar un
-proyecto autorizado. El cierre integrado del bloque conserva la dependencia TC-12,
-lectura CSV real del componente TC13; no se declara Q2 completo.
+proyecto autorizado. TC-12 ya cubre la dependencia de lectura CSV real del
+componente TC13 en esta rama; no se declara Q2 completo.
 
 ## M1-07: archivos CSV y catálogo inferido
 
@@ -17,7 +26,7 @@ con campos y tipos inferidos. Usa hasta 1.000 filas e indica si cubren todo el
 archivo; no entrega celdas ni evalúa calidad. Repetir conserva IDs y versión.
 Requiere un directorio local privado configurado por el operador; no se crea
 automáticamente. V9 añade el manifiesto, preservando las migraciones anteriores.
-TC13 real y las pantallas M1-08 mantienen su planificación.
+M1-08 añade sus pantallas y TC-12 implementa lectura de contenido CSV separada.
 
 ## M1-06: conexión y credenciales PostgreSQL
 
@@ -57,7 +66,8 @@ pruebas y verificación del frontend; su ejecución remota requiere publicar los
 David Valencia es responsable técnico provisional de TC13. La base técnica
 [TC13 1.0.0](docs/contratos/tc13/TC13.md) incluye OpenAPI, JSON Schema, ejemplos y
 un mock local para lecturas acotadas, recibos y capturas sintéticas. La revisión
-de M2/M3/M4 sigue pendiente; no es un servicio de extracción empresarial real.
+de M2/M3/M4 sigue pendiente. El mock es sintético; el perfil real CSV live
+se documenta por separado en TC-12.
 Ejecutar `python tools/mock_tc13.py` desde este checkout. El workflow valida
 contratos y prueba el mock además de backend y frontend.
 

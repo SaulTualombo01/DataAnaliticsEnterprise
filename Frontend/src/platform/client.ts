@@ -1,4 +1,5 @@
 import type { Envelope } from '../shared/contracts';
+import type { ContentGrant } from './contracts';
 import { ApiError, UUID } from '../shared/errors';
 import type { Account, AccountDetail, AdminAccess, Assignment, CompanyAdmin, CompanyMember, Delivery, FunctionalRole, Grant, Invitation, ManagedProject, Member, Organization, Page, Project, RoleCode, Scope, Transport, WorkContext } from './contracts';
 
@@ -28,6 +29,17 @@ export function createPlatformClient(http: Transport) {
   function assignment(x: Assignment, p: string, m: string) { valid(UUID.test(x?.id ?? '') && x.project_id===p && x.membership_id===m && roleCodes.has(x.role_code) && Array.isArray(x.scopes)); x.scopes.forEach(scope); }
   function invitation(x: Invitation, org: string) { valid(UUID.test(x?.id ?? '') && x.organization_id===org && typeof x.email==='string' && typeof x.display_name==='string' && ['pending','expired','accepted','revoked'].includes(x.status)); }
   const api = {
+    async contentGrants(org:string,p:string,assignment:string,page:number,signal?:AbortSignal):Promise<Page<ContentGrant>>{
+      const query=new URLSearchParams({assignment_id:identifier(assignment),page:String(page),page_size:'25'});
+      const rows=await http.get<ContentGrant[]>(projectPath(org,p)+'/content-grants?'+query,signal) as Page<ContentGrant>;
+      valid(Array.isArray(rows.data)&&rows.meta.page_info?.page===page&&rows.meta.page_info.page_size===25&&rows.meta.page_info.returned_count===rows.data.length&&rows.data.length<=25&&typeof rows.meta.page_info.has_next==='boolean');
+      rows.data.forEach(g=>valid(g.project_id===p&&g.assignment_id===assignment&&UUID.test(g.id)&&UUID.test(g.resource_id)&&['SOURCE','ASSET'].includes(g.resource_scope)&&['active','revoked'].includes(g.status)));return rows;
+    },
+    async grantContent(org:string,p:string,assignment:string,resource_scope:'SOURCE'|'ASSET',resource:string,permissions:string[],reason:string,signal?:AbortSignal){
+      const r=await write<ContentGrant[]>('POST',projectPath(org,p)+'/content-grants',{assignment_id:identifier(assignment),resource_scope,resource_id:identifier(resource),permissions,reason},signal);
+      valid(Array.isArray(r)&&r.length===permissions.length&&r.every(g=>g.project_id===p&&g.assignment_id===assignment&&g.resource_scope===resource_scope&&g.resource_id===resource&&permissions.includes(g.permission_code)&&UUID.test(g.id)));return r;
+    },
+    revokeContent:(org:string,p:string,grant:string,reason:string,signal?:AbortSignal)=>write<void>('POST',projectPath(org,p)+'/content-grants/'+identifier(grant)+'/revocations',{reason},signal),
     async admin(org?: string, signal?: AbortSignal): Promise<AdminAccess> {
       const a=await get<AdminAccess>('/api/v1/auth/administration'+(org?'?organization_id='+identifier(org):''),signal);
       valid(Array.isArray(a?.platform_permissions) && a.platform_permissions.every(p=>typeof p==='string') && Array.isArray(a.companies) && Array.isArray(a.organization_permissions) && a.organization_permissions.every(p=>typeof p==='string'));

@@ -15,7 +15,8 @@ ROOT_PASSWORD='TIC10-'+secrets.token_urlsafe(24)
 TEST_PASSWORD='Empleado-'+secrets.token_urlsafe(24)
 EMAIL='tc10-root-'+secrets.token_hex(5)+'@example.test'
 private=[ADMIN,APP,ROOT_PASSWORD,TEST_PASSWORD]
-M108=os.environ.get('TIC_VERIFY_M108')=='true'
+TC12=os.environ.get('TIC_VERIFY_TC12')=='true'
+M108=os.environ.get('TIC_VERIFY_M108')=='true' or TC12
 def redact(text):
     for value in private: text=text.replace(value,'[REDACTED]')
     return re.sub(r'(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])','[REDACTED_TOKEN]',text)
@@ -76,6 +77,7 @@ try:
             TIC_CATALOGO_CSV_DIRECTORY=str(files.resolve()),TIC_SECRETS_KEY_IDS='m108_test',TIC_SECRETS_ACTIVE_KEY_ID='m108_test',
             TIC_SECRETS_KEY_M108_TEST=key,TIC_SECRETS_ALLOW_LOCAL_INSECURE='true',
             TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS=json.dumps([{'host':'127.0.0.1','port':pgport,'database':'m108_origin','sslmode':'disable'}]))
+    own_env.update(TC12_ENABLED='true' if TC12 else 'false',TIC_READS_MAX_ROWS='10000',TIC_READS_MAX_BYTES='10485760',TIC_READS_MAX_TIMEOUT_MS='60000',TIC_READS_MAX_RECEIPTS_PER_PROJECT='1000',TIC_READS_MAX_CONCURRENT='2')
     print('Iniciando JAR y proxy propios sobre PostgreSQL temporal.',flush=True)
     def launch(args,cwd,filename):
         out=(BASE/filename).open('w',encoding='utf-8'); handles.append(out)
@@ -112,7 +114,7 @@ try:
     print('Ejecutando Chromium con cuentas sintéticas y sin interceptar la API.',flush=True)
     run([npm,'run','test:e2e:real'],settings=own_env,cwd=ROOT/'Frontend',timeout=180,log=BASE/'browser.log')
     result={'result':'PASS','api':'real','postgres_temporary':True,'cluster':str(CLUSTER),'frontend_url':own_env['TC10_FRONTEND_URL'],
-        'backend_port':backendport,'credentials':'generated in process only','intercepted_api':False,'m108_enabled':M108}
+        'backend_port':backendport,'credentials':'generated in process only','intercepted_api':False,'m108_enabled':M108,'tc12_enabled':TC12}
     (BASE/'verification.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     print('Recorrido real PASS. EVIDENCIA: '+str(BASE),flush=True)
 finally:

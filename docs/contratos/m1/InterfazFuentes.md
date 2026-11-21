@@ -1,8 +1,9 @@
 # M1-08 — Interfaces de fuentes y catálogo
 
 21 de noviembre de 2026. Interfaces reales implementadas en la rama M1 sobre
-el contenedor compartido de TC-10. La aceptación integral del bloque mantiene
-la dependencia TC-12/lectura CSV real del componente TC13; no se declara Q2 cerrado.
+el contenedor compartido de TC-10. [TC-12](../TC12.md) ya cubre la dependencia
+de lectura CSV real del componente TC13 y su criterio integrado se probó con API
+real. La aceptación del equipo queda pendiente; no se declara Q2 cerrado.
 
 ## Uso
 
@@ -123,6 +124,7 @@ del operador. No se habilitan automáticamente en el entorno real. Las pruebas
 PostgreSQL de navegador usan solo loopback sin TLS con opt-in; no acreditan despliegue
 productivo, certificado remoto, auditoría manual de lector de pantalla ni aceptación del equipo.
 
-Pendiente inmediato según planificación: TC-12, lectura CSV real acotada y ejecución
-consultable del componente TC13, con autorización de contenido. Después validar el
-criterio integrado pendiente de M1-08. No exponer filas desde el catálogo para suplirlo.
+TC-12 añade lectura CSV real acotada y recibos consultables con autorización de
+contenido independiente; su UI se integra en el diccionario sin añadir filas a
+la API de metadatos. El recorrido TIC_VERIFY_TC12 incluye el criterio integrado
+CSV de M1-08. Quedan revisión del equipo e integración del código común con M0.

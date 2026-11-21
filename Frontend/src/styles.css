@@ -123,6 +123,10 @@ td { font-size: .9rem; }
 
 /* TC-10: continuar el sistema visual de la plataforma, con controles nativos. */
 .sources-section { margin-bottom:1.5rem; }
+.content-reader { margin:1.5rem; padding:1rem; border:1px solid #c9dae3; }
+.read-field-choices { display:flex; flex-wrap:wrap; gap:.7rem 1.5rem; margin:1rem 0; }
+.raw-cell { white-space:pre-wrap; overflow-wrap:anywhere; max-width:32rem; }
+.content-reader .resource-form { margin-top:1rem; }
 .eyebrow { color:#526676; font-size:.72rem; letter-spacing:.12em; margin:0 0 .4rem; font-weight:600; }
 .source-filters { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; margin:1rem 0; }
 .source-filters .form-field { flex:1; min-width:180px; margin:0; }

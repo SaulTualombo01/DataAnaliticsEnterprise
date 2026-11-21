@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Asset, FieldPage, Gateway } from '../../shared/contracts';
 import { aborted, ApiError, message } from '../../shared/http';
+import type { Grant } from '../../platform/contracts';
+import { ReadCsv } from '../lecturas/ReadCsv';
 
 type State = { phase: 'loading' } | { phase: 'ready'; asset: Asset; fields: FieldPage } | { phase: 'error'; error: unknown };
-export function Catalogo({ gateway, projectId, assetId, onExpired }: { gateway: Gateway; projectId: string; assetId: string; onExpired(): void }) {
+export function Catalogo({ gateway, projectId, assetId, onExpired,grants=[],archived=false }: { gateway: Gateway; projectId: string; assetId: string; onExpired(): void;grants?:Grant[];archived?:boolean }) {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
@@ -32,6 +34,7 @@ export function Catalogo({ gateway, projectId, assetId, onExpired }: { gateway: 
   if (state.phase === 'loading') return <div className="notice" role="status"><span className="spinner" aria-hidden="true" /><h2>Cargando el activo</h2><p>Consultando su estructura y diccionario.</p></div>;
   if (state.phase === 'error') return <div className="notice error" role="alert"><h2>No se pudo abrir el diccionario</h2><p>{message(state.error)}</p>{state.error instanceof ApiError && state.error.requestId ? <p className="reference">Referencia: {state.error.requestId}</p> : null}<button onClick={() => { setState({ phase: 'loading' }); setAttempt(n => n + 1); }}>Volver a intentar</button></div>;
   const { asset, fields } = state;
+  const permit=(p:string)=>grants.some(g=>g.permission===p&&g.scopes.some(s=>s.resource_scope==='PROJECT'||s.resource_scope==='SOURCE'&&s.resource_id===asset.source_id||s.resource_scope==='ASSET'&&s.resource_id===assetId));
   const go = (next: number) => { setState({ phase: 'loading' }); setPage(next); };
   return <article className="asset">
     <div className="asset-heading"><div><p className="path">{asset.origin.namespace || 'Sin esquema'} / {asset.origin.object_path || asset.name}</p><h2>{asset.name}</h2><p>{asset.business_description || 'Este activo aún no tiene una descripción de negocio.'}</p></div><span className="status-pill">{asset.status === 'active' ? 'Activo' : asset.status === 'retired' ? 'Retirado' : asset.status}</span></div>
@@ -40,5 +43,6 @@ export function Catalogo({ gateway, projectId, assetId, onExpired }: { gateway: 
       {fields.data.length ? <div className="table-scroll" role="region" aria-label="Campos del activo" tabIndex={0}><table><caption className="sr-only">Campos de {asset.name} en la versión consultada</caption><thead><tr><th scope="col">Campo</th><th scope="col">Tipo de origen</th><th scope="col">Admite nulos</th><th scope="col">Descripción</th></tr></thead><tbody>{fields.data.map(field => <tr key={field.id}><th scope="row"><span className="field-name">{field.name}</span><span className="field-path">{field.path}</span></th><td>{field.native_type==='csv:text'?field.logical_type:field.native_type || field.logical_type || 'No disponible'}</td><td>{field.nullable === null ? 'No determinado' : field.nullable ? 'Sí' : 'No'}</td><td>{field.business_description || 'Sin descripción'}</td></tr>)}</tbody></table></div> : <div className="empty" role="status"><h4>No hay campos en esta página</h4><p>El activo está disponible, pero esta consulta no devuelve campos.</p></div>}
       <div className="pagination"><button className="secondary" disabled={page === 1} onClick={() => go(page - 1)}>Anterior</button><span>Se consulta una versión fija por página.</span><button className="secondary" disabled={!fields.meta.page_info.has_next} onClick={() => go(page + 1)}>Siguiente</button></div>
     </section>
+    {gateway.reads&&asset.kind==='csv_dataset'&&(permit('tc13.reads.receipts.read')||permit('tc13.reads.create')&&permit('tc13.content.read'))?<ReadCsv key={projectId+':'+assetId+':'+asset.metadata_version_id+':'+fields.data.map(f=>f.id).join(',')} api={gateway.reads} project={projectId} asset={assetId} version={asset.metadata_version_id} fields={fields.data} canCreate={!archived&&permit('tc13.reads.create')&&permit('tc13.content.read')} canReceipt={permit('tc13.reads.receipts.read')} expired={onExpired}/>:null}
   </article>;
 }

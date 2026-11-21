@@ -1,5 +1,6 @@
 import { createPlatformClient } from '../platform/client';
 import { createSourcesClient } from '../modules/catalogo/sources-client';
+import { createReadClient } from '../modules/lecturas/client';
 import type { Asset, Envelope, FieldPage, Gateway, Profile } from './contracts';
 
 import { aborted, ApiError, UUID } from './errors';
@@ -32,6 +33,7 @@ export function createHttpGateway(fetcher: typeof fetch = fetch): Gateway {
     return `/api/v1/projects/${project}/assets/${asset}`;
   }
   const api: Gateway = {
+    reads:createReadClient({get:(path,signal)=>request(path,{signal}),async post(path,body,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method:'POST',signal,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)},75000);}}),
     sources:createSourcesClient({
       get:(path,signal)=>request(path,{signal}),
       async write(method,path,body,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method,signal,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)},75000);},

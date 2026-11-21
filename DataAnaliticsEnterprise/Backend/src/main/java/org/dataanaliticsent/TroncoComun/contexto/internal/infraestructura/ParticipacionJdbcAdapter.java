@@ -88,7 +88,10 @@ public class ParticipacionJdbcAdapter implements RepositorioParticipacion {
     @Override public List<String> permisosProyecto(UUID user,UUID project) { return jdbc.sql("""
         SELECT DISTINCT p.code FROM autorizacion.asignacion_rol a JOIN autorizacion.rol r ON r.id=a.role_id
         JOIN autorizacion.rol_permiso rp ON rp.role_id=r.id JOIN autorizacion.permiso p ON p.id=rp.permission_id
-        WHERE a.user_id=:u AND a.project_id=:p AND a.scope_type='PROJECT' AND a.status='active' AND a.revoked_at IS NULL AND r.status='active' AND p.available AND p.operation_scope='PROJECT' ORDER BY p.code
+        WHERE a.user_id=:u AND a.project_id=:p AND a.scope_type='PROJECT' AND a.status='active' AND a.revoked_at IS NULL AND r.status='active' AND p.available AND p.operation_scope='PROJECT'
+        UNION SELECT g.permission_code FROM autorizacion.concesion_contenido g JOIN autorizacion.asignacion_rol a ON a.id=g.role_assignment_id AND a.project_id=g.project_id
+        JOIN autorizacion.permiso pe ON pe.code=g.permission_code WHERE a.user_id=:u AND a.project_id=:p AND a.status='active' AND a.revoked_at IS NULL AND g.status='active' AND pe.available
+        ORDER BY code
         """).param("u",user).param("p",project).query(String.class).list(); }
     @Override public void auditar(UUID actor,UUID org,UUID project,String type,UUID resource,String action,String reason,UUID subject) {
         Map<String,Object> details=new LinkedHashMap<>(); details.put("organization_id",org); details.put("reason",reason); if(subject!=null) details.put("subject_user_id",subject);

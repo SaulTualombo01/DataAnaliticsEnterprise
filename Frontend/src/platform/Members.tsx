@@ -4,6 +4,7 @@ import type { PlatformClient } from './client';
 import type { Assignment, FunctionalRole, Member, Project, RoleCode, Scope } from './contracts';
 import type { AdminProps } from './AdminLists';
 import { UserName, UserPicker } from './AdminLists';
+import { ContentGrants } from './ContentGrants';
 import { date, Dialog, Empty, ErrorNote, Load, MutationDialog, Paginator, Reference, roleNames, Status, Table, useAction, useQuery, value } from './ui';
 
 export function ProjectPicker({api,org,expired,chosen,choose}:{api:PlatformClient;org:string;expired():void;chosen:Project|undefined;choose(p:Project):void}) {
@@ -84,7 +85,7 @@ export function Members({api,expired,notify,org,permissions,chosen,choose}:{org:
   </section>;
 }
 function ProjectMembers({api,expired,notify,org,project,permissions}:{org:string;project:string;permissions:string[]}&AdminProps) {
-  const [page,setPage]=useState(1),[version,setVersion]=useState(0),[creating,setCreating]=useState(false),[target,setTarget]=useState<Member>(),[role,setRole]=useState<Member>(),[history,setHistory]=useState<Member>();
+  const [page,setPage]=useState(1),[version,setVersion]=useState(0),[creating,setCreating]=useState(false),[target,setTarget]=useState<Member>(),[role,setRole]=useState<Member>(),[history,setHistory]=useState<Member>(),[content,setContent]=useState<{member:Member;activeProject:boolean}>();
   const q=useQuery('members:'+org+':'+project+':'+page+':'+version,async s=>{const [rows,p]=await Promise.all([api.members(org,project,page,s),api.project(org,project,s)]);return {rows,p};},expired);
   const changed=()=>setVersion(n=>n+1);
   return <><Load query={q.state} retry={q.reload}>{({rows,p})=><>
@@ -93,6 +94,7 @@ function ProjectMembers({api,expired,notify,org,project,permissions}:{org:string
     {rows.data.length?<Table caption="Participantes del proyecto" headings={['Empleado','Pertenencia y rol','Acciones']}>{rows.data.map(m=><tr key={m.id}><th scope="row"><UserName api={api} org={org} user={m.user_id} expired={expired}/><Reference value={m.user_id}/></th><td><Status value={m.status}/><small className="cell-detail">{m.role_code?roleNames[m.role_code]:'Sin rol funcional'}</small></td><td><div className="row-actions">
       {p.project.status==='active'&&m.status==='active'&&permissions.includes('tc.company.roles.assign')?<button className="secondary" onClick={()=>setRole(m)}>Configurar rol</button>:null}
       {permissions.includes('tc.company.roles.read')?<button className="secondary" onClick={()=>setHistory(m)}>Ver historial de roles</button>:null}
+      {m.current_assignment_id&&permissions.includes('tc.company.roles.read')?<button className="secondary" onClick={()=>setContent({member:m,activeProject:p.project.status==='active'})}>Acceso a contenido</button>:null}
       {m.status==='active'&&permissions.includes('tc.company.memberships.revoke')?<button className="secondary danger-text" onClick={()=>setTarget(m)}>Retirar del proyecto</button>:m.status==='inactive'&&p.project.status==='active'&&permissions.includes('tc.company.memberships.reactivate')?<button className="secondary" onClick={()=>setTarget(m)}>Reactivar en el proyecto</button>:null}
     </div></td></tr>)}</Table>:<Empty title="Todavía no hay participantes">Incorpora empleados de esta empresa y luego asigna su rol y alcance.</Empty>}
     <Paginator info={rows.meta.page_info} change={setPage}/>
@@ -106,6 +108,7 @@ function ProjectMembers({api,expired,notify,org,project,permissions}:{org:string
     description="Se conserva el historial. Reactivar la pertenencia no recupera roles ni alcances anteriores."
     submit={(d,s)=>api.memberState(org,project,target.id,target.status!=='active',value(d,'reason'),s)} done={()=>{setTarget(undefined);changed();notify('Pertenencia al proyecto actualizada.');}}><Reference value={target.user_id}/></MutationDialog>:null}
   {role?<RoleDialog api={api} org={org} project={project} member={role} expired={expired} notify={notify} close={()=>setRole(undefined)} changed={changed}/>:null}
+  {content?<ContentGrants api={api} org={org} project={project} member={content.member} activeProject={content.activeProject} permissions={permissions} expired={expired} notify={notify} close={()=>setContent(undefined)}/>:null}
   {history?<RoleHistory api={api} org={org} project={project} member={history} expired={expired} notify={notify} close={()=>setHistory(undefined)} changed={changed} canRevoke={permissions.includes('tc.company.roles.revoke')}/>:null}
   </>;
 }

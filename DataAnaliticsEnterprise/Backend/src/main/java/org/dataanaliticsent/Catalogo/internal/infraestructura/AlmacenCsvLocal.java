@@ -70,5 +70,25 @@ public class AlmacenCsvLocal implements AlmacenCsv {
         }
     }
     private static void borrar(Path p){try{Files.deleteIfExists(p);}catch(IOException e){throw new CsvException(STORAGE_UNAVAILABLE);}}
+    @Override public <T> T conContenido(ArchivoCsv file,long deadline,java.util.function.Function<Reader,T> operation){
+        enter();try{
+            Path p=path(root(),file.id());
+            if(!Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)||Files.isSymbolicLink(p)||Files.size(p)!=file.sizeBytes())throw new CsvException(INTEGRITY);
+            var hash=digest();
+            try(var stream=new DigestInputStream(new FilterInputStream(Files.newInputStream(p,LinkOption.NOFOLLOW_LINKS)){
+                    long count;
+                    private void budget(int n){if(System.nanoTime()>deadline)throw new AlmacenCsv.Caducada();if(n>0&&(count+=n)>file.sizeBytes())throw new CsvException(INTEGRITY);}
+                    @Override public int read()throws IOException{budget(0);int v=in.read();budget(v<0?0:1);return v;}
+                    @Override public int read(byte[] b,int off,int len)throws IOException{budget(0);int n=in.read(b,off,len);budget(n);return n;}
+                },hash);
+                var reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)))){
+                T result=operation.apply(new FilterReader(reader){@Override public void close(){}});
+                char[] tail=new char[8192];while(reader.read(tail)!=-1){if(System.nanoTime()>deadline)throw new AlmacenCsv.Caducada();}
+                if(!HexFormat.of().formatHex(hash.digest()).equals(file.sha256()))throw new CsvException(INTEGRITY);
+                return result;
+            }
+        }catch(IOException|InvalidPathException e){throw new CsvException(STORAGE_UNAVAILABLE);}
+        finally{slots.release();}
+    }
     @Override public void descartar(UUID id){try{borrar(path(root(),id));}catch(IOException e){throw new CsvException(STORAGE_UNAVAILABLE);}}
 }

@@ -2,6 +2,7 @@
 
 Contenedor React/TypeScript del monolito modular: base Q1 (TC-03/TC-05) y
 administración/contexto reales de Q2 (TC-10).
+M1 integra gestión de fuentes (M1-08) y lectura CSV autorizada (TC-12).
 El frontend se construye y sirve por separado; no es otro backend y no agrega
 una autenticación distinta de la sesión del tronco común.
 
@@ -70,6 +71,7 @@ Este incremento no cambia el backend para servir estáticos ni habilita CORS.
 - `src/platform`: sesión real, administración, proyectos propios, roles y formularios.
 - `src/modules/registry.ts`: etiquetas y registro de áreas M1–M4.
 - `src/modules/catalogo`: lector de activo/diccionario mediante el gateway.
+- `src/modules/lecturas`: lectura CSV live y consulta de recibos independientes.
 - `src/shared`: DTOs y cliente HTTP común.
 - `src/mocks`: adaptador de demostración y fixtures identificados.
 
@@ -118,6 +120,13 @@ al finalizar. No usa una base existente ni intercepta la API. La prueba está en
 e2e-real/tc10.spec.ts; test:e2e:real por sí solo requiere las variables que
 prepara el verificador. Evidencias sanitizadas en una carpeta temporal y en
 test-results. Este recorrido local complementa la CI ordinaria, no la sustituye.
+
+Con TIC_VERIFY_TC12=true, el verificador añade M1-08 y TC-12: concesión explícita
+desde Administración → miembros → Acceso a contenido, lectura parcial/completa,
+ocultar filas, consulta de recibo, revocación y proyecto archivado. No se intercepta
+la API. Las capturas usan datos sintéticos y no se generan traces. Véase
+[TC-12](../docs/contratos/TC12.md) para permisos, límites y estado de las capturas
+de contenido (todavía no implementadas). La rama M0 sola no contiene esta entrega.
 
 ## Interfaces de fuentes M1-08
 
