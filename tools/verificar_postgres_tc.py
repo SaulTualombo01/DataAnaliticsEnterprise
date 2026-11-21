@@ -17,7 +17,7 @@ base=Path(tempfile.mkdtemp(prefix='tic-tc-postgres-'))
 cluster=base/'cluster'; password_file=base/'temporary-password.txt'
 admin_password=secrets.token_urlsafe(32); app_password=secrets.token_urlsafe(32); source_password=secrets.token_urlsafe(32)
 password_file.write_text(admin_password,encoding='utf-8')
-env=dict(os.environ); env['PGPASSWORD']=admin_password
+env=dict(os.environ); env['TIC_READS_ENABLED']='false'; env['PGPASSWORD']=admin_password
 env['JAVA_HOME']=os.environ.get('JAVA_HOME',r'C:\Program Files\Java\jdk-24')
 env.update(TIC_SECRETS_KEY_IDS='',TIC_SECRETS_ACTIVE_KEY_ID='',TIC_SECRETS_ALLOW_LOCAL_INSECURE='false')
 env['PATH']=env['JAVA_HOME']+r'\bin;'+env['PATH']; env['BOOTSTRAP_ADMIN_ENABLED']='false'

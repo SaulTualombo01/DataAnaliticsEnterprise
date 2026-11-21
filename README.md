@@ -1,6 +1,14 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## Núcleo compartido TC-12
+
+[Conciliación TC-12](docs/Conciliacion_TC12_M0_M1.md): M0 contiene el núcleo de
+lecturas/concesiones como componente opcional, desactivado en este artefacto.
+Conserva arranque independiente, administración TC-10, V8 y 78 permisos. La
+lectura CSV real y sus pantallas se ejecutan en M1 integrado con el catálogo.
+No activar TIC_READS_ENABLED en M0 aislado ni aplicar V10 sin sus dependencias.
+
 ## Interfaz web compartida (Q1 y TC-10)
 
 El contenedor React/TypeScript está en [Frontend](Frontend/README.md). Incluye

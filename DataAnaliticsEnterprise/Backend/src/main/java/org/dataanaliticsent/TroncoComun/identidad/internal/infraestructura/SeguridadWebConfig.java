@@ -85,6 +85,10 @@ public class SeguridadWebConfig {
                 .requestMatchers(HttpMethod.POST,"/api/v1/admin/organizations","/api/v1/admin/organizations/*/administrators",
                         "/api/v1/admin/organizations/*/administrators/*/revocations","/api/v1/organizations/*/projects").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/password","/api/v1/admin/users/*/sessions/revoke").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/reads").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/reads/*").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/organizations/*/projects/*/content-grants").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/organizations/*/projects/*/content-grants","/api/v1/organizations/*/projects/*/content-grants/*/revocations").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors->errors
                 .authenticationEntryPoint((req,res,error)->problemas.escribir(req,res,401,"AUTHENTICATION_REQUIRED","Inicia sesión para continuar"))

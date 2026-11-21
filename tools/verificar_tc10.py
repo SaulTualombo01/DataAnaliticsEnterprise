@@ -8,7 +8,7 @@ PG=Path(os.environ.get('PG_BIN',r'C:\Program Files\PostgreSQL\18\bin'))
 def exe(name): return PG/(name+'.exe' if os.name=='nt' else name)
 BASE=Path(tempfile.mkdtemp(prefix='tic-tc10-real-'))
 CLUSTER=BASE/'cluster'
-env=dict(os.environ)
+env=dict(os.environ); env['TIC_READS_ENABLED']='false'
 env['PATH']=str(JAVA.parent)+os.pathsep+env['PATH']
 ADMIN=secrets.token_urlsafe(32); APP=secrets.token_urlsafe(32)
 ROOT_PASSWORD='TIC10-'+secrets.token_urlsafe(24)

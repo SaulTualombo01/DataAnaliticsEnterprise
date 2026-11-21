@@ -3,7 +3,7 @@
   "info": {
     "title": "TC13 lectura acotada",
     "version": "1.0.0",
-    "description": "Base técnica adoptada por David Valencia, responsable provisional, el 13-11-2026. Claudio coordina auditoría/versionado. Implementación disponible: mock. No se presume integración o aceptación de M2/M3/M4 ni servicio real de contenido."
+    "description": "Base técnica 1.0.0 adoptada por David. TC-12 implementa en monolito lectura CSV live y recibos persistentes; modo capture/capturas duraderas todavía no implementados. Mock mantiene los modos contractuales con datos sintéticos. Revisión de M2/M3/M4 pendiente."
   },
   "components": {
     "securitySchemes": {
@@ -11,6 +11,11 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "TICSESSION"
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-TOKEN"
       }
     },
     "schemas": {
@@ -692,7 +697,8 @@
         "description": "Contrato técnico v1.0.0. La futura implementación debe validar sesión, contexto y permisos vigentes; crear captura exige además tc13.captures.create. El mock no sustituye esos controles. Recibos no incluyen filas.",
         "security": [
           {
-            "sessionCookie": []
+            "sessionCookie": [],
+            "csrfToken": []
           }
         ],
         "responses": {
@@ -1670,5 +1676,14 @@
       }
     }
   },
-  "x-contract-status": "technical-baseline"
+  "x-contract-status": "technical-baseline",
+  "x-runtime-profile": {
+    "csv_live": "implemented",
+    "read_receipts": "persistent_metadata_only",
+    "capture": "unavailable",
+    "postgres_content": "not_implemented",
+    "content_grants": "explicit_per_assignment_source_or_asset",
+    "automatic_role_grants": false,
+    "activation": "tic.reads.enabled=true; requires integrated catalogue V2/V9; false in standalone M0"
+  }
 }

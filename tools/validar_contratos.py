@@ -52,6 +52,12 @@ def main():
         source=ROOT/'docs/contratos'/filename
         if source.exists(): assert source.read_bytes()==(m1/filename).read_bytes(),filename
     print(f'OpenAPI TC13 válido; {len(examples)} ejemplos y fixture de identidad/contexto válidos.')
+    grants=json.loads((FOLDER/'content-grants.schema.json').read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(grants)
+    validate(json.loads((FOLDER/'content-grants.openapi.json').read_text(encoding='utf-8')))
+    for sample in json.loads((FOLDER/'content-grants.examples.json').read_text(encoding='utf-8')).values():
+        Draft202012Validator({**grants,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    print('TC-12: contrato de concesiones válido; componente opcional, desactivado en M0 aislado.')
     print(f'OpenAPI M1 válido; {len(m1_examples)} ejemplos válidos. Base técnica v1.0.0.')
     contexto_path=ROOT/'docs/contratos/contexto.schema.json'
     if contexto_path.exists():
