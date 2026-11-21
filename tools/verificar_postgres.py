@@ -27,6 +27,7 @@ env = dict(os.environ)
 env['PGPASSWORD'] = admin_password
 env['JAVA_HOME'] = os.environ.get('JAVA_HOME', r'C:\Program Files\Java\jdk-24')
 env['BOOTSTRAP_ADMIN_ENABLED'] = 'false'
+env.update(TIC_SECRETS_KEY_IDS='', TIC_SECRETS_ACTIVE_KEY_ID='', TIC_SECRETS_ALLOW_LOCAL_INSECURE='false')
 env['PATH'] = env['JAVA_HOME'] + r'\bin;' + env['PATH']
 with socket.socket() as socket_:
     socket_.bind(('127.0.0.1', 0))
@@ -52,6 +53,13 @@ try:
     started = True
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
         input=f"CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '{app_password}';\nCREATE DATABASE tic_model_test OWNER tic_test_app;\nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;\n", timeout=20)
+    run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
+        input=''.join(f"CREATE DATABASE tic_reconcile_{i} OWNER tic_test_app;\n" for i in range(1,11)),timeout=20)
+    env['DB_RECONCILE_BASE']=f'jdbc:postgresql://127.0.0.1:{port}/tic_reconcile_'
+    tc11_password=secrets.token_urlsafe(32)
+    run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
+        input=f"CREATE ROLE tic_tc11_source LOGIN NOSUPERUSER PASSWORD '{tc11_password}';\nCREATE DATABASE tic_tc11_source OWNER tic_tc11_source;\n",timeout=20)
+    env.update(TC11_SOURCE_URL=f'jdbc:postgresql://127.0.0.1:{port}/tic_tc11_source',TC11_SOURCE_USER='tic_tc11_source',TC11_SOURCE_PASSWORD=tc11_password)
     reader_password = secrets.token_urlsafe(32)
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
         input=f"CREATE ROLE tic_origin_reader LOGIN NOSUPERUSER PASSWORD '{reader_password}';\nCREATE DATABASE tic_source_test OWNER tic_test_admin;\n", timeout=20)
@@ -108,6 +116,9 @@ try:
             process.wait(timeout=15)
     summary = {'postgres_version': '18.4', 'isolated_cluster': str(cluster), 'maven_profile': 'postgres-it',
                'maven_verify': 'PASS', 'jar_http_status': status, 'jar_startup': 'PASS', 'source_fixture': 'separate database, REFERENCES only'}
+    suites=[ET.parse(p).getroot() for p in (build_root/'target/surefire-reports').glob('TEST-*.xml')]
+    summary.update(tests=sum(int(s.attrib['tests']) for s in suites),failures=sum(int(s.attrib['failures']) for s in suites),
+                   errors=sum(int(s.attrib['errors']) for s in suites),skipped=sum(int(s.attrib['skipped']) for s in suites))
     (work/'verification.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
     print(f'EVIDENCIA: {work}', flush=True)
 finally:

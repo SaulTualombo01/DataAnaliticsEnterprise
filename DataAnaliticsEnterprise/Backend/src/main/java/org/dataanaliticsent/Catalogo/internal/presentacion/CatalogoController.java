@@ -10,7 +10,7 @@ import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.dataanaliticsent.Catalogo.CatalogoApi;
-import org.dataanaliticsent.errores.ProblemasHttp;
+import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;

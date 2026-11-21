@@ -158,8 +158,17 @@ class CatalogoHttpPostgresTests {
             assertEquals(404,b.get(ruta(f,sibling.id())).statusCode());
             assertEquals(404,b.get(ruta(f,a.id())+"/fields?metadata_version_id="+sibling.metadataVersionId()).statusCode());
         }
-        jdbc.sql("UPDATE autorizacion.asignacion_rol SET role_id=(SELECT id FROM autorizacion.rol WHERE code='ANALISTA_CALIDAD') WHERE id=:id")
+        jdbc.sql("UPDATE autorizacion.asignacion_rol SET status='inactive',revoked_at=now() WHERE id=:id")
                 .param("id",f.assignment()).update();
+        UUID nueva=UUID.randomUUID();
+        jdbc.sql("""
+                INSERT INTO autorizacion.asignacion_rol(id,user_id,role_id,scope_type,project_membership_id,project_id,assigned_by)
+                SELECT :new_id,user_id,(SELECT id FROM autorizacion.rol WHERE code='ANALISTA_CALIDAD'),
+                    scope_type,project_membership_id,project_id,assigned_by
+                FROM autorizacion.asignacion_rol WHERE id=:old_id
+                """).param("new_id",nueva).param("old_id",f.assignment()).update();
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id,role_assignment_id,project_id,resource_scope,asset_id) VALUES(:id,:assignment,:project,'ASSET',:asset)")
+                .param("id",UUID.randomUUID()).param("assignment",nueva).param("project",f.project()).param("asset",a.id()).update();
         try(Browser b=login(f)) { assertEquals(403,b.get(ruta(f,a.id())).statusCode()); }
     }
 
@@ -202,6 +211,32 @@ class CatalogoHttpPostgresTests {
             var token=b.csrf();
             var r=b.request("POST",ruta(f,a.id()),"{}","application/json",Map.of((String)token.get("header_name"),(String)token.get("token")));
             assertEquals(403,r.statusCode()); assertEquals(200,b.get(ruta(f,a.id())).statusCode());
+        }
+    }
+
+    @Test void archivoDesdeTCMantieneLecturaHistoricaConAlcanceYRevocacionReal() throws Exception {
+        Fixture f=fixture("GESTOR_CATALOGO"),root=fixture("GESTOR_CATALOGO");
+        var a=alta(f,false);var hermano=alta(f,false);segundaVersion(f,a);
+        jdbc.sql("INSERT INTO autorizacion.asignacion_rol(id,user_id,role_id,scope_type,assigned_by) SELECT :id,:user,id,'PLATFORM',:user FROM autorizacion.rol WHERE code='ADMIN_SISTEMA'")
+            .param("id",UUID.randomUUID()).param("user",root.user()).update();
+        jdbc.sql("DELETE FROM autorizacion.alcance_asignacion WHERE role_assignment_id=:id").param("id",f.assignment()).update();
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id,role_assignment_id,project_id,resource_scope,asset_id) VALUES(:id,:assignment,:project,'ASSET',:asset)")
+            .param("id",UUID.randomUUID()).param("assignment",f.assignment()).param("project",f.project()).param("asset",a.id()).update();
+        try(Browser b=login(f);Browser admin=login(root)) {
+            assertEquals(200,b.get(ruta(f,a.id())).statusCode());
+            String gestion="/api/v1/organizations/"+f.org()+"/projects/"+f.project();
+            var token=admin.csrf();var headers=Map.of((String)token.get("header_name"),(String)token.get("token"));
+            assertEquals(200,admin.request("POST",gestion+"/archivals","{\"expected_revision\":0,\"reason\":\"Archivo de prueba\"}","application/json",headers).statusCode());
+            assertEquals(200,b.get(ruta(f,a.id())).statusCode());
+            var historico=b.get(ruta(f,a.id())+"/fields?metadata_version_id="+a.metadataVersionId());
+            assertEquals(200,historico.statusCode());assertEquals("id",lista(historico).getFirst().get("name"));
+            assertEquals(404,b.get(ruta(f,hermano.id())).statusCode());
+            assertThrows(org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException.class,
+                ()->como(f,()->descubrimiento.descubrir(new DescubrimientoPostgresApi.Solicitud(f.project(),f.source(),List.of("m103_core")))));
+            UUID member=jdbc.sql("SELECT project_membership_id FROM autorizacion.asignacion_rol WHERE id=:id").param("id",f.assignment()).query(UUID.class).single();
+            assertEquals(204,admin.request("POST",gestion+"/memberships/"+member+"/roles/"+f.assignment()+"/revocations","{\"reason\":\"Retiro en archivo\"}","application/json",headers).statusCode());
+            assertEquals(403,b.get(ruta(f,a.id())).statusCode());
+            assertEquals(403,b.get(ruta(f,a.id())+"/fields?metadata_version_id="+a.metadataVersionId()).statusCode());
         }
     }
 

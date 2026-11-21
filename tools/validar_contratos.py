@@ -53,6 +53,17 @@ def main():
         if source.exists(): assert source.read_bytes()==(m1/filename).read_bytes(),filename
     print(f'OpenAPI TC13 válido; {len(examples)} ejemplos y fixture de identidad/contexto válidos.')
     print(f'OpenAPI M1 válido; {len(m1_examples)} ejemplos válidos. Base técnica v1.0.0.')
+    m1_evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m104.json'
+    if m1_evidence.exists():
+        responses=json.loads(m1_evidence.read_text(encoding='utf-8'))
+        for response in responses:
+            body=response['body']
+            Draft202012Validator({**m1_schema,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            if response['schema']=='FieldList':
+                assert len(body['data'])==body['meta']['page_info']['returned_count']
+        print(f'M1: {len(responses)} respuestas HTTP reales válidas.')
+    else: print('M1: no hay evidencia HTTP local; se validaron contratos y ejemplos.')
     contexto_path=ROOT/'docs/contratos/contexto.schema.json'
     if contexto_path.exists():
         contexto=json.loads(contexto_path.read_text(encoding='utf-8'))
@@ -69,5 +80,58 @@ def main():
                     assert len(body['data'])==body['meta']['page_info']['returned_count']
             print(f'Contexto: {len(responses)} respuestas HTTP reales válidas.')
         else: print('OpenAPI/Schema de contexto válidos; no hay evidencia HTTP local para validar en este checkout.')
+
+    accounts_path=ROOT/'docs/contratos/cuentas.schema.json'
+    if accounts_path.exists():
+        accounts=json.loads(accounts_path.read_text(encoding='utf-8'))
+        Draft202012Validator.check_schema(accounts)
+        validate(json.loads((ROOT/'docs/contratos/cuentas.openapi.json').read_text(encoding='utf-8')))
+        samples=json.loads((ROOT/'docs/contratos/cuentas.examples.json').read_text(encoding='utf-8'))
+        for sample in samples.values():
+            Draft202012Validator({**accounts,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+        evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/cuentas.json'
+        count=0
+        if evidence.exists():
+            responses=json.loads(evidence.read_text(encoding='utf-8'))
+            for response in responses:
+                body=response['body']
+                Draft202012Validator({**accounts,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+                assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+                assert 'activation_token' not in json.dumps(body) and 'password_hash' not in json.dumps(body)
+                if response['schema'].endswith('List'):
+                    assert len(body['data'])==body['meta']['page_info']['returned_count']
+            count=len(responses)
+        print(f'Cuentas: OpenAPI/Schema válidos; {len(samples)} ejemplos y {count} respuestas HTTP sin secretos válidos.')
+
+    path=ROOT/'docs/contratos/participacion.schema.json'
+    if path.exists():
+        participation=json.loads(path.read_text(encoding='utf-8'))
+        Draft202012Validator.check_schema(participation)
+        validate(json.loads((ROOT/'docs/contratos/participacion.openapi.json').read_text(encoding='utf-8')))
+        samples=json.loads((ROOT/'docs/contratos/participacion.examples.json').read_text(encoding='utf-8'))
+        for sample in samples.values():
+            Draft202012Validator({**participation,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+        evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/participacion.json'
+        count=0
+        if evidence.exists():
+            responses=json.loads(evidence.read_text(encoding='utf-8'))
+            for response in responses:
+                body=response['body']
+                Draft202012Validator({**participation,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+                assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+                if 'page_info' in body.get('meta',{}): assert len(body['data'])==body['meta']['page_info']['returned_count']
+                assert 'password_hash' not in json.dumps(body) and 'activation_token' not in json.dumps(body)
+            count=len(responses)
+        print(f'Participacion: OpenAPI/Schema validos; {len(samples)} ejemplos y {count} respuestas HTTP validas.')
+
+        admin_evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/administracion.json'
+        if admin_evidence.exists():
+            responses=json.loads(admin_evidence.read_text(encoding='utf-8'))
+            for response in responses:
+                body=response['body']
+                Draft202012Validator({**participation,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+                assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+                assert 'activation_token' not in json.dumps(body) and 'password_hash' not in json.dumps(body)
+            print(f'TC-10: {len(responses)} respuestas HTTP de capacidades/rol vigente validas.')
 
 if __name__=='__main__': main()

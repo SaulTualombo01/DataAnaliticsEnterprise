@@ -21,10 +21,9 @@ org/dataanaliticsent/
         └── presentacion/
 ```
 
-El árbol muestra M1 y el punto de entrada. Los componentes compartidos que ya
-existían en esta rama permanecen en sus paquetes actuales. La refactorización
-TroncoComun realizada en la rama M0 todavía debe integrarse por separado;
-no se trasladan componentes de TC dentro de Catalogo.
+El árbol muestra M1 y el punto de entrada durante el refactor original.
+Actualización20/11/2026: TroncoComun ya se integró como módulo hermano;
+ver Integracion_M0_M1.md. No se trasladan componentes TC dentro de Catalogo.
 
 La clase principal sigue siendo org.dataanaliticsent.DataAnaliticsEnterprise;
 Spring Boot detecta Catalogo por ser un paquete descendiente. Las pruebas de
@@ -75,3 +74,10 @@ El JAR y clúster temporales quedaron detenidos; bases existentes intactas.
 No se integró el M0 reciente ni se hizo push. Los imports compartidos antiguos
 se adaptarán al integrar TroncoComun, como tarea posterior. La colisión de
 V4 con M4/main se concilia por separado antes de la integración conjunta.
+
+## Integración posterior — 20/11/2026
+
+La integración descrita en Integracion_M0_M1.md incorpora M0 7f3080b y sustituye
+el pendiente anterior: los imports compartidos de Catalogo ya usan TroncoComun.
+La capitalización Catalogo se conserva y la clase principal sigue siendo hermana
+de ambos módulos. No se renumeran migraciones ni cambian contratos HTTP M1.

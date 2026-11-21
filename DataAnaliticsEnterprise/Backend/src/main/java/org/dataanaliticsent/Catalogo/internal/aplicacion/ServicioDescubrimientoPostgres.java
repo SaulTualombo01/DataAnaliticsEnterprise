@@ -7,11 +7,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.dataanaliticsent.autorizacion.AutorizacionApi;
-import org.dataanaliticsent.autorizacion.SolicitudAcceso;
+import org.dataanaliticsent.TroncoComun.autorizacion.AutorizacionApi;
+import org.dataanaliticsent.TroncoComun.autorizacion.SolicitudAcceso;
 import org.dataanaliticsent.Catalogo.DescubrimientoPostgresApi;
 import org.dataanaliticsent.Catalogo.internal.dominio.*;
-import org.dataanaliticsent.identidad.IdentidadActualApi;
+import org.dataanaliticsent.TroncoComun.identidad.IdentidadActualApi;
 import org.springframework.stereotype.Service;
 
 @Service

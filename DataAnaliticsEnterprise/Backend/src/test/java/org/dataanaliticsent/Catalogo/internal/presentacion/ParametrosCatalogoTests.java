@@ -2,9 +2,9 @@ package org.dataanaliticsent.Catalogo.internal.presentacion;
 
 import java.util.Set;
 import java.util.UUID;
-import org.dataanaliticsent.autorizacion.AccesoDenegadoException;
-import org.dataanaliticsent.autorizacion.DecisionAcceso.Motivo;
-import org.dataanaliticsent.errores.ProblemasHttp;
+import org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException;
+import org.dataanaliticsent.TroncoComun.autorizacion.DecisionAcceso.Motivo;
+import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockHttpServletRequest;

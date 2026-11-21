@@ -1,16 +1,18 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
-## Interfaz web compartida (Q1)
+## Interfaz web compartida (Q1 y TC-10)
 
 El contenedor React/TypeScript está en [Frontend](Frontend/README.md). Incluye
 navegación para M1–M4, lector de catálogo/diccionario y estados comunes. Desde
 Frontend, ejecutar `npm ci` y `npm run dev:demo` para la demostración explícita,
 o `npm run dev` para utilizar la sesión real y el proxy de API.
 
-La selección real de proyectos y la administración completa pertenecen a Q2.
-Consultar catálogo real requiere el backend de M1-04; la rama TC sola no publica
-esas rutas. Las vistas especializadas M2/M3/M4 siguen pendientes.
+TC-10 incorpora sesión/contexto reales y formularios administrativos de empresas,
+cuentas, proyectos, invitaciones, membresías y roles con alcances explícitos.
+Consultar [TC-10](docs/contratos/TC10.md) para ejecución, contratos y límites.
+Esta rama integra M1-04 con el TC actualizado y publica las lecturas reales
+de activos/campos. La rama TC sola conserva su alcance administrativo. Las vistas especializadas M2/M3/M4 siguen pendientes.
 
 [Contenedor y mocks Q1](docs/contratos/ContenedorWebQ1.md) documenta los límites.
 El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) prepara compilación,
@@ -25,18 +27,35 @@ de M2/M3/M4 sigue pendiente; no es un servicio de extracción empresarial real.
 Ejecutar `python tools/mock_tc13.py` desde este checkout. El workflow valida
 contratos y prueba el mock además de backend y frontend.
 
+## Referencias protegidas (TC-11)
+
+[TC-11](docs/contratos/TC11.md) implementa SecretosApi interna para credenciales
+PostgreSQL cifradas, ciclo de vida, revisiones, auditoría y recuperación exclusiva
+por callback autorizado. V7 añade el almacén; las claves AES-256 vienen del
+entorno del servidor y no hay lectura HTTP de secretos. Sin claves, el resto
+del backend arranca y el almacén falla cerrado. La integración con el adaptador
+de M1 y los formularios de fuentes corresponde a M1-05/06.
+
 ## Backend Spring Boot
 
 El primer bloque administrativo de Q2 incorpora ADMIN_EMPRESA y el ámbito
 ORGANIZATION: alta/consulta de empresas, designación/revocación por el sistema y
 alta/listado de proyectos dentro de la empresa autorizada. Contrato y límites:
 [Administración empresarial](docs/contratos/AdministracionEmpresa.md). V4 añade
-el sexto rol y seis permisos, sin cambiar las migraciones previas. El CRUD de
-cuentas, invitaciones, membresías/roles funcionales y sus pantallas sigue pendiente.
+el sexto rol y seis permisos, sin cambiar las migraciones previas. Las migraciones V5/V6 añaden cuentas/invitaciones y participación funcional.
+[TC-08/TC-09](docs/contratos/TC08_TC09.md) describe sus reglas y TC-10 añade
+sus pantallas. Correo real y recuperación de contraseña siguen pendientes.
 
 El backend es un monolito modular con Spring Boot 4.1.2. La clase
 `org.dataanaliticsent.DataAnaliticsEnterprise` inicia la aplicación y detecta
 los componentes de los módulos que se añadan bajo `org.dataanaliticsent`.
+
+M0 se agrupa bajo el paquete `org.dataanaliticsent.TroncoComun`.
+La clase principal permanece en `org.dataanaliticsent`, como hermana
+de la carpeta TroncoComun. Se conserva Backend/src/main/java como raíz de
+fuentes y las pruebas reflejan la nueva jerarquía. Ver
+[refactor de M0](docs/Refactor_M0_TroncoComun.md) para imports e integración.
+
 El código, las pruebas y los recursos conservan sus rutas en `Backend/src/`.
 
 M1 está agrupado en `org.dataanaliticsent.Catalogo`, con las capas internas
@@ -51,11 +70,40 @@ para los imports públicos, las pruebas y la integración con TC.
 - En IntelliJ, seleccionar JDK 24 para el proyecto y para Maven, y recargar el POM.
 - PostgreSQL 18 para el entorno validado. La base de plataforma es independiente de las fuentes catalogadas.
 
-### Base de datos de desarrollo
+### Docker para la base y el servidor (desarrollo local)
+
+Desde la raíz, con Docker Desktop iniciado:
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File .\tools\Preparar-Docker.ps1
+docker compose up -d --wait postgres
+~~~
+
+La base M1 escucha en localhost:5435, usa el proyecto tic-catalogo, crea data_analytics/data_analytics_app y
+conserva datos en su propio volumen. Preparar-Docker genera secretos locales
+la primera vez, los conserva después y configura .env con esa conexión. El
+servicio Windows5432 y panaderia_db5433 se mantienen separados.
+
+Para construir/levantar también el backend:
+
+~~~powershell
+docker compose --profile servidor up -d --build
+~~~
+
+Imagen del servidor: data-analitics-enterprise-catalogo:local; puerto8080. El frontend
+sigue ejecutándose por separado. [Guía Docker](docs/Docker_Desarrollo.md) detalla
+persistencia, credenciales, arranque con IntelliJ y límites de desarrollo.
+
+### Base de datos de desarrollo (alternativa sin Docker)
+
+El entorno Docker anterior de M4 se conserva en docker-compose.m4-legacy.yml,
+con proyecto/puerto/volumen independientes. Consulta la [guía M4/TC04](docs/INTEGRACION_M4_TC04.md).
+La [conciliación M0–M4](docs/Conciliacion_M0_M4.md), referida a la rama M0, explica la selección automática
+de las dos historias V4 y la nueva V8; no se renumeran migraciones aplicadas.
 
 Se utiliza Spring JDBC y Flyway como mecanismo único de migración. Las migraciones
 crean los esquemas `identidad`, `contexto`, `autorizacion`, `catalogo`, `auditoria`
-y `versionado`. Usar una base dedicada y vacía para este proyecto.
+y `versionado`; V7 añade `secretos`. Usar una base dedicada y vacía para este proyecto.
 
 Con una cuenta de administración de PostgreSQL, preparar un usuario de desarrollo
 sin privilegios de superusuario y su base (nombres de ejemplo):
@@ -71,9 +119,56 @@ despliegue compartido se deben separar las credenciales de migración y ejecuci�
 con los permisos mínimos; no utilizar la cuenta superusuario para la aplicación.
 No hay cuentas de aplicación, contraseñas ni asignaciones de administrador sembradas.
 
+### Archivo .env del backend
+
+El backend importa automáticamente el archivo
+[DataAnaliticsEnterprise/.env](DataAnaliticsEnterprise/.env). Se creó una copia
+local inicialmente con contraseña vacía. Preparar-Docker.ps1 la completa para
+Docker y ajusta el puerto5434. Para PostgreSQL nativo, configura manualmente
+DB_PASSWORD/DB_URL/DB_USER. La plantilla compartida es
+[.env.example](DataAnaliticsEnterprise/.env.example). En otra copia del proyecto:
+
+~~~powershell
+Copy-Item .\DataAnaliticsEnterprise\.env.example .\DataAnaliticsEnterprise\.env
+~~~
+
+El archivo local y sus variantes están excluidos de Git; la plantilla sí se
+versiona. No colocar el .env dentro de src/main/resources: no debe empaquetarse
+en el JAR. El frontend mantiene su configuración independiente en Frontend.
+
+Se utiliza importación nativa de Spring Boot, con formato Java Properties UTF-8:
+CLAVE=valor, sin export ni comillas alrededor del valor. Una barra inversa
+literal se escribe duplicada; para un espacio inicial usar escape de espacio.
+No pegar credenciales en URLs: usuario/contraseña van en DB_USER/DB_PASSWORD.
+
+Se admite arrancar desde la raíz del repositorio o desde la carpeta del módulo
+DataAnaliticsEnterprise. En IntelliJ, usar uno de esos directorios de trabajo.
+Si además existe un .env en la raíz, el del módulo tiene prioridad. Las
+variables reales del proceso/IntelliJ tienen prioridad sobre el archivo: elimina
+una definición antigua o incorrecta en la configuración Run si quieres usar
+el valor local. La importación es opcional para CI/despliegues que usan entorno;
+el .env no exporta variables a otros procesos.
+
+Desde la raíz, con PostgreSQL activo y el archivo ya completado:
+
+~~~powershell
+$env:JAVA_HOME = "C:\Program Files\Java\jdk-24"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+mvn -f .\DataAnaliticsEnterprise\pom.xml spring-boot:run
+~~~
+
+Para local HTTP la plantilla fija SESSION_COOKIE_SECURE=false; en HTTPS usar
+true. Invitaciones manuales y bootstrap siguen deshabilitados inicialmente.
+No hay una contraseña ni una base de datos creada automáticamente.
+
+La importación y precedencia se apoyan en la
+[configuración externa de Spring Boot](https://docs.spring.io/spring-boot/reference/features/external-config.html).
+
 ### Ejecutar desde la raíz del repositorio
 
-En PowerShell, seleccionar el JDK de la sesión y arrancar el servicio:
+Este ejemplo usa PostgreSQL nativo en5432. Con Docker, utiliza el .env que
+prepara el script (5434), como se explicó arriba. Para configurar el entorno
+manualmente en PowerShell, seleccionar el JDK y arrancar el servicio:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Java\jdk-24"
@@ -198,9 +293,9 @@ lista vacía implica no mostrar datos. La comprobación de un recurso concreto
 no habilita listar todo el proyecto. Estados del recurso y reglas funcionales
 siguen siendo responsabilidad del caso de uso propietario.
 
-No se publican escrituras HTTP de catálogo ni endpoints para cambiar la composición global de roles. Los cambios de roles/permisos deben realizarse
-mediante el futuro servicio administrativo autorizado y auditado. Las pruebas
-modifican fixtures SQL para comprobar que el evaluador refleja esos cambios.
+No se publican escrituras HTTP de catálogo. TC-08/09 implementa asignación y
+revocación administrativa de roles funcionales. El catálogo de permisos aún
+no tiene editor web; su evaluación se actualiza sin reiniciar.
 
 ### Autenticación y sesiones
 
@@ -271,3 +366,24 @@ base dedicada; no se incluye borrado automático de esquemas ni un script destru
 El estado histórico se almacena como representación tipada versión 1 en JSONB.
 Su hash SHA-256 verifica la representación escrita; el comparador semántico para
 decidir cambios en un redescubrimiento se desarrollará con ese caso de uso.
+
+## Cuentas e invitaciones (TC, incremento V5)
+
+API de invitaciones/activación, consulta y desactivación de cuentas con
+aislamiento por empresa, revocación de acceso y protección del último
+administrador. [Contrato y guía](docs/contratos/CuentasInvitaciones.md).
+Entrega manual local deshabilitada por defecto; habilitar explícitamente
+INVITATION_MANUAL_DELIVERY_ENABLED=true para pruebas, sin envío de correo.
+No incluye todavía pantallas administrativas ni roles funcionales por proyecto.
+
+## TC-08/TC-09: edición, membresías, roles y archivo
+
+Backend de participación empresarial/proyectos con un rol funcional vigente,
+alcances explícitos, historial, revisión administrativa y contexto personal.
+[Guía y contratos](docs/contratos/TC08_TC09.md). V6 es nueva y requiere resolver
+conflictos heredados antes de migrar;6 roles/77 permisos en V6.
+La conciliación M4 añade m4.kpis.evaluate:78 permisos iniciales en V8. La interfaz se integra
+en TC-10. Estos cambios comunes ya están incorporados en esta rama M1.
+Ver [integración M0–M1](docs/Integracion_M0_M1.md): base dedicada con V2,
+puerto5435 y regresión conjunta. Una base M0 V8 sin V2 requiere revisión,
+no puede reutilizarse directamente con M1.

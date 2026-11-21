@@ -29,11 +29,13 @@ repositorio en una API autorizada ni publica endpoints de catálogo.
 
 ## Migraciones y bases de pruebas
 
-El conjunto integrado aplica V1, V1_1, V1_2, V2 y V3 en una base vacía. V2 pertenece
-a M1; V3 añade credenciales y revocación comunes. No se alteran migraciones históricas,
+Actualización20/11/2026: el conjunto integrado aplica V1, V1_1, V1_2, V2, V3,
+V4 M0 y V5..V8 en una base vacía. V2 pertenece a M1; V3 añade credenciales
+y revocación comunes. Las ubicaciones V4 se seleccionan por historial según
+[Integracion_M0_M1.md](../Integracion_M0_M1.md). No se alteran migraciones históricas,
 checksums ni restricciones para hacer pasar las pruebas.
 
-Una base exclusiva del tronco común que ya aplicó V3 no tiene V2. No reutilizarla
+Una base exclusiva del tronco común que ya aplicó V3 o V8 no tiene V2. No reutilizarla
 al cambiar a M1 ni activar migraciones fuera de orden: usar una base dedicada nueva
 o planificar expresamente una migración de datos. Una base M1 que ya aplicó V2 puede
 incorporar V3 por la secuencia normal. Respaldar cualquier entorno con datos propios.

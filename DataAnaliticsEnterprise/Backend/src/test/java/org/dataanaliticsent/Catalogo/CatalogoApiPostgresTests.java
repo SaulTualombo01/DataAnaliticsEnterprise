@@ -2,10 +2,10 @@ package org.dataanaliticsent.Catalogo;
 
 import java.util.List;
 import java.util.UUID;
-import org.dataanaliticsent.autorizacion.AccesoDenegadoException;
+import org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException;
 import org.dataanaliticsent.Catalogo.CatalogoApi.*;
-import org.dataanaliticsent.identidad.IdentidadActualApi;
-import org.dataanaliticsent.identidad.IdentidadNoVerificadaException;
+import org.dataanaliticsent.TroncoComun.identidad.IdentidadActualApi;
+import org.dataanaliticsent.TroncoComun.identidad.IdentidadNoVerificadaException;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

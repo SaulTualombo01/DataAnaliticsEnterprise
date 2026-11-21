@@ -3,9 +3,9 @@ package org.dataanaliticsent.Catalogo.internal.infraestructura;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.dataanaliticsent.autorizacion.ProveedorRecursosAutorizacion;
-import org.dataanaliticsent.autorizacion.SolicitudAcceso.Recurso;
-import org.dataanaliticsent.autorizacion.SolicitudAcceso.TipoRecurso;
+import org.dataanaliticsent.TroncoComun.autorizacion.ProveedorRecursosAutorizacion;
+import org.dataanaliticsent.TroncoComun.autorizacion.SolicitudAcceso.Recurso;
+import org.dataanaliticsent.TroncoComun.autorizacion.SolicitudAcceso.TipoRecurso;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
