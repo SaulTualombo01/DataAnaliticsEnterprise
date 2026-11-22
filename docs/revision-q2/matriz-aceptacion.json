@@ -1,0 +1,472 @@
+{
+  "format_version": "1.0.0",
+  "prepared_at": "2026-11-21",
+  "status": "PREPARADO_PARA_REVISION",
+  "baseline": {
+    "m0": "f5093554ce088fc560d5ef5a8328b5018529e51e",
+    "m1": "f0d48482d6306377fda21fb4acd0292ad6764421"
+  },
+  "meaning": "La verificación local del proveedor y la aceptación humana de consumidores son estados independientes.",
+  "criteria": [
+    {
+      "id": "Q2-01",
+      "title": "Identidad y sesión compartida",
+      "expected_behavior": "Sesión del servidor y CSRF; el cliente no elige actor. No se necesita un segundo inicio de sesión por módulo.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/identidad/AutenticacionHttpPostgresTests.java",
+          "test": "loginUsaCookieHttpOnlyYRenuevaLaSesionSinAceptarIdentidadDelCliente",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "sesionCsrfJsonEstrictoYCapturasAunNoDisponibles",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-02",
+      "title": "Administración de fuentes",
+      "expected_behavior": "Alta deshabilitada, revisión explícita y ciclo de vida conservando identidad e historial.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/Catalogo/FuentesHttpPostgresTests.java",
+          "test": "estadosConservanIdentidadYRetiroEsTerminalIdempotente",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/Catalogo/FuentesHttpPostgresTests.java",
+          "test": "editarUsaRevisionYConfigSoloAntesDeUsoEnEstadoDeshabilitado",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-03",
+      "title": "Credenciales y conexión PostgreSQL",
+      "expected_behavior": "TC11 protege las credenciales; conexión y descubrimiento consultan metadatos sin devolver material secreto.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/Catalogo/ConexionFuentesHttpPostgresTests.java",
+          "test": "guardaCifradoYNoFiltraMaterialEnRespuestasConfiguracionNiAuditoria",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/Catalogo/ConexionFuentesHttpPostgresTests.java",
+          "test": "pruebaRealYDescubrimientoUsanLaReferenciaCifradaSinLeerFilasEmpresariales",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "El laboratorio no acredita certificados remotos, rendimiento productivo ni lectura de filas PostgreSQL por TC13."
+    },
+    {
+      "id": "Q2-04",
+      "title": "Catálogo y versión CSV",
+      "expected_behavior": "Carga por proyecto, descubrimiento y diccionario sin filas; repetir conserva identificadores y versión.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/Catalogo/CsvHttpPostgresTests.java",
+          "test": "cargaDescubreYRepiteConIdsEstablesSinFilasEnCatalogo",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-05",
+      "title": "Autorización explícita de contenido",
+      "expected_behavior": "Administrar o leer metadatos no concede contenido. Crear lectura, recibir contenido y consultar recibo son capacidades independientes.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "noHayConcesionesAutomaticasNiAccesoDeAdministrador",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "crearLeerContenidoYConsultarReciboSonPermisosIndependientes",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-06",
+      "title": "Proyecto empresa y alcance",
+      "expected_behavior": "Una concesión no cruza empresa/proyecto ni amplía ASSET a SOURCE. Reemplazar el rol no restaura concesiones antiguas.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "grantNoPuedeSubirDeActivoAFuenteNiCruzarEmpresa",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "concederNoAmpliaAlcanceFuncionalNiSeReasignaSoloTrasCambioDeRol",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-07",
+      "title": "Representación de valores CSV",
+      "expected_behavior": "Preservar duplicados, ceros iniciales, Unicode, vacíos y anomalías. CSV vacío y literal null son VALUE; fila corta produce MISSING.",
+      "review_modules": [
+        "M2",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "lecturaRealConservaAnomaliasOrdenUnicodeYReciboNuncaGuardaFilas",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LectorCsvTests.java",
+          "test": "conservaOrdenProyectadoDuplicadosVaciosLiteralNullYMultilinea",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LectorCsvTests.java",
+          "test": "ausenciasNoSeConviertenEnVaciosNiTiposInvalidosSeLimpian",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "CSV no define NULL SQL. PARSE_ERROR no se inventa si el parser no puede recuperar una celda."
+    },
+    {
+      "id": "Q2-08",
+      "title": "Completo parcial y HTTP 201",
+      "expected_behavior": "HTTP 201 acredita recibo creado. COMPLETED/FAILED y scope.complete expresan el alcance; los límites producen un parcial explícito.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "limitesFilasBytesYVacioSonEstadosExplicitos",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "ioNoMantieneTransaccionYTimeoutEntregaEstadoFallido",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "La política de uso analítico de parciales de M4 sigue por responder; no se le impone la propuesta de M2."
+    },
+    {
+      "id": "Q2-09",
+      "title": "Vacío y cobertura desconocida",
+      "expected_behavior": "Archivo solo con cabecera puede completar con cero filas. No dividir por cero ni inventar cobertura poblacional cuando no hay total fiable.",
+      "review_modules": [
+        "M2",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "limitesFilasBytesYVacioSonEstadosExplicitos",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LectorCsvTests.java",
+          "test": "vacioConCabeceraCompletaPeroMalaCabeceraNo",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-10",
+      "title": "Proyección y referencias de versión",
+      "expected_behavior": "Validar campos contra la versión vigente y conservar su orden. metadata_version_id identifica estructura; row_number solo tiene sentido dentro de la lectura.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "proyeccionSeValidaContraVersionSinExigirPermisoDeDiccionario",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "row_number no es una clave global ni garantiza identidad entre lecturas o entre clientes y pedidos."
+    },
+    {
+      "id": "Q2-11",
+      "title": "Recibo sin filas y auditoría atómica",
+      "expected_behavior": "Consultar un recibo no entrega contenido. Historial inmutable y rollback ante fallo de auditoría.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "concesionesDuplicadasNoDejanOtorgamientoParcialYRecibosSonInmutables",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "auditoriaFallidaRevierteReciboYNoEntregaFilas",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-12",
+      "title": "Revocación y cambio durante la lectura",
+      "expected_behavior": "Reautorizar antes de publicar/entregar. Revocar permisos o cambiar la fuente durante I/O impide entregar el resultado anterior.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "revocacionDuranteIoDescartaContenidoYNoPublicaRecibo",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "cambioDeFuenteDuranteIoDescartaContenido",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-13",
+      "title": "Integridad y fallo de origen",
+      "expected_behavior": "No entregar celdas de un archivo alterado o no verificable; no presentar ese fallo como lectura completa o calidad aprobada.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "contenidoCorruptoFallaConReciboSinExponerValores",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "spiRechazaSnapshotDeOtroArchivoAntesDeAbrirContenido",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-14",
+      "title": "Lectura histórica autorizada",
+      "expected_behavior": "Fuente deshabilitada/proyecto archivado impide lecturas nuevas. Recibos requieren permiso y participación vigentes; archivar no concede acceso a un usuario revocado.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "fuenteDeshabilitadaYProyectoArchivadoImpidenNuevasLecturasPeroConservanRecibos",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": ""
+    },
+    {
+      "id": "Q2-15",
+      "title": "Concurrencia y perfiles de desarrollo",
+      "expected_behavior": "Dos lecturas mantienen IDs separados; una tercera no encola. M0 aislado sin TC12 y M1 integrado con TC12 conservan sus migraciones.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "VERIFICADO_LOCAL",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "dosLecturasConcurrentesConservanIdsDistintosSinCompartirContenido",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "terceraLecturaNoEncolaMientrasDosEstanEnIo",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasOpcionalesPostgresTests.java",
+          "test": "componenteYEndpointsCoincidenConElPerfilSinConsultarTablasAusentes",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        },
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/migraciones/ReubicacionV10PostgresTests.java",
+          "test": "validaV10YaAplicadaDesdeLaUbicacionAnteriorSinRepararNiMigrar",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "No es una prueba de carga ni un SLA. No se probó aquí el agotamiento de 1000 recibos ni una conversión de base M0 V8 a M1."
+    },
+    {
+      "id": "Q2-16",
+      "title": "Consumo y piloto real de M2",
+      "expected_behavior": "Saúl confirma consumo de LecturasApi/raw_cells_v1 y el alcance aceptable con live. Debe indicar si necesita captura para repetibilidad del piloto.",
+      "review_modules": [
+        "M2"
+      ],
+      "technical_status": "PENDIENTE_CONSUMIDOR",
+      "consumer_status": "PENDIENTE",
+      "evidence": [],
+      "review_note": "Las pruebas del proveedor no prueban el módulo M2. El piloto propuesto de 100 clientes/20 pedidos y su oráculo no se incluyen ni se consideran ejecutados."
+    },
+    {
+      "id": "Q2-17",
+      "title": "Gobierno y responsables de negocio",
+      "expected_behavior": "Claudio confirma fuente de verdad de responsable/clasificación y distingue ausencia comprobada de evidencia insuficiente en políticas.",
+      "review_modules": [
+        "M3"
+      ],
+      "technical_status": "PENDIENTE_CONSUMIDOR",
+      "consumer_status": "PENDIENTE",
+      "evidence": [],
+      "review_note": "created_by no es propietario de negocio; tags no implementan clasificación formal. No se declara un evaluador M3 integrado."
+    },
+    {
+      "id": "Q2-18",
+      "title": "Consumo analítico de M4",
+      "expected_behavior": "Marcelo define entrada mínima, política de parciales/vacíos y si live CSV satisface un primer caso. Identificar conector/bloqueo concreto si no basta.",
+      "review_modules": [
+        "M4"
+      ],
+      "technical_status": "PENDIENTE_CONSUMIDOR",
+      "consumer_status": "PENDIENTE",
+      "evidence": [],
+      "review_note": "Las rutas y pruebas compartidas M4 no acreditan un cálculo real de KPIs en este artefacto. No se fijan KPIs ni políticas en nombre de M4."
+    },
+    {
+      "id": "Q2-19",
+      "title": "Capturas y reproducción exacta",
+      "expected_behavior": "Acordar necesidad, cifrado, retención, vencimiento y acceso de capturas antes de implementarlas. Un recibo live no reproduce el contenido.",
+      "review_modules": [
+        "M2",
+        "M3",
+        "M4"
+      ],
+      "technical_status": "DIFERIDO_POR_ACORDAR",
+      "consumer_status": "PENDIENTE",
+      "evidence": [
+        {
+          "file": "DataAnaliticsEnterprise/Backend/src/test/java/org/dataanaliticsent/TroncoComun/lecturas/LecturasHttpPostgresTests.java",
+          "test": "sesionCsrfJsonEstrictoYCapturasAunNoDisponibles",
+          "evidence_type": "PRUEBA_LOCAL",
+          "verified_baseline": "M1 f0d4848"
+        }
+      ],
+      "review_note": "Implementado: rechazo de capture con 503 antes del I/O. No implementado: conservar/recuperar capturas. Los 7 días del mock son una propuesta; si un consumidor lo exige para Q2, registrar bloqueo o negociar alcance, sin declararlo aceptado."
+    }
+  ]
+}

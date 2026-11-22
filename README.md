@@ -1,6 +1,13 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## Revisión integrada de Q2
+
+[Paquete de revisión](docs/revision-q2/README.md): matriz de 19 criterios, guion de
+demostración, evidencia local y preguntas para M2/M3/M4. Las respuestas y el cierre
+Q2 permanecen pendientes. La base funcional revisada es M1 f0d4848 y M0 f509355;
+este paquete documental conserva el comportamiento del programa.
+
 ## TC-12: lectura CSV real y recibos
 
 [TC-12](docs/contratos/TC12.md) implementa lecturas CSV acotadas de TC13,
