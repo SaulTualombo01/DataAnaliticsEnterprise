@@ -22,7 +22,8 @@ class TroncoComunPostgresTests {
     void migraSinDuplicarRolesYPermisosNiDarAccesoFuncionalAlAdministrador() {
         assertEquals(0, flyway.migrate().migrationsExecuted);
         assertEquals(6L, jdbc.sql("SELECT count(*) FROM autorizacion.rol").query(Long.class).single());
-        assertEquals(78L, jdbc.sql("SELECT count(*) FROM autorizacion.permiso").query(Long.class).single());
+        // Los permisos m3.* son de M3 (V34) y se comprueban en GobiernoPostgresTests.
+        assertEquals(78L, jdbc.sql("SELECT count(*) FROM autorizacion.permiso WHERE code NOT LIKE 'm3.%'").query(Long.class).single());
         assertEquals(0L, jdbc.sql("""
                 SELECT count(*) FROM autorizacion.rol_permiso rp
                 JOIN autorizacion.rol r ON r.id=rp.role_id JOIN autorizacion.permiso p ON p.id=rp.permission_id
