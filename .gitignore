@@ -8,3 +8,6 @@
 
 # Secretos de Docker Compose locales.
 /.docker/secrets/
+
+# Graphify (grafo de conocimiento generado; se regenera con: graphify update .)
+graphify-out/

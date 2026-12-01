@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DemoScenario, Gateway, Profile } from '../shared/contracts';
 import { aborted, ApiError, message, UUID } from '../shared/http';
-import { modules } from '../modules/registry';
+import { demoViews, modules } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
 import { Brand } from '../shared/Brand';
@@ -66,6 +66,7 @@ export function DemoApp({ gateway }: { gateway: Gateway }) {
   }, [gateway, bootAttempt]);
   const expire = useCallback(() => { setProfile(null); setLocator(null); setExpired(true); }, []);
   const module = modules.find(item => item.id === active)!;
+  const DemoView = demoViews[active];
   const context = gateway.demo?.contexts[contextIndex];
   const selected = gateway.demo ? context?.asset_id ? { projectId: context.project_id, assetId: context.asset_id } : null : locator;
   async function logout() {
@@ -83,7 +84,7 @@ export function DemoApp({ gateway }: { gateway: Gateway }) {
         <main id="main" className="content"><div className="page-heading"><div><h1>{module.title}</h1><p>{module.description}</p></div><span className="module-label">{module.code}</span></div>
           {logoutError ? <p className="error-text" role="alert">No se pudo cerrar la sesión. Vuelve a intentarlo.</p> : null}
           {context ? <div className="context-controls"><div><label htmlFor="context">Proyecto de demostración</label><select id="context" value={contextIndex} onChange={event => setContextIndex(Number(event.target.value))}>{gateway.demo!.contexts.map((item, index) => <option key={item.project_id} value={index}>{item.project_name}</option>)}</select></div><div><label htmlFor="scenario">Escenario de demostración</label><select id="scenario" value={scenario} onChange={event => { const next = event.target.value as DemoScenario; gateway.demo!.configure(next); setScenario(next); }}><option value="normal">Consulta disponible</option><option value="empty">Diccionario vacío</option><option value="denied">Acceso denegado</option><option value="unavailable">Servicio no disponible</option><option value="expired">Sesión expirada</option></select></div></div> : null}
-          {active !== 'catalogo' ? <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module.label.toLowerCase()}.</p><button className="secondary" onClick={() => setActive('catalogo')}>Volver al catálogo</button></section> : <>
+          {DemoView && gateway.demo ? <Suspense fallback={<section className="notice" role="status"><p>Cargando {module.label.toLowerCase()}…</p></section>}><DemoView /></Suspense> : active !== 'catalogo' ? <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module.label.toLowerCase()}.</p><button className="secondary" onClick={() => setActive('catalogo')}>Volver al catálogo</button></section> : <>
             {!gateway.demo ? <section aria-labelledby="open-heading" className="open-resource"><h2 id="open-heading">Abrir un activo autorizado</h2><p>Introduce el proyecto y el activo que necesitas consultar. El acceso se comprobará en cada solicitud.</p><ResourceForm onOpen={setLocator} /></section> : null}
             {selected ? <Catalogo key={`${profile.id}:${selected.projectId}:${selected.assetId}:${scenario}`} gateway={gateway} projectId={selected.projectId} assetId={selected.assetId} onExpired={expire} /> : <section className="notice" role="status"><h2>{gateway.demo ? 'Este proyecto aún no tiene activos' : 'Selecciona un activo para comenzar'}</h2><p>{gateway.demo ? 'Selecciona Catálogo comercial para explorar el diccionario de demostración.' : 'El diccionario aparecerá aquí cuando abras un activo disponible para tu cuenta.'}</p></section>}
           </>}

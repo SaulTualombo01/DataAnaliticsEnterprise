@@ -5,25 +5,20 @@ import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
-import org.dataanaliticsent.TroncoComun.autorizacion.*;
-import org.dataanaliticsent.TroncoComun.identidad.IdentidadActualApi;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.boot.test.context.*;
-import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.*;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Controlador sustituto exclusivo de pruebas: no implementa KPIs ni se publica en el JAR. */
+/** Sesión, CSRF, proyecto y revocación sobre el controlador real de M4. */
 @Tag("postgres")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={
     "server.servlet.session.cookie.secure=false","tic.auth.login-ip-limit=500"})
-@Import(M4HttpPostgresTests.Config.class)
 class M4HttpPostgresTests {
     static final String PASSWORD="PruebaSegura!2026";
     @Value("${local.server.port}") int port;
@@ -31,6 +26,7 @@ class M4HttpPostgresTests {
     @Autowired PasswordEncoder encoder;
     @Autowired ObjectMapper json;
     private String ruta(UUID proyecto){return "/api/v1/projects/"+proyecto+"/analytics/kpis/evaluate";}
+    private static String valida(){return "{\"asset_id\":\""+UUID.randomUUID()+"\",\"kpi_codes\":[\"TICKET_PROMEDIO\"]}";}
 
     @Test void anonimoYCsrfSeControlanEnLasRutasExactas() throws Exception {
         try(var b=new Browser()) {
@@ -46,7 +42,7 @@ class M4HttpPostgresTests {
             assertEquals(200,b.get("/api/v1/analitica/ping").statusCode());
             var token=b.csrf();String cookie=b.cookie();
             assertEquals(403,b.request("POST",ruta(f.project()),"{}","application/json",Map.of()).statusCode());
-            assertEquals(200,b.postJson(ruta(f.project()),"{}",token).statusCode());
+            assertEquals(200,b.postJson(ruta(f.project()),valida(),token).statusCode());
             assertEquals(403,b.postJson(ruta(UUID.randomUUID()),"{}",token).statusCode());
             jdbc.sql("UPDATE autorizacion.asignacion_rol SET status='inactive',revoked_at=now() WHERE id=:id").param("id",f.assignment()).update();
             assertEquals(403,b.postJson(ruta(f.project()),"{}",token).statusCode());assertEquals(cookie,b.cookie());
@@ -66,7 +62,7 @@ class M4HttpPostgresTests {
         var f=fixture("ANALISTA_NEGOCIO");
         try(var b=new Browser()) {
             assertEquals(200,b.login(f.email(),PASSWORD).statusCode());var token=b.csrf();
-            assertEquals(200,b.postJson(ruta(f.project()),"{}",token).statusCode());
+            assertEquals(200,b.postJson(ruta(f.project()),valida(),token).statusCode());
             jdbc.sql("UPDATE contexto.proyecto SET status='archived' WHERE id=:id").param("id",f.project()).update();
             assertEquals(403,b.postJson(ruta(f.project()),"{}",token).statusCode());
         }
@@ -112,11 +108,5 @@ class M4HttpPostgresTests {
         HttpResponse<String> postForm(String path,String value,Map<String,Object> token) throws Exception { return request("POST",path,value,"application/x-www-form-urlencoded",token==null?Map.of():Map.of((String)token.get("header_name"),(String)token.get("token"))); }
         HttpResponse<String> postJson(String path,String value,Map<String,Object> token) throws Exception { return request("POST",path,value,"application/json",Map.of((String)token.get("header_name"),(String)token.get("token"))); }
         public void close() { client.close(); }
-    }
-
-    @TestConfiguration static class Config {
-        @Bean org.ticfixtures.M4Prueba m4Prueba(IdentidadActualApi identidad,AutorizacionApi permisos){
-            return new org.ticfixtures.M4Prueba(identidad,permisos);
-        }
     }
 }

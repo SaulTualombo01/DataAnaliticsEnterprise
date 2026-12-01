@@ -1,3 +1,6 @@
+import { lazy } from 'react';
+import type { ComponentType, LazyExoticComponent } from 'react';
+
 // Each module registers its label and view here; business state stays inside its module.
 export const modules = [
   { id: 'catalogo', code: 'M1', label: 'Catálogo', title: 'Catálogo de datos', description: 'Estructura, procedencia y diccionario de tus activos.' },
@@ -6,3 +9,8 @@ export const modules = [
   { id: 'analitica', code: 'M4', label: 'Analítica', title: 'Analítica empresarial', description: 'Indicadores y reportes autorizados.' },
 ] as const;
 export type ModuleId = typeof modules[number]['id'];
+
+// Vistas cargadas solo en demostración: M4 aún muestra indicadores sintéticos.
+export const demoViews: Partial<Record<ModuleId, LazyExoticComponent<ComponentType>>> = {
+  analitica: lazy(() => import('./analitica/Analitica')),
+};
