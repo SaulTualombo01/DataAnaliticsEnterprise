@@ -25,6 +25,8 @@ class ConciliacionPostgresTests {
         return Flyway.configure().dataSource(base+db,System.getenv("DB_USER"),System.getenv("DB_PASSWORD"));
     }
     private Flyway nuevo(int db) {var c=config(db);ConfiguracionMigraciones.preparar(c);return c.load();}
+    /** Contrato de conciliación V4/V8: no depende de migraciones posteriores de otros módulos. */
+    private Flyway conciliacion(int db) {var c=config(db);ConfiguracionMigraciones.preparar(c);return c.target("8").load();}
     private Flyway anterior(int db,String linea,String version) {return config(db).locations(COMUN,linea).target(version).load();}
     private String consulta(int db,String sql) throws Exception {
         try(var c=config(db).getDataSource().getConnection();var s=c.createStatement();var r=s.executeQuery(sql)) {
@@ -38,11 +40,18 @@ class ConciliacionPostgresTests {
         return consulta(db,"SELECT concat(script,':',checksum) FROM flyway_schema_history WHERE version='4'");
     }
     private void finalCorrecto(int db) throws Exception {
-        var f=nuevo(db);f.migrate();assertEquals("8",f.info().current().getVersion().getVersion());
+        var f=conciliacion(db);f.migrate();assertEquals("8",f.info().current().getVersion().getVersion());
         assertEquals(0,f.migrate().migrationsExecuted);assertTrue(f.validateWithResult().validationSuccessful);
         assertEquals("78",consulta(db,"SELECT count(*) FROM autorizacion.permiso"));
         assertEquals("6",consulta(db,"SELECT count(*) FROM autorizacion.rol"));
         assertEquals("1",consulta(db,"SELECT count(*) FROM autorizacion.permiso WHERE code='m4.kpis.evaluate' AND id='c43215cc-e5de-4f86-a4f6-e1a9369c30d3' AND operation_scope='PROJECT' AND NOT archived_read"));
+        actualizacionCompleta(db);
+    }
+    private void actualizacionCompleta(int db) throws Exception {
+        var f=nuevo(db);f.migrate();
+        assertEquals(0,f.info().pending().length);assertEquals(0,f.migrate().migrationsExecuted);
+        assertTrue(f.validateWithResult().validationSuccessful);
+        assertEquals("true",consulta(db,"SELECT bool_and(success)::text FROM flyway_schema_history WHERE version='9'"));
     }
     @Test void instalacionVaciaEligeM0() throws Exception {
         finalCorrecto(1);assertTrue(historial(1).startsWith("V4__administracion_de_empresa.sql:"));
@@ -59,7 +68,7 @@ class ConciliacionPostgresTests {
     }
     @Test void actualizaV7M0ConUnSoloPaso() throws Exception {
         anterior(3,M0,"7").migrate();String history=historial(3);
-        assertEquals(1,nuevo(3).migrate().migrationsExecuted);finalCorrecto(3);assertEquals(history,historial(3));
+        assertEquals(1,conciliacion(3).migrate().migrationsExecuted);finalCorrecto(3);assertEquals(history,historial(3));
     }
     @Test void actualizaV4M4ConservandoPermisoOriginal() throws Exception {
         anterior(4,M4,"4").migrate();String history=historial(4);
