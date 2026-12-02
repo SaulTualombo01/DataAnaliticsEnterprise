@@ -66,8 +66,10 @@ class GobiernoHttpTests {
         var tx = DoblesGobierno.sinTransaccion();
         var auditoria = new ServicioAuditoria(new DoblesGobierno.Auditoria(), identidad, autorizacion);
         var versionado = new ServicioVersionado(new DoblesGobierno.Versiones(), identidad, autorizacion);
-        var politicas = new ServicioPoliticas(new DoblesGobierno.Politicas(), auditoria, versionado, identidad, autorizacion, catalogo, tx);
-        var fichas = new ServicioFichas(new DoblesGobierno.Fichas(), auditoria, versionado, identidad, autorizacion, catalogo, tx);
+        var politicas = new ServicioPoliticas(new DoblesGobierno.Politicas(), auditoria, versionado, identidad, autorizacion, catalogo,
+                DoblesGobierno.todosParticipan(), tx);
+        var fichas = new ServicioFichas(new DoblesGobierno.Fichas(), auditoria, versionado, identidad, autorizacion, catalogo,
+                DoblesGobierno.todosParticipan(), tx);
         var cumplimiento = new ServicioCumplimiento(new DoblesGobierno.Evaluaciones(), politicas, fichas, auditoria,
                 identidad, autorizacion, catalogo, (p, a) -> Optional.empty(), tx);
         var linaje = new ServicioLinaje(new DoblesGobierno.Linaje(), auditoria, versionado, identidad, autorizacion, catalogo, tx);

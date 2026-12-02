@@ -36,10 +36,11 @@ class ServicioPoliticasTests {
     private final DoblesGobierno.Autorizacion autorizacion = new DoblesGobierno.Autorizacion();
     private final DoblesGobierno.Catalogo catalogo = new DoblesGobierno.Catalogo().registrar(P, CLIENTES);
     private final DoblesGobierno.Politicas politicas = new DoblesGobierno.Politicas();
+    private final DoblesGobierno.Participantes participantes = new DoblesGobierno.Participantes().registrar(P, RESPONSABLE);
     private final ServicioPoliticas servicio = new ServicioPoliticas(politicas,
             new ServicioAuditoria(eventos, DoblesGobierno.identidad(), autorizacion),
             new ServicioVersionado(versiones, DoblesGobierno.identidad(), autorizacion),
-            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.sinTransaccion(), DoblesGobierno.RELOJ);
+            DoblesGobierno.identidad(), autorizacion, catalogo, participantes, DoblesGobierno.sinTransaccion(), DoblesGobierno.RELOJ);
 
     private void concederTodo() {
         for (String permiso : List.of(PermisosGobierno.POLITICAS_LEER, PermisosGobierno.POLITICAS_CREAR,
@@ -228,5 +229,46 @@ class ServicioPoliticasTests {
         assertThrows(IllegalArgumentException.class,
                 () -> servicio.agregarRegla(P, p.id(), 0, TipoRegla.REQUIERE_RESPONSABLE, "X", "Sobra parámetro"));
         assertEquals(1, versiones.versiones.size());
+    }
+
+    @Test
+    void elResponsableDebeParticiparEnElProyectoAlCrear() {
+        concederTodo();
+        UUID externo = UUID.fromString("00000000-0000-4000-8000-0000000000e1");
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> servicio.crear(new NuevaPolitica(P, "PII", null, CategoriaPolitica.PRIVACIDAD, externo)));
+
+        assertTrue(error.getMessage().contains("owner_id"));
+        assertTrue(politicas.datos.isEmpty());
+        assertTrue(eventos.eventos.isEmpty());
+        assertTrue(versiones.versiones.isEmpty());
+    }
+
+    @Test
+    void sinPermisoSeDeniegaAntesDeRevelarSiElResponsableParticipa() {
+        UUID externo = UUID.fromString("00000000-0000-4000-8000-0000000000e1");
+        assertThrows(AccesoDenegadoGobiernoException.class,
+                () -> servicio.crear(new NuevaPolitica(P, "PII", null, CategoriaPolitica.PRIVACIDAD, externo)));
+    }
+
+    @Test
+    void cambiarElResponsableExigeUnParticipanteYConservarloNo() {
+        concederTodo();
+        Politica p = crearPii();
+        UUID externo = UUID.fromString("00000000-0000-4000-8000-0000000000e1");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.actualizar(P, p.id(), 0, new CambiosPolitica(null, null, null, externo), "Cambiar responsable"));
+        assertEquals(RESPONSABLE, politicas.datos.getFirst().ownerId());
+        assertEquals(1, versiones.versiones.size());
+
+        participantes.registrar(P, externo);
+        Politica cambiada = servicio.actualizar(P, p.id(), 0, new CambiosPolitica(null, null, null, externo), "Cambiar responsable");
+        assertEquals(externo, cambiada.ownerId());
+
+        participantes.retirar(P, externo);
+        Politica renombrada = servicio.actualizar(P, p.id(), 1, new CambiosPolitica("PII clientes", null, null, externo), "Renombrar");
+        assertEquals("PII clientes", renombrada.name());
+        assertEquals(externo, renombrada.ownerId());
     }
 }

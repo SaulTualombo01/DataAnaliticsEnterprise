@@ -12,5 +12,6 @@ export type ModuleId = typeof modules[number]['id'];
 
 // Vistas cargadas solo en demostración: M4 aún muestra indicadores sintéticos.
 export const demoViews: Partial<Record<ModuleId, LazyExoticComponent<ComponentType>>> = {
+  gobierno: lazy(() => import('./gobierno/GobiernoDemo')),
   analitica: lazy(() => import('./analitica/Analitica')),
 };

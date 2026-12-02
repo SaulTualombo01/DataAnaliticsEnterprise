@@ -1,0 +1,33 @@
+/*
+ * Vista de Gobierno (M3). Reutiliza el tema y las utilidades de Tailwind/Shadcn de src/index.css
+ * y limita sus estilos base a .m3-root, igual que la vista de analítica hace con .m4-root.
+ */
+@import "../../index.css";
+
+@layer base {
+  .m3-root,
+  .m3-root * {
+    @apply border-border outline-ring/50;
+  }
+  .m3-root {
+    @apply text-foreground;
+  }
+}
+
+/* Sin capa a propósito: neutraliza las reglas de elemento del shell dentro de la vista de M3. */
+.m3-root :is(button, input, select, label, h1, h2, h3, h4, p, dt, dd, table, th, td, nav, ul, ol, li, figure),
+.m3-root button:hover:not(:disabled) {
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  min-height: 0;
+  max-width: none;
+  min-width: 0;
+}
+.m3-root nav { display: flex; }
+.m3-root :is(th, td) { vertical-align: top; }

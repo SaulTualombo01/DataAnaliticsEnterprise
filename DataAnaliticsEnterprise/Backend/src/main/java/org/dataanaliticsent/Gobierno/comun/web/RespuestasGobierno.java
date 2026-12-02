@@ -11,32 +11,30 @@ import java.util.UUID;
 import java.util.function.Function;
 import org.dataanaliticsent.Gobierno.comun.Pagina;
 import org.dataanaliticsent.Gobierno.comun.RevisionObsoletaException;
+import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  * Respuestas HTTP de M3 con la forma común del equipo: {"data": ..., "meta": {"request_id": ...}},
  * cabeceras X-Request-Id y Cache-Control: no-store, y ETag con la revisión cuando corresponde.
- * TEMPORAL en lo que respecta a request_id: al integrar se usará la correlación del tronco común.
+ * El request_id es la correlación del tronco común (CorrelacionHttpFilter / ProblemasHttp): el mismo
+ * en el cuerpo, la cabecera, los errores y los eventos de auditoría de la operación.
  */
 public final class RespuestasGobierno {
     public static final String BASE = "/api/v1/projects/{project_id}";
-    private static final String ATRIBUTO_REQUEST_ID = RespuestasGobierno.class.getName() + ".request_id";
 
     private RespuestasGobierno() { }
 
-    /** Identificador de la petición en curso; el mismo en cuerpo, cabecera y errores. */
+    /** Identificador de la petición en curso; el mismo en cuerpo, cabecera, errores y auditoría. */
     public static String requestId() {
-        RequestAttributes atributos = RequestContextHolder.getRequestAttributes();
-        if (atributos == null) return UUID.randomUUID().toString();
-        Object actual = atributos.getAttribute(ATRIBUTO_REQUEST_ID, RequestAttributes.SCOPE_REQUEST);
-        if (actual instanceof String id) return id;
-        String id = UUID.randomUUID().toString();
-        atributos.setAttribute(ATRIBUTO_REQUEST_ID, id, RequestAttributes.SCOPE_REQUEST);
-        return id;
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes atributos) {
+            return ProblemasHttp.requestId(atributos.getRequest());
+        }
+        return UUID.randomUUID().toString();
     }
 
     public static ResponseEntity<Map<String, Object>> ok(Object data) {

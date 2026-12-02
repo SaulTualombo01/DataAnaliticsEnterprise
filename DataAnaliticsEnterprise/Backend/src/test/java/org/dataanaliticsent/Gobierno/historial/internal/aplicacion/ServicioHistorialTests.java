@@ -41,9 +41,11 @@ class ServicioHistorialTests {
     private final ServicioAuditoria auditoria = new ServicioAuditoria(new DoblesGobierno.Auditoria(), DoblesGobierno.identidad(), autorizacion);
     private final ServicioVersionado versionado = new ServicioVersionado(new DoblesGobierno.Versiones(), DoblesGobierno.identidad(), autorizacion);
     private final ServicioPoliticas politicas = new ServicioPoliticas(new DoblesGobierno.Politicas(), auditoria, versionado,
-            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.sinTransaccion());
+            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.todosParticipan(),
+            DoblesGobierno.sinTransaccion());
     private final ServicioFichas fichas = new ServicioFichas(new DoblesGobierno.Fichas(), auditoria, versionado,
-            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.sinTransaccion());
+            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.todosParticipan(),
+            DoblesGobierno.sinTransaccion());
     private final ServicioCumplimiento cumplimiento = new ServicioCumplimiento(new DoblesGobierno.Evaluaciones(), politicas,
             fichas, auditoria, DoblesGobierno.identidad(), autorizacion, catalogo, (p, a) -> java.util.Optional.empty(),
             DoblesGobierno.sinTransaccion());

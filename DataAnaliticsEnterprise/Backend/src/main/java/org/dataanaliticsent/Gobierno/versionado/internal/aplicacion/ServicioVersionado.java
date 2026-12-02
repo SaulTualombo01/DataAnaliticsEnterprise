@@ -78,6 +78,7 @@ public class ServicioVersionado implements VersionadoApi {
         Pagina.validar(page, pageSize);
         validarRecurso(projectId, resourceType, resourceId);
         autorizacion.exigir(identidad.actorActual(), PermisosGobierno.HISTORIAL_LEER, projectId);
+        exigirRecursoDeGobierno(resourceType);
         List<Version> encontradas = repositorio.listar(projectId, resourceType, resourceId, pageSize + 1, (page - 1) * pageSize);
         boolean hayMas = encontradas.size() > pageSize;
         return new Pagina<>(hayMas ? encontradas.subList(0, pageSize) : encontradas, page, pageSize, hayMas);
@@ -88,6 +89,7 @@ public class ServicioVersionado implements VersionadoApi {
         validarRecurso(projectId, resourceType, resourceId);
         Objects.requireNonNull(versionId, "versionId obligatorio");
         autorizacion.exigir(identidad.actorActual(), PermisosGobierno.HISTORIAL_LEER, projectId);
+        exigirRecursoDeGobierno(resourceType);
         return repositorio.buscar(projectId, resourceType, resourceId, versionId);
     }
 
@@ -97,6 +99,7 @@ public class ServicioVersionado implements VersionadoApi {
         Objects.requireNonNull(desdeVersionId, "desdeVersionId obligatorio");
         Objects.requireNonNull(hastaVersionId, "hastaVersionId obligatorio");
         autorizacion.exigir(identidad.actorActual(), PermisosGobierno.HISTORIAL_LEER, projectId);
+        exigirRecursoDeGobierno(resourceType);
         Version desde = repositorio.buscar(projectId, resourceType, resourceId, desdeVersionId)
                 .orElseThrow(() -> new RecursoNoEncontradoGobiernoException("Versión 'desde' no disponible"));
         Version hasta = repositorio.buscar(projectId, resourceType, resourceId, hastaVersionId)
@@ -109,6 +112,17 @@ public class ServicioVersionado implements VersionadoApi {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> estado(String json) {
         return JSON.readValue(json, Map.class);
+    }
+
+    /**
+     * Desde V35 el registro de versiones es común a toda la plataforma. Esta API autoriza con permisos
+     * m3.*, así que solo publica versiones de recursos de M3; las de otros módulos (por ejemplo
+     * catalogo.activo) se consultan por la API de su propietario, con sus permisos y alcances.
+     */
+    private static void exigirRecursoDeGobierno(String resourceType) {
+        if (!resourceType.startsWith("gobierno.")) {
+            throw new RecursoNoEncontradoGobiernoException("Historial no disponible en M3 para ese tipo de recurso");
+        }
     }
 
     private static void validarRecurso(UUID projectId, String resourceType, UUID resourceId) {

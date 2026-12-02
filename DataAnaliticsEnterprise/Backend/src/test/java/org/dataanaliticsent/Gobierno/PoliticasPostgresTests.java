@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.dataanaliticsent.Gobierno.comun.PuertoAutorizacion;
 import org.dataanaliticsent.Gobierno.comun.PuertoCatalogo;
 import org.dataanaliticsent.Gobierno.comun.PuertoIdentidad;
+import org.dataanaliticsent.Gobierno.comun.PuertoParticipantes;
 import org.dataanaliticsent.Gobierno.politicas.ConflictoPoliticaException;
 import org.dataanaliticsent.Gobierno.politicas.PoliticasApi;
 import org.dataanaliticsent.Gobierno.politicas.PoliticasApi.CambiosPolitica;
@@ -37,6 +38,7 @@ class PoliticasPostgresTests {
     static class AccesoDePrueba {
         @Bean @Primary PuertoIdentidad identidadDePrueba() { return () -> ACTOR; }
         @Bean @Primary PuertoAutorizacion autorizacionDePrueba() { return (actor, permiso, proyecto) -> { }; }
+        @Bean @Primary PuertoParticipantes participantesDePrueba() { return (proyecto, usuario) -> true; }
         @Bean @Primary PuertoCatalogo catalogoDePrueba() { return (proyecto, activo) -> true; }
     }
 
@@ -49,7 +51,7 @@ class PoliticasPostgresTests {
 
     @Test
     void cicloCompletoConAuditoriaVersionesYActivos() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         UUID activo = UUID.randomUUID();
         Politica p = crear(proyecto, "Datos personales");
 
@@ -59,9 +61,9 @@ class PoliticasPostgresTests {
         Politica leida = politicas.consultar(proyecto, p.id()).orElseThrow();
         assertEquals(activa, leida);
         assertEquals(List.of(activo), asociada.assetIds());
-        assertEquals(3L, jdbc.sql("SELECT count(*) FROM gobierno.version_recurso WHERE resource_id=:id")
+        assertEquals(3L, jdbc.sql("SELECT count(*) FROM versionado.version_recurso WHERE resource_id=:id")
                 .param("id", p.id()).query(Long.class).single());
-        assertEquals(3L, jdbc.sql("SELECT count(*) FROM gobierno.evento_auditoria WHERE resource_id=:id AND outcome='SUCCESS'")
+        assertEquals(3L, jdbc.sql("SELECT count(*) FROM auditoria.evento WHERE resource_id=:id AND outcome='SUCCESS'")
                 .param("id", p.id()).query(Long.class).single());
         assertTrue(politicas.politicasDeActivo(proyecto, activo).getFirst().aplicable());
 
@@ -72,9 +74,9 @@ class PoliticasPostgresTests {
 
     @Test
     void nombreUnicoPorProyectoYRevisionObsoletaRechazada() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         Politica p = crear(proyecto, "Retención");
-        crear(UUID.randomUUID(), "Retención");
+        crear(ProyectoDePrueba.crear(jdbc), "Retención");
 
         assertThrows(ConflictoPoliticaException.class, () -> crear(proyecto, "RETENCIÓN".toLowerCase()));
         politicas.actualizar(proyecto, p.id(), 0, new CambiosPolitica(null, "v2", null, null), "Cambio");
@@ -84,22 +86,22 @@ class PoliticasPostgresTests {
 
     @Test
     void unFalloRevierteTodoSinDejarEventosNiVersiones() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         crear(proyecto, "Calidad mínima");
-        long eventos = jdbc.sql("SELECT count(*) FROM gobierno.evento_auditoria WHERE project_id=:p")
+        long eventos = jdbc.sql("SELECT count(*) FROM auditoria.evento WHERE project_id=:p")
                 .param("p", proyecto).query(Long.class).single();
 
         assertThrows(ConflictoPoliticaException.class, () -> crear(proyecto, "Calidad mínima"));
 
-        assertEquals(eventos, jdbc.sql("SELECT count(*) FROM gobierno.evento_auditoria WHERE project_id=:p")
+        assertEquals(eventos, jdbc.sql("SELECT count(*) FROM auditoria.evento WHERE project_id=:p")
                 .param("p", proyecto).query(Long.class).single());
-        assertEquals(1L, jdbc.sql("SELECT count(*) FROM gobierno.version_recurso WHERE project_id=:p")
+        assertEquals(1L, jdbc.sql("SELECT count(*) FROM versionado.version_recurso WHERE project_id=:p")
                 .param("p", proyecto).query(Long.class).single());
     }
 
     @Test
     void buscarPorTextoNoInterpretaComodines() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         crear(proyecto, "Acceso 100% restringido");
         crear(proyecto, "Acceso libre");
 

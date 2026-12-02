@@ -48,9 +48,11 @@ class ServicioCumplimientoTests {
     private final ServicioAuditoria auditoria = new ServicioAuditoria(eventos, DoblesGobierno.identidad(), autorizacion);
     private final ServicioVersionado versionado = new ServicioVersionado(versiones, DoblesGobierno.identidad(), autorizacion);
     private final ServicioPoliticas politicas = new ServicioPoliticas(new DoblesGobierno.Politicas(), auditoria, versionado,
-            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.sinTransaccion());
+            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.todosParticipan(),
+            DoblesGobierno.sinTransaccion());
     private final ServicioFichas fichas = new ServicioFichas(new DoblesGobierno.Fichas(), auditoria, versionado,
-            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.sinTransaccion());
+            DoblesGobierno.identidad(), autorizacion, catalogo, DoblesGobierno.todosParticipan(),
+            DoblesGobierno.sinTransaccion());
     private final ServicioCumplimiento cumplimiento = new ServicioCumplimiento(evaluaciones, politicas, fichas, auditoria,
             DoblesGobierno.identidad(), autorizacion, catalogo, (proyecto, activo) -> calidadM2,
             DoblesGobierno.sinTransaccion(), DoblesGobierno.RELOJ);

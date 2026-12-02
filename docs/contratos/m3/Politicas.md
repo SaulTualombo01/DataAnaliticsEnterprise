@@ -39,7 +39,13 @@ DRAFT ──► ACTIVE ◄──► INACTIVE
   las políticas no retiradas, sin distinguir mayúsculas.
 - **Descripción**: hasta 2000 caracteres. **Motivo** de cada cambio: 1 a 500 caracteres.
 - **Categorías**: `CLASIFICACION`, `PRIVACIDAD`, `RETENCION`, `CALIDAD`, `ACCESO`, `OTRA`.
-- **Responsable** (`owner_id`) obligatorio.
+- **Responsable** (`owner_id`) obligatorio. Debe ser un usuario que participe en el proyecto (cuenta
+  activa, membresía vigente y rol funcional activo); si no, 422 `VALIDATION_ERROR` sin guardar nada.
+  Se comprueba al crear y al cambiar de responsable. Si un responsable ya asignado deja el proyecto,
+  la política se puede seguir editando sin cambiarlo.
+  La comprobación usa el RBAC del tronco (`PuertoParticipantes` → `ParticipantesTroncoComun`): un
+  usuario participa si tiene `m3.policies.read` en el proyecto, permiso que V34 da a los cuatro roles
+  funcionales. Antes se exige el permiso del actor, para no revelar quién participa a quien no puede editar.
 - **Concurrencia**: cada edición envía la `revision` que leyó. Si otro usuario la cambió antes,
   se rechaza con `RevisionObsoletaException` (412) y no se sobrescribe nada. Cada cambio efectivo sube la revisión en 1.
 - **Sin cambios efectivos** (mismos valores, activo ya asociado o ya retirado) no se sube la
@@ -81,10 +87,9 @@ tronco común.
 ## Pendiente al integrar
 
 1. Adaptador de `PuertoCatalogo` sobre `CatalogoApi` de M1.
-2. Comprobar que `owner_id` sea un usuario con membresía en el proyecto.
-3. Políticas de ámbito organización (ruta `/organizations/{id}/governance-policies` de las
+2. Políticas de ámbito organización (ruta `/organizations/{id}/governance-policies` de las
    convenciones): por ahora todas son de proyecto.
-4. Correlación (`request_id`) del tronco común en los eventos de auditoría.
+3. Correlación (`request_id`) del tronco común en los eventos de auditoría.
 
 Los permisos `m3.policies.*` ya están en `V34`. `m3.policies.read` también lo tienen Gestor de
 catálogo, Calidad y Analista de negocio.

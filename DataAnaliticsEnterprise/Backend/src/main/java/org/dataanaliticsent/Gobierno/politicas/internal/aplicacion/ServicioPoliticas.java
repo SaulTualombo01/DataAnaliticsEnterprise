@@ -19,6 +19,7 @@ import org.dataanaliticsent.Gobierno.comun.PermisosGobierno;
 import org.dataanaliticsent.Gobierno.comun.PuertoAutorizacion;
 import org.dataanaliticsent.Gobierno.comun.PuertoCatalogo;
 import org.dataanaliticsent.Gobierno.comun.PuertoIdentidad;
+import org.dataanaliticsent.Gobierno.comun.PuertoParticipantes;
 import org.dataanaliticsent.Gobierno.comun.RecursoNoEncontradoGobiernoException;
 import org.dataanaliticsent.Gobierno.comun.Transacciones;
 import org.dataanaliticsent.Gobierno.politicas.PoliticasApi;
@@ -41,24 +42,27 @@ public class ServicioPoliticas implements PoliticasApi {
     private final PuertoIdentidad identidad;
     private final PuertoAutorizacion autorizacion;
     private final PuertoCatalogo catalogo;
+    private final PuertoParticipantes participantes;
     private final Transacciones transacciones;
     private final Clock reloj;
 
     @Autowired
     public ServicioPoliticas(RepositorioPoliticas repositorio, AuditoriaApi auditoria, VersionadoApi versionado,
-            PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo, Transacciones transacciones) {
-        this(repositorio, auditoria, versionado, identidad, autorizacion, catalogo, transacciones, Clock.systemUTC());
+            PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo,
+            PuertoParticipantes participantes, Transacciones transacciones) {
+        this(repositorio, auditoria, versionado, identidad, autorizacion, catalogo, participantes, transacciones, Clock.systemUTC());
     }
 
     ServicioPoliticas(RepositorioPoliticas repositorio, AuditoriaApi auditoria, VersionadoApi versionado,
             PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo,
-            Transacciones transacciones, Clock reloj) {
+            PuertoParticipantes participantes, Transacciones transacciones, Clock reloj) {
         this.repositorio = repositorio;
         this.auditoria = auditoria;
         this.versionado = versionado;
         this.identidad = identidad;
         this.autorizacion = autorizacion;
         this.catalogo = catalogo;
+        this.participantes = participantes;
         this.transacciones = transacciones;
         this.reloj = reloj;
     }
@@ -69,6 +73,7 @@ public class ServicioPoliticas implements PoliticasApi {
         String descripcion = ReglasPolitica.descripcion(nueva.description());
         UUID actor = identidad.actorActual();
         autorizarCambio(actor, PermisosGobierno.POLITICAS_CREAR, nueva.projectId(), "m3.policies.create", null);
+        participantes.exigirResponsable(nueva.projectId(), nueva.ownerId());
         return transacciones.ejecutar(() -> {
             Instant ahora = ahora();
             UUID id = UUID.randomUUID();
@@ -116,6 +121,9 @@ public class ServicioPoliticas implements PoliticasApi {
         return transacciones.ejecutar(() -> {
             Politica actual = vigente(projectId, policyId, expectedRevision);
             ReglasPolitica.exigirEditable(actual);
+            if (cambios.ownerId() != null && !cambios.ownerId().equals(actual.ownerId())) {
+                participantes.exigirResponsable(projectId, cambios.ownerId());
+            }
             Politica nueva = new Politica(actual.id(), projectId,
                     nombre == null ? actual.name() : nombre,
                     descripcion == null ? actual.description() : descripcion,

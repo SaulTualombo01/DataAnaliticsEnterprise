@@ -25,7 +25,7 @@ class VersionesJdbcAdapter implements RepositorioVersiones {
     @Override
     public Optional<Version> ultima(UUID projectId, String resourceType, UUID resourceId) {
         return jdbc.sql("""
-                SELECT * FROM gobierno.version_recurso
+                SELECT * FROM versionado.version_recurso
                 WHERE project_id=:project AND resource_type=:type AND resource_id=:resource
                 ORDER BY number DESC LIMIT 1
                 """).param("project", projectId).param("type", resourceType).param("resource", resourceId)
@@ -36,7 +36,7 @@ class VersionesJdbcAdapter implements RepositorioVersiones {
     public void guardar(Version v) {
         try {
             jdbc.sql("""
-                    INSERT INTO gobierno.version_recurso(id,project_id,resource_type,resource_id,number,previous_version_id,
+                    INSERT INTO versionado.version_recurso(id,project_id,resource_type,resource_id,number,previous_version_id,
                         created_at,actor_type,actor_id,reason,representation_version,state_payload,content_hash,audit_event_id)
                     VALUES(:id,:project,:type,:resource,:number,:previous,:at,:actorType,:actorId,:reason,:representation,
                         CAST(:payload AS jsonb),:hash,:event)
@@ -56,7 +56,7 @@ class VersionesJdbcAdapter implements RepositorioVersiones {
     @Override
     public List<Version> listar(UUID projectId, String resourceType, UUID resourceId, int limite, int desplazamiento) {
         return jdbc.sql("""
-                SELECT * FROM gobierno.version_recurso
+                SELECT * FROM versionado.version_recurso
                 WHERE project_id=:project AND resource_type=:type AND resource_id=:resource
                 ORDER BY number DESC LIMIT :limite OFFSET :desplazamiento
                 """).param("project", projectId).param("type", resourceType).param("resource", resourceId)
@@ -67,7 +67,7 @@ class VersionesJdbcAdapter implements RepositorioVersiones {
     @Override
     public Optional<Version> buscar(UUID projectId, String resourceType, UUID resourceId, UUID versionId) {
         return jdbc.sql("""
-                SELECT * FROM gobierno.version_recurso
+                SELECT * FROM versionado.version_recurso
                 WHERE id=:id AND project_id=:project AND resource_type=:type AND resource_id=:resource
                 """).param("id", versionId).param("project", projectId).param("type", resourceType)
                 .param("resource", resourceId).query((rs, fila) -> version(rs)).optional();
