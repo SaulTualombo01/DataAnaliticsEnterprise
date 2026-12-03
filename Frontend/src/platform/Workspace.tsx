@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Gateway, Profile } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
@@ -11,6 +11,8 @@ import type { WorkContext } from './contracts';
 import { Auth } from './Auth';
 import { Administration } from './Admin';
 import { Empty, ErrorNote, Field, Load, Paginator, roleNames, Status, Table, useAction, useQuery } from './ui';
+
+const GobiernoPlataforma=lazy(()=>import('../modules/gobierno/GobiernoPlataforma'));
 
 type View='contexts'|'administration'|ModuleId;
 export function RealApp({gateway}:{gateway:Gateway}) {
@@ -70,6 +72,7 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
        view==='administration'?null:
        view==='calidad'?data.selected?<Suspense fallback={<section className="notice" role="status">Cargando Calidad…</section>}><CalidadView key={profile.id+':'+data.selected.project_id} project={data.selected.project_id} gateway={gateway} permissions={data.grants.filter(grant=>grant.scopes.some(scope=>scope.resource_scope==='PROJECT')).map(grant=>grant.permission)} onExpired={expired}/></Suspense>:<Empty title="Selecciona un proyecto para evaluar su calidad"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
+       view==='gobierno'?<Suspense fallback={<section className="notice" role="status"><p>Cargando gobierno…</p></section>}><GobiernoPlataforma proyecto={data.selected?.project_id??null} permisos={data.grants.map(g=>g.permission)} usuario={profile.id} expirada={expired} elegirProyecto={()=>setView('contexts')}/></Suspense>:
        <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module?.label.toLowerCase()}.</p><button className="secondary" onClick={()=>setView('contexts')}>Volver a mis proyectos</button></section>}
     </>}</Load>
     {view==='administration'&&adminData?<div className="retained-view" hidden={!ready}><Administration initial={adminData.access} refreshKey={epoch} api={api} expired={expired} notify={setNotice}/></div>:null}

@@ -9,6 +9,7 @@ import org.dataanaliticsent.Gobierno.comun.PuertoAutorizacion;
 import org.dataanaliticsent.Gobierno.comun.PuertoCalidad;
 import org.dataanaliticsent.Gobierno.comun.PuertoCatalogo;
 import org.dataanaliticsent.Gobierno.comun.PuertoIdentidad;
+import org.dataanaliticsent.Gobierno.comun.PuertoParticipantes;
 import org.dataanaliticsent.Gobierno.cumplimiento.CumplimientoApi;
 import org.dataanaliticsent.Gobierno.cumplimiento.CumplimientoApi.EstadoCumplimiento;
 import org.dataanaliticsent.Gobierno.cumplimiento.CumplimientoApi.Evaluacion;
@@ -41,6 +42,7 @@ class CumplimientoPostgresTests {
     static class AccesoDePrueba {
         @Bean @Primary PuertoIdentidad identidadDePrueba() { return () -> ACTOR; }
         @Bean @Primary PuertoAutorizacion autorizacionDePrueba() { return (actor, permiso, proyecto) -> { }; }
+        @Bean @Primary PuertoParticipantes participantesDePrueba() { return (proyecto, usuario) -> true; }
         @Bean @Primary PuertoCatalogo catalogoDePrueba() { return (proyecto, activo) -> true; }
         @Bean @Primary PuertoCalidad calidadDePrueba() { return (proyecto, activo) -> Optional.empty(); }
     }
@@ -52,7 +54,7 @@ class CumplimientoPostgresTests {
 
     @Test
     void evaluaGuardaYLeeElDetalleDesdeJsonb() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         UUID activo = UUID.randomUUID();
         Politica p = politicas.crear(new NuevaPolitica(proyecto, "PII", null, CategoriaPolitica.PRIVACIDAD, ACTOR));
         p = politicas.agregarRegla(proyecto, p.id(), 0, TipoRegla.CLASIFICACION_MINIMA, "CONFIDENCIAL", "PII");
@@ -71,7 +73,7 @@ class CumplimientoPostgresTests {
 
     @Test
     void lasEvaluacionesNoSeEditan() {
-        UUID proyecto = UUID.randomUUID();
+        UUID proyecto = ProyectoDePrueba.crear(jdbc);
         Evaluacion e = cumplimiento.evaluar(proyecto, UUID.randomUUID());
 
         assertEquals(EstadoCumplimiento.NOT_APPLICABLE, e.estado());

@@ -13,5 +13,6 @@ export const CalidadView = lazy(() => import('./calidad/Calidad').then(module =>
 
 // Vistas cargadas solo en demostración: M4 aún muestra indicadores sintéticos.
 export const demoViews: Partial<Record<ModuleId, LazyExoticComponent<ComponentType>>> = {
+  gobierno: lazy(() => import('./gobierno/GobiernoDemo')),
   analitica: lazy(() => import('./analitica/Analitica')),
 };

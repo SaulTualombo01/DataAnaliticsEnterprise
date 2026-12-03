@@ -1,80 +1,93 @@
 # M3 — Pruebas con PostgreSQL
 
-## Resultado vigente (rama integrada con el tronco común)
+## Resultado vigente
 
-17 de noviembre de 2026, PostgreSQL **18.7**, base vacía `m3_integrada`:
+2 de diciembre de 2026, rama `m3/seguridad-metodos` actualizada desde `dev` (`12a4e27`), PostgreSQL **16**
+del `docker-compose.yml` del equipo (la versión anterior, con la migración aún numerada `V35`, también se probó en 18.7):
 
-- **216 pruebas aprobadas, 0 fallos**: las del tronco común y las de M3.
-- Flyway aplicó `V1`–`V6` (tronco) y `V30`–`V34` (M3) con el usuario `tic_app`, sin
-  superusuario.
+- **335 pruebas aprobadas, 0 fallos**: las del tronco común, M2, M4 y M3.
+- Flyway aplica `V1`–`V9` (tronco y TC13), `V30`–`V34` (M3), `V60`–`V62` (M2) y `V63` (M3) con `data_analytics_app`, sin superusuario.
+- Actualización probada sobre una base que ya estaba en `V62`, como las del equipo: aplica solo `V63`, sin errores ni migraciones pendientes.
 - Clases de M3 con PostgreSQL:
-  - `GobiernoPostgresTests` (4), con los permisos de `V34`;
+  - `GobiernoPostgresTests` (7), con los permisos de `V34` y el registro común de `V63`;
   - `PoliticasPostgresTests` (4);
   - `CumplimientoPostgresTests` (2);
   - `LinajePostgresTests` (1);
   - `HistorialPostgresTests` (2);
-  - `GobiernoSeguridadPostgresTests` (3), con sesión, CSRF y roles reales.
+  - `GobiernoSeguridadPostgresTests` (6), con sesión, CSRF y roles reales; incluye el recorrido de
+    todas las operaciones del contrato, el rechazo de métodos y rutas fuera de él y la validación
+    del responsable (`owner_id`) con membresías reales.
 - Cubren:
   - inmutabilidad de auditoría, versiones y evaluaciones (triggers);
   - unicidad de nombres y reversión completa de la transacción;
   - búsqueda con `%` literal y en `jsonb`;
   - bloqueo por proyecto y ciclos de linaje;
   - comparación de versiones leídas de la base;
-  - permisos por rol.
+  - permisos por rol y métodos HTTP permitidos.
 
-Antes de integrar (fase 5, parte C) se habían aprobado 78 pruebas sobre `m3_pruebas`, con solo
-`V30`–`V33`. Esa base ya no sirve para esta rama: le faltan las migraciones del tronco.
+## Entorno: el PostgreSQL del equipo
 
-## Entorno: el mismo PostgreSQL de `main`
+Se usa el mismo servidor que el resto: `docker-compose.yml` de la raíz, servicio `postgres`,
+puerto `5434`, usuario de aplicación `data_analytics_app` sin superusuario.
 
-Se usa el `docker-compose.yml` de `main` (imagen `postgres:18`, usuario `tic_app` sin
-superusuario, puerto 55432), igual que el resto del equipo. M3 usa **sus propias bases** en ese
-servidor, no `tic_tc_dev`, porque Flyway rechaza arrancar sobre una base con migraciones de otra
-rama (`main` tiene otra `V4`).
+Las pruebas **no** usan la base de desarrollo `data_analytics`, porque crean datos históricos que no
+se pueden borrar. Usan bases propias en el mismo servidor:
 
-- `m3_integrada`: la base de las pruebas.
-- `m3_integrada_upgrade`: la usa `MigracionEmpresaPostgresTests` del tronco para probar una
-  actualización desde V3. **Debe estar vacía en cada ejecución**; si no, esa prueba falla.
-
-Para no añadir archivos de `main` a esta rama, el compose se copia a una carpeta aparte.
+| Base | Uso | ¿Vaciar antes de cada ejecución? |
+| --- | --- | --- |
+| `m3_pruebas` | Base principal de las pruebas | No hace falta |
+| `m3_pruebas_upgrade` | `MigracionEmpresaPostgresTests` (actualización desde V3) | **Sí** |
+| `tic_reconcile_1` … `tic_reconcile_8` | `ConciliacionPostgresTests` (conciliación V4/V8) | **Sí** |
+| `tic_source_test` | `SecretosPostgresTests` (fuente externa simulada, otro usuario) | No hace falta |
 
 ## Cómo repetirlo
 
-En una carpeta fuera del repositorio, desde PowerShell:
+Desde la raíz del repositorio, en PowerShell, con Docker Desktop encendido.
+
+1. Preparar secretos y levantar PostgreSQL (solo la primera vez o tras `docker compose down -v`):
 
 ```powershell
-git -C D:\EPN\TIC\DataAnaliticsEnterprise show origin/main:docker-compose.yml > docker-compose.yml
-git -C D:\EPN\TIC\DataAnaliticsEnterprise show origin/main:inicializar-postgres.sh > inicializar-postgres.sh
+powershell -ExecutionPolicy Bypass -File .\tools\Preparar-Docker.ps1
+docker compose up -d --wait postgres
 ```
 
-Crear un `.env` en esa carpeta con dos contraseñas locales distintas (no se suben al repositorio):
-
-```
-POSTGRES_PASSWORD=<una contraseña larga>
-DB_PASSWORD=<otra contraseña larga>
-TIC_TC_DB_PORT=55432
-```
-
-Levantar el servidor y preparar las bases. La de actualización se recrea antes de cada ejecución:
+2. Crear (o recrear vacías) las bases de prueba. Elegir una contraseña local para el usuario de la
+   fuente simulada; no se sube al repositorio:
 
 ```powershell
-docker compose up -d --wait database
-docker compose exec -T database psql -U postgres -d tic_tc_dev -c "CREATE DATABASE m3_integrada OWNER tic_app;"
-docker compose exec -T database psql -U postgres -d tic_tc_dev -c "DROP DATABASE IF EXISTS m3_integrada_upgrade;" -c "CREATE DATABASE m3_integrada_upgrade OWNER tic_app;"
+$fuente = "<contraseña local de la fuente simulada>"
+$sql = @("DROP DATABASE IF EXISTS m3_pruebas_upgrade WITH (FORCE);", "CREATE DATABASE m3_pruebas_upgrade OWNER data_analytics_app;")
+1..8 | ForEach-Object { $sql += "DROP DATABASE IF EXISTS tic_reconcile_$_ WITH (FORCE);"; $sql += "CREATE DATABASE tic_reconcile_$_ OWNER data_analytics_app;" }
+$sql | docker compose exec -T postgres psql -U postgres -q
 ```
 
-Ejecutar todas las pruebas desde la raíz del repositorio:
+   Solo la primera vez, además:
 
 ```powershell
-$env:DB_URL = "jdbc:postgresql://127.0.0.1:55432/m3_integrada"
-$env:DB_UPGRADE_URL = "jdbc:postgresql://127.0.0.1:55432/m3_integrada_upgrade"
-$env:DB_USER = "tic_app"
-$env:DB_PASSWORD = "<DB_PASSWORD del .env>"
+"CREATE DATABASE m3_pruebas OWNER data_analytics_app;" | docker compose exec -T postgres psql -U postgres -q
+"CREATE ROLE tic_source_test LOGIN NOSUPERUSER PASSWORD '$fuente';" | docker compose exec -T postgres psql -U postgres -q
+"CREATE DATABASE tic_source_test OWNER tic_source_test;" | docker compose exec -T postgres psql -U postgres -q
+```
+
+3. Ejecutar todas las pruebas. `clean` es necesario: al cambiar de rama pueden quedar en `target/`
+   migraciones de otra rama (por ejemplo una `V4` antigua) y Flyway las rechaza:
+
+```powershell
+$h = "jdbc:postgresql://127.0.0.1:5434"
+$env:DB_URL = "$h/m3_pruebas"
+$env:DB_UPGRADE_URL = "$h/m3_pruebas_upgrade"
+$env:DB_RECONCILE_BASE = "$h/tic_reconcile_"
+$env:DB_USER = "data_analytics_app"
+$env:DB_PASSWORD = Get-Content .\.docker\secrets\app_db_password -Raw
+$env:TC11_SOURCE_URL = "$h/tic_source_test"
+$env:TC11_SOURCE_USER = "tic_source_test"
+$env:TC11_SOURCE_PASSWORD = $fuente
 mvn -f .\DataAnaliticsEnterprise\pom.xml -Ppostgres-it clean verify
 ```
 
-Sin `-Ppostgres-it` solo se ejecutan las pruebas que no necesitan base de datos (98).
+Sin `-Ppostgres-it` solo se ejecutan las pruebas que no necesitan base de datos (163).
+En este equipo no hay Maven en el PATH: usar el de IntelliJ con `JAVA_HOME` apuntando a su `jbr` y
+`MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`.
 
-Las pruebas crean datos con proyectos aleatorios y no los borran (los históricos no se pueden
-borrar). Usar estas bases solo para pruebas. `docker compose down` detiene el contenedor y
-conserva el volumen.
+`docker compose stop` detiene el contenedor y conserva los datos; `docker compose down -v` borra
+el volumen, los secretos dejan de servir y hay que volver al paso 1.

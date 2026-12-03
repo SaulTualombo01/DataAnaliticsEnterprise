@@ -35,6 +35,9 @@ permisos y la responsabilidad de negocio y clasificación formal asignada a M3 e
 
 - Una ficha por activo y proyecto. Responsable (`owner_id`) y clasificación pueden quedar sin
   definir (`null`).
+- Si se asigna o cambia el responsable, debe participar en el proyecto (misma regla que en
+  `Politicas.md`); si no, 422 `VALIDATION_ERROR` sin guardar nada. Conservar un responsable que ya
+  dejó el proyecto no bloquea otros cambios de la ficha.
 - Clasificación de menor a mayor sensibilidad: `PUBLICA < INTERNA < CONFIDENCIAL < RESTRINGIDA`.
 - Crear exige `expectedRevision = null`; editar exige la revisión leída. Si no coincide, `RevisionObsoletaException` (412).
 - Solo se crea para activos que el catálogo de M1 confirma.
@@ -91,8 +94,7 @@ Identidad y autorización ya son las reales del tronco común.
 ## Pendiente al integrar
 
 1. Adaptador de `PuertoCalidad` sobre la API de M2 (estado de aprobación del activo).
-2. Que `owner_id` de la ficha sea un usuario con membresía en el proyecto.
-3. Reevaluar automáticamente cuando cambie una política, una ficha o la calidad; por ahora la
+2. Reevaluar automáticamente cuando cambie una política, una ficha o la calidad; por ahora la
    evaluación es bajo demanda.
 
 Los permisos ya están dados de alta en `V34`. `m3.compliance.read` también se concedió a Gestor de

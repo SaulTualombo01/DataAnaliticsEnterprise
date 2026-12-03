@@ -55,6 +55,18 @@ public final class DoblesGobierno {
         @Override public boolean activoExiste(UUID projectId, UUID assetId) { return activos.contains(projectId + "/" + assetId); }
     }
 
+    /** Participantes registrados por la prueba; por defecto ACTOR participa en PROYECTO. */
+    public static final class Participantes implements PuertoParticipantes {
+        public final Set<String> miembros = new HashSet<>();
+        public Participantes() { registrar(PROYECTO, ACTOR); }
+        public Participantes registrar(UUID proyecto, UUID usuario) { miembros.add(proyecto + "/" + usuario); return this; }
+        public Participantes retirar(UUID proyecto, UUID usuario) { miembros.remove(proyecto + "/" + usuario); return this; }
+        @Override public boolean participaEnProyecto(UUID projectId, UUID userId) { return miembros.contains(projectId + "/" + userId); }
+    }
+
+    /** Para pruebas que no tratan sobre el responsable: cualquier usuario participa. */
+    public static PuertoParticipantes todosParticipan() { return (proyecto, usuario) -> true; }
+
     /** Concede únicamente los pares permiso/proyecto añadidos. */
     public static final class Autorizacion implements PuertoAutorizacion {
         public final Set<String> concedidos = new HashSet<>();

@@ -9,6 +9,7 @@ import org.dataanaliticsent.Gobierno.auditoria.AuditoriaApi;
 import org.dataanaliticsent.Gobierno.comun.Pagina;
 import org.dataanaliticsent.Gobierno.comun.PermisosGobierno;
 import org.dataanaliticsent.Gobierno.comun.PuertoAutorizacion;
+import org.dataanaliticsent.Gobierno.comun.PuertoCorrelacion;
 import org.dataanaliticsent.Gobierno.comun.PuertoIdentidad;
 import org.dataanaliticsent.Gobierno.comun.ReglasAuditoria;
 import org.dataanaliticsent.Gobierno.auditoria.internal.dominio.RepositorioAuditoria;
@@ -21,17 +22,26 @@ public class ServicioAuditoria implements AuditoriaApi {
     private final RepositorioAuditoria repositorio;
     private final PuertoIdentidad identidad;
     private final PuertoAutorizacion autorizacion;
+    private final PuertoCorrelacion correlacion;
     private final Clock reloj;
 
     @Autowired
-    public ServicioAuditoria(RepositorioAuditoria repositorio, PuertoIdentidad identidad, PuertoAutorizacion autorizacion) {
-        this(repositorio, identidad, autorizacion, Clock.systemUTC());
+    public ServicioAuditoria(RepositorioAuditoria repositorio, PuertoIdentidad identidad, PuertoAutorizacion autorizacion,
+            PuertoCorrelacion correlacion) {
+        this(repositorio, identidad, autorizacion, correlacion, Clock.systemUTC());
     }
 
-    ServicioAuditoria(RepositorioAuditoria repositorio, PuertoIdentidad identidad, PuertoAutorizacion autorizacion, Clock reloj) {
+    /** Sin correlación: para pruebas que no la necesitan; los eventos quedan sin request_id. */
+    public ServicioAuditoria(RepositorioAuditoria repositorio, PuertoIdentidad identidad, PuertoAutorizacion autorizacion) {
+        this(repositorio, identidad, autorizacion, () -> null, Clock.systemUTC());
+    }
+
+    ServicioAuditoria(RepositorioAuditoria repositorio, PuertoIdentidad identidad, PuertoAutorizacion autorizacion,
+            PuertoCorrelacion correlacion, Clock reloj) {
         this.repositorio = repositorio;
         this.identidad = identidad;
         this.autorizacion = autorizacion;
+        this.correlacion = correlacion;
         this.reloj = reloj;
     }
 
@@ -46,7 +56,7 @@ public class ServicioAuditoria implements AuditoriaApi {
         UUID id = UUID.randomUUID();
         repositorio.guardar(new Evento(id, nuevo.actor(), nuevo.organizationId(), nuevo.projectId(),
                 nuevo.resourceType(), nuevo.resourceId(), nuevo.action(), ahora, nuevo.outcome(),
-                nuevo.requestId(), detalles));
+                nuevo.requestId() != null ? nuevo.requestId() : correlacion.actual(), detalles));
         return id;
     }
 

@@ -77,13 +77,20 @@ proyecto (`V34`). Sin sesión, la respuesta es 401 `AUTHENTICATION_REQUIRED`; si
 `ACCESS_DENIED`; sin CSRF en una escritura, 403 `CSRF_INVALID`.
 
 Las rutas de M3 se abrieron con sesión en `SeguridadWebConfig` del tronco, un cambio de un solo
-bloque (ver `IntegracionTroncoComun.md`). `GobiernoHttpTests` sigue usando una identidad de prueba
-sin base de datos; `GobiernoSeguridadPostgresTests` prueba las mismas rutas con usuarios reales.
+bloque (ver `IntegracionTroncoComun.md`). Cada ruta se permite solo con su método del contrato: un
+método o una ruta fuera del contrato se rechazan en la seguridad con 403 `ACCESS_DENIED` (401 sin
+sesión), igual que el resto de la plataforma, en lugar de llegar al controlador como 404 o 405.
 
-## Pendiente al integrar
+`GobiernoHttpTests` sigue usando una identidad de prueba sin base de datos;
+`GobiernoSeguridadPostgresTests` prueba las mismas rutas con usuarios reales. Además recorre todas
+las operaciones de `gobierno-http.openapi.json` para comprobar que ninguna queda bloqueada por la
+seguridad, y comprueba que métodos y rutas fuera del contrato responden 403.
 
-1. Usar la correlación del tronco (`ProblemasHttp`, `CorrelacionHttpFilter`) en lugar del
-   `request_id` propio de `RespuestasGobierno`, y pasarlo a los eventos de auditoría.
+## Correlación
+
+`request_id` es el del tronco común (`CorrelacionHttpFilter` / `ProblemasHttp`): el mismo en la
+cabecera `X-Request-Id`, en `meta.request_id`, en los errores y en los eventos de auditoría que
+genera la operación.
 
 ## Pruebas
 
