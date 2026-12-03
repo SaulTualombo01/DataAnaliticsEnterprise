@@ -2,11 +2,12 @@
 
 ## Resultado vigente
 
-2 de diciembre de 2026, rama `m3/seguridad-metodos` sobre `dev`, PostgreSQL **16** del
-`docker-compose.yml` del equipo (también probado en 18.7):
+2 de diciembre de 2026, rama `m3/seguridad-metodos` actualizada desde `dev` (`12a4e27`), PostgreSQL **16**
+del `docker-compose.yml` del equipo (la versión anterior, con la migración aún numerada `V35`, también se probó en 18.7):
 
-- **287 pruebas aprobadas, 0 fallos**: las del tronco común, M4 y M3.
-- Flyway aplica `V1`–`V9` (tronco y TC13) y `V30`–`V34` y `V63` (M3), `V60`–`V62` (M2) con `data_analytics_app`, sin superusuario.
+- **335 pruebas aprobadas, 0 fallos**: las del tronco común, M2, M4 y M3.
+- Flyway aplica `V1`–`V9` (tronco y TC13), `V30`–`V34` (M3), `V60`–`V62` (M2) y `V63` (M3) con `data_analytics_app`, sin superusuario.
+- Actualización probada sobre una base que ya estaba en `V62`, como las del equipo: aplica solo `V63`, sin errores ni migraciones pendientes.
 - Clases de M3 con PostgreSQL:
   - `GobiernoPostgresTests` (7), con los permisos de `V34` y el registro común de `V63`;
   - `PoliticasPostgresTests` (4);
@@ -84,7 +85,7 @@ $env:TC11_SOURCE_PASSWORD = $fuente
 mvn -f .\DataAnaliticsEnterprise\pom.xml -Ppostgres-it clean verify
 ```
 
-Sin `-Ppostgres-it` solo se ejecutan las pruebas que no necesitan base de datos (137).
+Sin `-Ppostgres-it` solo se ejecutan las pruebas que no necesitan base de datos (163).
 En este equipo no hay Maven en el PATH: usar el de IntelliJ con `JAVA_HOME` apuntando a su `jbr` y
 `MAVEN_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`.
 

@@ -79,7 +79,7 @@ rechaza, no se corrige. `has_next` sin total calculado.
 
 - `V30__gobierno_auditoria_y_versionado.sql` creó `gobierno.evento_auditoria` y
   `gobierno.version_recurso` cuando M3 trabajaba sin el tronco común.
-- `V63__gobierno_auditoria_unificada.sql` (numerada `V35` hasta el 3-12-2026; se renumeró para ir después de `V62` de M2, porque Flyway no admite migraciones fuera de orden):
+- `V63__gobierno_auditoria_unificada.sql` (numerada `V35` hasta el 2-12-2026; se renumeró para ir después de `V62` de M2, porque Flyway no admite migraciones fuera de orden):
   1. Añade `organization_id` (opcional, con clave foránea) a `auditoria.evento`, más índices
      por proyecto, empresa, recurso y actor. Los eventos y escritores anteriores siguen siendo válidos.
   2. Copia a las tablas del tronco, con los mismos identificadores, los eventos y versiones de M3
