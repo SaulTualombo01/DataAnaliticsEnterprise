@@ -42,9 +42,12 @@ services:
       SESSION_COOKIE_SECURE: "false"
       BOOTSTRAP_ADMIN_ENABLED: "false"
       INVITATION_MANUAL_DELIVERY_ENABLED: "false"
+      SWAGGER_ENABLED: "${SWAGGER_ENABLED:-false}"
     secrets:
       - source: app_db_password
         target: DB_PASSWORD
+      - source: m2_csv_key
+        target: M2_CSV_KEY
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
@@ -62,3 +65,5 @@ secrets:
     file: ./.docker/secrets/postgres_admin_password
   app_db_password:
     file: ./.docker/secrets/app_db_password
+  m2_csv_key:
+    file: ./.docker/secrets/m2_csv_key

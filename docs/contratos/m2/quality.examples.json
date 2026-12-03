@@ -1,0 +1,49 @@
+{
+  "rule": {
+    "schema": "CreateRule",
+    "body": {
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "name": "Correo obligatorio",
+      "version": {
+        "dimension": "COMPLETENESS",
+        "definition": {
+          "kind": "REQUIRED",
+          "fields": [
+            "correo"
+          ],
+          "blank_is_missing": true
+        },
+        "threshold": 98,
+        "minimum_coverage": 100,
+        "critical": false
+      }
+    }
+  },
+  "evaluation": {
+    "schema": "Evaluation",
+    "body": {
+      "asset_id": "00000000-0000-4000-8000-000000000001",
+      "metadata_version_id": "00000000-0000-4000-8000-000000000002",
+      "local_input_id": "00000000-0000-4000-8000-000000000003",
+      "rule_ids": [
+        "00000000-0000-4000-8000-000000000004"
+      ],
+      "expected_rule_versions": {
+        "00000000-0000-4000-8000-000000000004": "00000000-0000-4000-8000-000000000002"
+      }
+    }
+  },
+  "follow": {
+    "schema": "FollowUp",
+    "body": {
+      "status": "IN_PROGRESS",
+      "comment": "Se revisa el origen."
+    }
+  },
+  "patch": {
+    "schema": "RulePatch",
+    "body": {
+      "enabled": false
+    }
+  }
+}

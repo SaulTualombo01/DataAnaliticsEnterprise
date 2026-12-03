@@ -29,11 +29,29 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '24'
+          java-version: '23'
           cache: maven
           cache-dependency-path: DataAnaliticsEnterprise/pom.xml
-      - name: Compilar para Java 23 y ejecutar pruebas sin PostgreSQL
-        run: mvn -B -ntp -f DataAnaliticsEnterprise/pom.xml verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm --prefix Frontend ci --no-fund --no-audit
+      - run: npx playwright install --with-deps chromium
+        working-directory: Frontend
+      - name: Verificar PostgreSQL aislado y flujo real de Calidad
+        shell: pwsh
+        run: ./tools/Verificar-Calidad.ps1 -Navegador
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: evidencia-backend-calidad
+          path: |
+            DataAnaliticsEnterprise/target/surefire-reports
+            DataAnaliticsEnterprise/target/m2-navegador-backend*.log
+            Frontend/test-results/quality-real
+          retention-days: 7
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,6 +66,8 @@ jobs:
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npm run build:demo
