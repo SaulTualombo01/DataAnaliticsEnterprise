@@ -115,7 +115,7 @@ public class ServicioVersionado implements VersionadoApi {
     }
 
     /**
-     * Desde V35 el registro de versiones es común a toda la plataforma. Esta API autoriza con permisos
+     * Desde V63 el registro de versiones es común a toda la plataforma. Esta API autoriza con permisos
      * m3.*, así que solo publica versiones de recursos de M3; las de otros módulos (por ejemplo
      * catalogo.activo) se consultan por la API de su propietario, con sus permisos y alcances.
      */

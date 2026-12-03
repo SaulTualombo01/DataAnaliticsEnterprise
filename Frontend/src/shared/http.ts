@@ -31,6 +31,17 @@ export function createHttpGateway(fetcher: typeof fetch = fetch): Gateway {
     return `/api/v1/projects/${project}/assets/${asset}`;
   }
   const api: Gateway = {
+    async quality<T>(path: string, options: RequestInit = {}) {
+      if (!/^\/projects\/[0-9a-f-]{36}\/(?:quality-|csv-inputs|assets\/)/.test(path)) throw new ApiError(422, 'INVALID_IDENTIFIER');
+      const method = options.method ?? 'GET';
+      const headers = new Headers(options.headers);
+      if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+      if (!['GET','HEAD','OPTIONS'].includes(method)) {
+        const token = await csrf();
+        Object.entries(token).forEach(([name, value]) => headers.set(name, value));
+      }
+      return request<Envelope<T>>('/api/v1' + path, {...options, method, headers: Object.fromEntries(headers.entries())});
+    },
     platform: createPlatformClient({
       get: (path, signal) => request(path,{signal}),
       async write(method,path,body,signal) {

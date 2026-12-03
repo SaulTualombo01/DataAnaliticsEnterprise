@@ -13,8 +13,8 @@ describe('contenedor compartido', () => {
     const user = userEvent.setup(); render(<App gateway={createDemoGateway(0)} />);
     expect(await screen.findByRole('heading', { name: 'orders' })).toBeTruthy();
     expect(screen.getByText('Demostración')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'M2 Calidad' }));
-    expect(screen.getByRole('heading', { name: 'Vista aún no integrada' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'M3 Gobierno' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gobierno de datos' })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });
   it('cambiar de proyecto descarta la consulta pendiente y no muestra datos anteriores', async () => {

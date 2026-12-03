@@ -12,7 +12,7 @@ de Gobierno en el contenedor web.
 | `AutorizacionSinTroncoComun`: negaba todo | `AutorizacionTroncoComun` sobre `AutorizacionApi`, ámbito PROJECT |
 | Permisos solo en `PermisosGobierno` | Alta en `V34__gobierno_permisos.sql` (14 permisos `m3.*`) |
 | Sin sesión respondía 403 | 401 `AUTHENTICATION_REQUIRED` |
-| Auditoría y versiones en `gobierno.evento_auditoria` / `gobierno.version_recurso` | Desde `V35`, `auditoria.evento` y `versionado.version_recurso` del tronco (ver `AuditoriaVersionado.md`) |
+| Auditoría y versiones en `gobierno.evento_auditoria` / `gobierno.version_recurso` | Desde `V63`, `auditoria.evento` y `versionado.version_recurso` del tronco (ver `AuditoriaVersionado.md`) |
 | `request_id` propio de M3 | Correlación del tronco (`CorrelacionOperacionApi`, `ProblemasHttp`) |
 | Responsable (`owner_id`) sin comprobar | Debe participar en el proyecto (`ParticipantesTroncoComun` sobre `AutorizacionApi`) |
 
@@ -47,9 +47,9 @@ Son cambios mínimos, del mismo tipo que hizo la integración de M4:
 
 ## Migraciones en esta rama
 
-En `dev`: `V1`–`V9` (tronco y TC13) y `V30`–`V35` (M3), dentro del rango V30–V39 acordado para M3.
+En `dev`: `V1`–`V9` (tronco y TC13), `V30`–`V34` y `V63` (M3) y `V60`–`V62` (M2). La auditoría unificada se numeró `V63`, fuera del rango V30–V39, porque Flyway corre con `outOfOrder=false` y `V60`–`V62` ya estaban aplicadas en las bases del equipo.
 La `V4` duplicada se resolvió en la integración de Marcelo (carpetas `migration-m0` y `migration-m4`).
-`V35` modifica una tabla del tronco (`auditoria.evento`, columna `organization_id`); se avisó al
+`V63` modifica una tabla del tronco (`auditoria.evento`, columna `organization_id`); se avisó al
 responsable del tronco.
 
 ## Pruebas

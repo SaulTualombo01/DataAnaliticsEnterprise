@@ -1,7 +1,7 @@
 # M3 — Auditoría y versiones
 
 Describe lo implementado en el código; si cambia el código, se actualiza este archivo.
-Desde `V35` la auditoría y las versiones de M3 usan **el mismo registro que el tronco común**:
+Desde `V63` la auditoría y las versiones de M3 usan **el mismo registro que el tronco común**:
 `auditoria.evento` y `versionado.version_recurso`.
 
 ## Estructura del módulo
@@ -79,7 +79,7 @@ rechaza, no se corrige. `has_next` sin total calculado.
 
 - `V30__gobierno_auditoria_y_versionado.sql` creó `gobierno.evento_auditoria` y
   `gobierno.version_recurso` cuando M3 trabajaba sin el tronco común.
-- `V35__gobierno_auditoria_unificada.sql`:
+- `V63__gobierno_auditoria_unificada.sql` (numerada `V35` hasta el 3-12-2026; se renumeró para ir después de `V62` de M2, porque Flyway no admite migraciones fuera de orden):
   1. Añade `organization_id` (opcional, con clave foránea) a `auditoria.evento`, más índices
      por proyecto, empresa, recurso y actor. Los eventos y escritores anteriores siguen siendo válidos.
   2. Copia a las tablas del tronco, con los mismos identificadores, los eventos y versiones de M3
@@ -89,7 +89,7 @@ rechaza, no se corrige. `has_next` sin total calculado.
      antiguas sin trasladar, la clave queda `NOT VALID` con un aviso en lugar de abortar.
   4. Cierra las tablas antiguas: un trigger rechaza cualquier inserción nueva. No se borran.
 
-Probado en una base con historial previo de M3 (V34 → V35): eventos con su empresa, cadena de
+Probado en una base con historial previo de M3 (V34 → V63): eventos con su empresa, cadena de
 versiones y política trasladados, y las cinco claves validadas.
 
 ## Identidad, autorización y correlación

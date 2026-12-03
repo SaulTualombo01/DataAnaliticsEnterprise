@@ -84,7 +84,7 @@ $$;
 -- 5. Las tablas antiguas quedan cerradas: cualquier escritura nueva es un error de código.
 CREATE FUNCTION gobierno.rechazar_tabla_retirada() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION 'Tabla retirada en V35: usar auditoria.evento y versionado.version_recurso' USING ERRCODE = '23000';
+    RAISE EXCEPTION 'Tabla retirada en V63: usar auditoria.evento y versionado.version_recurso' USING ERRCODE = '23000';
 END;
 $$;
 CREATE TRIGGER evento_auditoria_retirada BEFORE INSERT ON gobierno.evento_auditoria
@@ -92,5 +92,5 @@ CREATE TRIGGER evento_auditoria_retirada BEFORE INSERT ON gobierno.evento_audito
 CREATE TRIGGER version_recurso_retirada BEFORE INSERT ON gobierno.version_recurso
     FOR EACH ROW EXECUTE FUNCTION gobierno.rechazar_tabla_retirada();
 
-COMMENT ON TABLE gobierno.evento_auditoria IS 'Retirada en V35: histórico de M3 previo a la unificación; usar auditoria.evento.';
-COMMENT ON TABLE gobierno.version_recurso IS 'Retirada en V35: histórico de M3 previo a la unificación; usar versionado.version_recurso.';
+COMMENT ON TABLE gobierno.evento_auditoria IS 'Retirada en V63: histórico de M3 previo a la unificación; usar auditoria.evento.';
+COMMENT ON TABLE gobierno.version_recurso IS 'Retirada en V63: histórico de M3 previo a la unificación; usar versionado.version_recurso.';

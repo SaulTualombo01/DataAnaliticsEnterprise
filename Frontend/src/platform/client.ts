@@ -1,4 +1,3 @@
-import type { Envelope } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
 import type { Account, AccountDetail, AdminAccess, Assignment, CompanyAdmin, CompanyMember, Delivery, FunctionalRole, Grant, Invitation, ManagedProject, Member, Organization, Page, Project, RoleCode, Scope, Transport, WorkContext } from './contracts';
 

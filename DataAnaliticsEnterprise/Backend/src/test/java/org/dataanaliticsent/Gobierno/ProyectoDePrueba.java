@@ -4,7 +4,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Empresa y proyecto reales en el tronco común. Desde V35 los eventos y versiones de M3 viven en
+ * Empresa y proyecto reales en el tronco común. Desde V63 los eventos y versiones de M3 viven en
  * auditoria.evento y versionado.version_recurso, cuyas claves foráneas exigen que el proyecto exista.
  */
 final class ProyectoDePrueba {

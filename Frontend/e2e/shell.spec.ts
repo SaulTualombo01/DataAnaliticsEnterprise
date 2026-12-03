@@ -6,9 +6,9 @@ test('navegación, diccionario y cambio de contexto de demostración', async ({ 
   await expect(page.getByRole('heading', { name: 'orders', exact: true })).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByText('Demostración', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'M2 Calidad' }).click();
-  await expect(page.getByRole('heading', { name: 'Vista aún no integrada' })).toBeVisible();
-  await page.getByRole('button', { name: 'Volver al catálogo' }).click();
+  await page.getByRole('button', { name: 'M3 Gobierno' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Gobierno de datos' })).toBeVisible();
+  await page.getByRole('button', { name: 'M1 Catálogo' }).click();
   await expect(page.getByRole('heading', { name: 'orders', exact: true })).toBeVisible();
   await page.getByLabel('Proyecto de demostración').selectOption('1');
   await expect(page.getByRole('heading', { name: 'Este proyecto aún no tiene activos' })).toBeVisible();

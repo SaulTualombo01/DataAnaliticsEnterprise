@@ -6,9 +6,9 @@
 `docker-compose.yml` del equipo (también probado en 18.7):
 
 - **287 pruebas aprobadas, 0 fallos**: las del tronco común, M4 y M3.
-- Flyway aplica `V1`–`V9` (tronco y TC13) y `V30`–`V35` (M3) con `data_analytics_app`, sin superusuario.
+- Flyway aplica `V1`–`V9` (tronco y TC13) y `V30`–`V34` y `V63` (M3), `V60`–`V62` (M2) con `data_analytics_app`, sin superusuario.
 - Clases de M3 con PostgreSQL:
-  - `GobiernoPostgresTests` (7), con los permisos de `V34` y el registro común de `V35`;
+  - `GobiernoPostgresTests` (7), con los permisos de `V34` y el registro común de `V63`;
   - `PoliticasPostgresTests` (4);
   - `CumplimientoPostgresTests` (2);
   - `LinajePostgresTests` (1);

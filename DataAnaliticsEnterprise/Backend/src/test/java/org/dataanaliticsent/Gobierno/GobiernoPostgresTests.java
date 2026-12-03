@@ -107,7 +107,7 @@ class GobiernoPostgresTests {
                 "DELETE FROM auditoria.evento WHERE id=:id").param("id", id).update());
     }
 
-    /** V35: un solo registro. M3 escribe en auditoria.evento y ve también los eventos de los otros módulos. */
+    /** V63: un solo registro. M3 escribe en auditoria.evento y ve también los eventos de los otros módulos. */
     @Test
     void laAuditoriaEsComunConElTronco() {
         UUID proyecto = ProyectoDePrueba.crear(jdbc);

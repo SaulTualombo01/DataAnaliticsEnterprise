@@ -27,6 +27,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.dataanaliticsent.Calidad.Presentacion.QualityAccessFilter;
+import org.dataanaliticsent.TroncoComun.autorizacion.AutorizacionApi;
+import org.dataanaliticsent.TroncoComun.identidad.IdentidadActualApi;
 
 @Configuration
 @EnableConfigurationProperties({ParametrosIdentidad.class,ParametrosCuentas.class})
@@ -53,14 +57,25 @@ public class SeguridadWebConfig {
         return new LimitadorIntentos(reloj,parametros.loginWindow(),parametros.loginAccountLimit(),parametros.loginIpLimit(),10000);
     }
     @Bean SecurityFilterChain seguridad(HttpSecurity http,DaoAuthenticationProvider provider,RepositorioIdentidad datos,
-            ProblemasHttp problemas,AuditoriaIdentidad auditoria,LimitadorIntentos limite,Clock reloj,ParametrosIdentidad parametros,ParametrosCuentas cuentas) throws Exception {
+            ProblemasHttp problemas,AuditoriaIdentidad auditoria,LimitadorIntentos limite,Clock reloj,ParametrosIdentidad parametros,ParametrosCuentas cuentas,
+            AutorizacionApi autorizacion,IdentidadActualApi identidad) throws Exception {
         http.authenticationProvider(provider)
             .requestCache(cache->cache.disable())
             .httpBasic(basic->basic.disable())
             .authorizeHttpRequests(auth->auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/v1/analitica/ping").authenticated()
+                .requestMatchers(HttpMethod.GET,"/swagger-ui.html","/swagger-ui/**","/v3/api-docs/swagger-config","/docs/calidad/quality.openapi.json").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/analytics/kpis/evaluate").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/quality-assets","/api/v1/projects/*/assets/*/input",
+                    "/api/v1/projects/*/assets/*/quality-overview","/api/v1/projects/*/quality-rules","/api/v1/projects/*/quality-rules/*",
+                    "/api/v1/projects/*/quality-evaluations","/api/v1/projects/*/quality-evaluations/*","/api/v1/projects/*/quality-evaluations/*/results",
+                    "/api/v1/projects/*/quality-incidents","/api/v1/projects/*/quality-incidents/*/events","/api/v1/projects/*/quality-incidents/*/evidence").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/csv-inputs","/api/v1/projects/*/csv-inputs/preview",
+                    "/api/v1/projects/*/quality-rules","/api/v1/projects/*/quality-rules/*/versions","/api/v1/projects/*/quality-evaluations",
+                    "/api/v1/projects/*/quality-incidents/*/events").authenticated()
+                .requestMatchers(HttpMethod.PATCH,"/api/v1/projects/*/quality-rules/*").authenticated()
+                .requestMatchers(HttpMethod.DELETE,"/api/v1/projects/*/quality-evaluations/*").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/auth/csrf").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/login","/api/v1/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/invitations/accept").permitAll()
@@ -142,6 +157,7 @@ public class SeguridadWebConfig {
         http.addFilterAfter(new FiltroVigenciaSesion(datos,problemas,reloj,parametros.absoluteSessionTimeout()),SecurityContextHolderFilter.class);
         http.addFilterBefore(new FiltroActivacion(reloj,cuentas,problemas),UsernamePasswordAuthenticationFilter.class);
         http.addFilterBefore(new FiltroLimiteLogin(limite,problemas,auditoria,parametros.loginWindow()),UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(new QualityAccessFilter(autorizacion,identidad,problemas),AuthorizationFilter.class);
         return http.build();
     }
 }

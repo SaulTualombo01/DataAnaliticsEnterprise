@@ -9,6 +9,7 @@ export const modules = [
   { id: 'analitica', code: 'M4', label: 'Analítica', title: 'Analítica empresarial', description: 'Indicadores y reportes autorizados.' },
 ] as const;
 export type ModuleId = typeof modules[number]['id'];
+export const CalidadView = lazy(() => import('./calidad/Calidad').then(module => ({default: module.Calidad})));
 
 // Vistas cargadas solo en demostración: M4 aún muestra indicadores sintéticos.
 export const demoViews: Partial<Record<ModuleId, LazyExoticComponent<ComponentType>>> = {
