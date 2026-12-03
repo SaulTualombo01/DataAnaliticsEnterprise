@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Gateway, Profile } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
 import { Brand } from '../shared/Brand';
-import { modules } from '../modules/registry';
+import { modules, CalidadView } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
 import type { PlatformClient } from './client';
@@ -68,6 +68,7 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
       {data.selected?.project_status==='archived'?<p className="warning-note">Proyecto de trabajo archivado: solo lecturas autorizadas de información conservada.</p>:null}
       {view==='contexts'?<Contexts api={api} selected={data.selected} expired={expired} changed={()=>{setEpoch(n=>n+1);setView('catalogo');setNotice('Proyecto de trabajo seleccionado.');}}/>:
        view==='administration'?null:
+       view==='calidad'?data.selected?<Suspense fallback={<section className="notice" role="status">Cargando Calidad…</section>}><CalidadView key={profile.id+':'+data.selected.project_id} project={data.selected.project_id} gateway={gateway} permissions={data.grants.filter(grant=>grant.scopes.some(scope=>scope.resource_scope==='PROJECT')).map(grant=>grant.permission)} onExpired={expired}/></Suspense>:<Empty title="Selecciona un proyecto para evaluar su calidad"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
        <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module?.label.toLowerCase()}.</p><button className="secondary" onClick={()=>setView('contexts')}>Volver a mis proyectos</button></section>}
     </>}</Load>

@@ -53,6 +53,11 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.1</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -81,7 +86,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
             <!--
-                Calidad estática. Alcance inicial: solo el módulo de analítica (M4).
+                Calidad estática para analítica (M4) y calidad de datos (M2).
                 El resto de módulos se incorpora ampliando <includes> cuando su equipo lo acuerde.
                 Corregir: mvn -f DataAnaliticsEnterprise/pom.xml spotless:apply
             -->
@@ -94,6 +99,8 @@
                         <includes>
                             <include>Backend/src/main/java/org/dataanaliticsent/analitica/**/*.java</include>
                             <include>Backend/src/test/java/org/dataanaliticsent/analitica/**/*.java</include>
+                            <include>Backend/src/main/java/org/dataanaliticsent/Calidad/**/*.java</include>
+                            <include>Backend/src/test/java/org/dataanaliticsent/Calidad/**/*.java</include>
                         </includes>
                         <removeUnusedImports/>
                         <indent>

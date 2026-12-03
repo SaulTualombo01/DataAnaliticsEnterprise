@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:real": "playwright test -c playwright.real.config.ts",
+    "test:e2e:quality-real": "playwright test -c playwright.quality-real.config.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

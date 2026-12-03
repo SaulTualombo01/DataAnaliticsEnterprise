@@ -13,7 +13,7 @@ describe('contenedor compartido', () => {
     const user = userEvent.setup(); render(<App gateway={createDemoGateway(0)} />);
     expect(await screen.findByRole('heading', { name: 'orders' })).toBeTruthy();
     expect(screen.getByText('Demostración')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'M2 Calidad' }));
+    await user.click(screen.getByRole('button', { name: 'M3 Gobierno' }));
     expect(screen.getByRole('heading', { name: 'Vista aún no integrada' })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });

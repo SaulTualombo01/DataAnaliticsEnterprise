@@ -1,0 +1,1969 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "M2 Calidad - CSV subidos",
+    "version": "1.0.0",
+    "description": "Usa identidad/CSRF de TroncoComun. Referencias CSV locales de M2; no se presentan como recibos TC13. Retención de 30 días. Toda operación revalida permisos y proyecto. Los JSON de escritura admiten hasta 256 KB. Los CSV locales requieren alcance PROJECT; no se consideran activos de M1 ni recibos TC13."
+  },
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "TICSESSION"
+      }
+    },
+    "schemas": {
+      "Version": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dimension",
+          "definition",
+          "minimum_coverage",
+          "critical"
+        ],
+        "properties": {
+          "dimension": {
+            "enum": [
+              "COMPLETENESS",
+              "ACCURACY",
+              "CONSISTENCY",
+              "UNIQUENESS",
+              "VALIDITY",
+              "TIMELINESS"
+            ]
+          },
+          "definition": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "fields"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "REQUIRED",
+                  "UNIQUE_KEY",
+                  "EMAIL",
+                  "NUMBER_RANGE",
+                  "ALLOWED_VALUES",
+                  "FIELD_EQUALS",
+                  "REFERENCE_EQUALS",
+                  "FOREIGN_KEY",
+                  "WITHIN_AGE"
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "blank_is_missing": {
+                "type": "boolean"
+              },
+              "minimum": {
+                "type": "number"
+              },
+              "maximum": {
+                "type": "number"
+              },
+              "allowed_values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "reference_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reference_version": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reference_key": {
+                "type": "string"
+              },
+              "reference_field": {
+                "type": "string"
+              },
+              "tolerance": {
+                "type": "number",
+                "minimum": 0
+              },
+              "max_age_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 315360000
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "EMAIL",
+                        "NUMBER_RANGE",
+                        "ALLOWED_VALUES",
+                        "FOREIGN_KEY",
+                        "REFERENCE_EQUALS",
+                        "WITHIN_AGE"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "fields": {
+                      "minItems": 1,
+                      "maxItems": 1
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "const": "FIELD_EQUALS"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "fields": {
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "threshold": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "minimum_coverage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "critical": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "name",
+          "version"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "Evaluation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "metadata_version_id",
+          "rule_ids",
+          "expected_rule_versions"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metadata_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expected_rule_versions": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "local_input_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "FollowUp": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "OPEN",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "DISMISSED"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        }
+      },
+      "RulePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Envelope": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {},
+          "meta": {
+            "type": "object",
+            "required": [
+              "request_id"
+            ],
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "page_info": {
+                "type": "object",
+                "required": [
+                  "page",
+                  "page_size",
+                  "returned_count",
+                  "has_next"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "page_size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "returned_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "has_next": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/projects/{project}/quality-assets": {
+      "get": {
+        "operationId": "quality_get_quality_assets",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Entradas CSV"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/csv-inputs/preview": {
+      "post": {
+        "operationId": "quality_post_csv_inputs_preview",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "separator": {
+                    "enum": [
+                      "AUTO",
+                      "COMMA",
+                      "SEMICOLON",
+                      "TAB"
+                    ],
+                    "default": "AUTO"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "column_types": {
+                    "type": "string",
+                    "description": "JSON: nombre de columna -> TEXT, NUMBER, EMAIL o DATE. Preview devuelve suggested_column_types; se pueden corregir antes de importar. DATE conserva fechas/hora ISO 8601 con zona. Las celdas incorrectas se conservan. Las reglas exigen tipos compatibles y 1 campo, 2 para FIELD_EQUALS o hasta 20 para REQUIRED/UNIQUE_KEY."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Entradas CSV"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/csv-inputs": {
+      "post": {
+        "operationId": "quality_post_csv_inputs",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "separator": {
+                    "enum": [
+                      "AUTO",
+                      "COMMA",
+                      "SEMICOLON",
+                      "TAB"
+                    ],
+                    "default": "AUTO"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "column_types": {
+                    "type": "string",
+                    "description": "JSON: nombre de columna -> TEXT, NUMBER, EMAIL o DATE. Preview devuelve suggested_column_types; se pueden corregir antes de importar. DATE conserva fechas/hora ISO 8601 con zona. Las celdas incorrectas se conservan. Las reglas exigen tipos compatibles y 1 campo, 2 para FIELD_EQUALS o hasta 20 para REQUIRED/UNIQUE_KEY."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Entradas CSV"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assets/{asset}/input": {
+      "get": {
+        "operationId": "quality_get_assets_asset_input",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Entradas CSV"
+        ],
+        "description": "Requiere m2.results.read. scope.column_types conserva la declaración original; scope.rule_column_types ofrece los tipos resueltos para reglas. Los CSV previos a V62, sin confirmación registrada, se perfilan sobre el original conservado sin modificarlo; los tipos confirmados se respetan. Cada evaluación congela sus perfiles locales y de referencia. Un CSV caducado conserva los tipos originales y no puede evaluarse."
+      }
+    },
+    "/api/v1/projects/{project}/assets/{asset}/quality-overview": {
+      "get": {
+        "operationId": "quality_get_assets_asset_quality_overview",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Panel de calidad"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-rules": {
+      "get": {
+        "operationId": "quality_get_quality_rules",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reglas"
+        ]
+      },
+      "post": {
+        "operationId": "quality_post_quality_rules",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "201": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRule"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reglas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-rules/{id}": {
+      "get": {
+        "operationId": "quality_get_quality_rules_id",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reglas"
+        ]
+      },
+      "patch": {
+        "operationId": "quality_patch_quality_rules_id",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePatch"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reglas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-rules/{id}/versions": {
+      "post": {
+        "operationId": "quality_post_quality_rules_id_versions",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "201": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Version"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reglas"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-evaluations": {
+      "get": {
+        "operationId": "quality_get_quality_evaluations",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Evaluaciones"
+        ]
+      },
+      "post": {
+        "operationId": "quality_post_quality_evaluations",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "202": {
+            "description": "Evaluación aceptada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Evaluation"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Evaluaciones"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-evaluations/{id}": {
+      "get": {
+        "operationId": "quality_get_quality_evaluations_id",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Evaluaciones"
+        ]
+      },
+      "delete": {
+        "operationId": "quality_delete_quality_evaluations_id",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "204": {
+            "description": "Operación completada"
+          }
+        },
+        "tags": [
+          "Evaluaciones"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-evaluations/{id}/results": {
+      "get": {
+        "operationId": "quality_get_quality_evaluations_id_results",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Evaluaciones"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-incidents": {
+      "get": {
+        "operationId": "quality_get_quality_incidents",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evaluation_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dimension",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Incidencias"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-incidents/{id}/events": {
+      "get": {
+        "operationId": "quality_get_quality_incidents_id_events",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Incidencias"
+        ]
+      },
+      "post": {
+        "operationId": "quality_post_quality_incidents_id_events",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[0-9]+\"$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUp"
+              }
+            }
+          }
+        },
+        "tags": [
+          "Incidencias"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/quality-incidents/{id}/evidence": {
+      "get": {
+        "operationId": "quality_get_quality_incidents_id_evidence",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud inválida"
+          },
+          "401": {
+            "description": "Sesión requerida"
+          },
+          "403": {
+            "description": "Acceso denegado"
+          },
+          "404": {
+            "description": "Recurso no disponible en este proyecto"
+          },
+          "409": {
+            "description": "Conflicto de estado/idempotencia"
+          },
+          "412": {
+            "description": "Revisión o versiones cambiaron"
+          },
+          "413": {
+            "description": "Límite de CSV o de parámetros JSON"
+          },
+          "428": {
+            "description": "If-Match requerido"
+          },
+          "429": {
+            "description": "Cola llena"
+          },
+          "503": {
+            "description": "Canal o clave sin configurar"
+          },
+          "200": {
+            "description": "Operación completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Incidencias"
+        ]
+      }
+    }
+  }
+}
