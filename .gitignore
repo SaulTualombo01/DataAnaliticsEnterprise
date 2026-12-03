@@ -11,3 +11,8 @@
 
 # Graphify (grafo de conocimiento generado; se regenera con: graphify update .)
 graphify-out/
+
+# Entornos y caché del verificador de contratos.
+.venv*/
+__pycache__/
+*.pyc

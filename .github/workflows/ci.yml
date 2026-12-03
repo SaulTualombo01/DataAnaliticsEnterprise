@@ -26,14 +26,45 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Descargar Temurin 23 con checksum oficial
+        timeout-minutes: 5
+        env:
+          JDK_RELEASE: https://github.com/adoptium/temurin23-binaries/releases/download/jdk-23.0.2%2B7
+          JDK_ARCHIVE: OpenJDK23U-jdk_x64_linux_hotspot_23.0.2_7.tar.gz
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
+            --output "$JDK_ARCHIVE" "$JDK_RELEASE/$JDK_ARCHIVE"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 30 \
+            --output "$JDK_ARCHIVE.sha256.txt" "$JDK_RELEASE/$JDK_ARCHIVE.sha256.txt"
+          sha256sum --check "$JDK_ARCHIVE.sha256.txt"
+      - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '24'
+          distribution: jdkfile
+          java-version: '23.0.2+7'
+          jdk-file: ${{ runner.temp }}/OpenJDK23U-jdk_x64_linux_hotspot_23.0.2_7.tar.gz
           cache: maven
           cache-dependency-path: DataAnaliticsEnterprise/pom.xml
-      - name: Compilar para Java 23 y ejecutar pruebas sin PostgreSQL
-        run: mvn -B -ntp -f DataAnaliticsEnterprise/pom.xml verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - run: npm --prefix Frontend ci --no-fund --no-audit
+      - run: npx playwright install --with-deps chromium
+        working-directory: Frontend
+      - name: Verificar PostgreSQL aislado y flujo real de Calidad
+        shell: pwsh
+        run: ./tools/Verificar-Calidad.ps1 -Navegador
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: evidencia-backend-calidad
+          path: |
+            DataAnaliticsEnterprise/target/surefire-reports
+            DataAnaliticsEnterprise/target/m2-navegador-backend*.log
+            Frontend/test-results/quality-real
+          retention-days: 7
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,6 +79,8 @@ jobs:
           cache: npm
           cache-dependency-path: Frontend/package-lock.json
       - run: npm ci --no-fund --no-audit
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npm run build:demo

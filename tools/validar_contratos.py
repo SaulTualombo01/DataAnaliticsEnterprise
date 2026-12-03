@@ -26,6 +26,8 @@ def validate_read(result):
     if read['mode']=='live' or read['execution_state']=='FAILED': assert capture is None
 
 def main():
+    from validar_calidad import validar_calidad
+    validar_calidad()
     schema=json.loads((FOLDER/'tc13.schema.json').read_text(encoding='utf-8'))
     Draft202012Validator.check_schema(schema)
     validate(json.loads((FOLDER/'tc13.openapi.json').read_text(encoding='utf-8')))

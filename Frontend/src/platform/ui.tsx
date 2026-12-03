@@ -41,7 +41,7 @@ export function useAction(expired?: ()=>void) {
 export function ErrorNote({error}:{error:unknown}) {
   return <div className="error-text" role="alert"><p>{message(error)}</p>{error instanceof ApiError && error.requestId ? <p className="reference">Referencia: {error.requestId}</p>:null}</div>;
 }
-export function Load<T>({query,retry,children,empty}:{query:Query<T>;retry():void;children(data:T):ReactNode;empty?:string}) {
+export function Load<T>({query,retry,children}:{query:Query<T>;retry():void;children(data:T):ReactNode;empty?:string}) {
   if(query.phase==='loading') return <p className="loading-line" role="status">Consultando información…</p>;
   if(query.phase==='error') return <div className="inline-notice"><ErrorNote error={query.error}/><button type="button" className="secondary" onClick={retry}>Volver a consultar</button></div>;
   return <>{children(query.data)}</>;

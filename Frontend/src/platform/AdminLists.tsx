@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { PlatformClient } from './client';
-import type { Account, AccountDetail, CompanyAdmin, CompanyMember, Delivery, Invitation, ManagedProject, Organization, Project } from './contracts';
+import type { Account, AccountDetail, CompanyAdmin, CompanyMember, Delivery, Invitation, ManagedProject, Project } from './contracts';
 import { date, Dialog, Empty, ErrorNote, Field, Load, MutationDialog, Paginator, Reference, Status, Table, useAction, useQuery, value } from './ui';
 
 export type AdminProps = { api:PlatformClient; expired():void; notify(message:string):void };

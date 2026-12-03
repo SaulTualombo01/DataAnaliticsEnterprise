@@ -64,7 +64,7 @@ function Race({identity,load}:{identity:string;load:(key:string,signal:AbortSign
 }
 describe('formularios y aislamiento',()=>{
   it('oculta el contexto anterior de inmediato y descarta su respuesta tardía',async()=>{
-    let oldResolve:(value:string)=>void=()=>{};const load=vi.fn((key:string,_s:AbortSignal)=>key==='A'?new Promise<string>(r=>{oldResolve=r;}):Promise.resolve('Empresa B'));
+    let oldResolve:(value:string)=>void=()=>{};const load=vi.fn((key:string)=>key==='A'?new Promise<string>(r=>{oldResolve=r;}):Promise.resolve('Empresa B'));
     const {rerender}=render(<Race identity="A" load={load}/>);
     await waitFor(()=>expect(load).toHaveBeenCalledWith('A',expect.anything()));
     rerender(<Race identity="B" load={load}/>);

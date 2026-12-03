@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: ['e2e/**/*.spec.ts', 'qa-e2e/**/*.spec.ts'],
   fullyParallel: true,
+  outputDir: 'test-results/shell-demo',
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   workers: process.env.CI ? 2 : undefined,
