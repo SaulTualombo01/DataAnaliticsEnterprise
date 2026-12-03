@@ -100,13 +100,22 @@ public class SeguridadWebConfig {
                 .requestMatchers(HttpMethod.POST,"/api/v1/admin/organizations","/api/v1/admin/organizations/*/administrators",
                         "/api/v1/admin/organizations/*/administrators/*/revocations","/api/v1/organizations/*/projects").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/auth/password","/api/v1/admin/users/*/sessions/revoke").authenticated()
-                // M3 Gobierno: rutas de docs/contratos/m3/gobierno-http.openapi.json; permisos m3.* en cada caso de uso.
-                .requestMatchers("/api/v1/projects/*/governance-policies","/api/v1/projects/*/governance-policies/**",
+                // M3 Gobierno: método y ruta exactos de docs/contratos/m3/gobierno-http.openapi.json; permisos m3.* en cada caso de uso.
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/audit-events",
+                    "/api/v1/projects/*/governance-policies","/api/v1/projects/*/governance-policies/*",
                     "/api/v1/projects/*/assets/*/governance-policies","/api/v1/projects/*/assets/*/governance-profile",
                     "/api/v1/projects/*/assets/*/compliance-evaluations","/api/v1/projects/*/assets/*/compliance",
-                    "/api/v1/projects/*/lineage-relations","/api/v1/projects/*/lineage-relations/**",
-                    "/api/v1/projects/*/assets/*/lineage","/api/v1/projects/*/audit-events","/api/v1/projects/*/versions/**",
-                    "/api/v1/projects/*/assets/*/governance-summary","/api/v1/projects/*/assets/*/governance-history").authenticated()
+                    "/api/v1/projects/*/lineage-relations/*","/api/v1/projects/*/assets/*/lineage",
+                    "/api/v1/projects/*/assets/*/governance-summary","/api/v1/projects/*/assets/*/governance-history",
+                    "/api/v1/projects/*/versions/*/*","/api/v1/projects/*/versions/*/*/comparison",
+                    "/api/v1/projects/*/versions/*/*/*").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/governance-policies",
+                    "/api/v1/projects/*/governance-policies/*/status-changes","/api/v1/projects/*/governance-policies/*/assets",
+                    "/api/v1/projects/*/governance-policies/*/asset-removals","/api/v1/projects/*/governance-policies/*/rules",
+                    "/api/v1/projects/*/governance-policies/*/rule-removals","/api/v1/projects/*/assets/*/compliance-evaluations",
+                    "/api/v1/projects/*/lineage-relations","/api/v1/projects/*/lineage-relations/*/retirements").authenticated()
+                .requestMatchers(HttpMethod.PATCH,"/api/v1/projects/*/governance-policies/*").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/assets/*/governance-profile").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors->errors
                 .authenticationEntryPoint((req,res,error)->problemas.escribir(req,res,401,"AUTHENTICATION_REQUIRED","Inicia sesión para continuar"))

@@ -3391,7 +3391,8 @@
             ]
           },
           "owner_id": {
-            "$ref": "#/components/schemas/Uuid"
+            "$ref": "#/components/schemas/Uuid",
+            "description": "Usuario con un rol vigente en el proyecto; si no lo es, 422 VALIDATION_ERROR. Solo se comprueba al asignarlo o cambiarlo."
           }
         },
         "additionalProperties": false
@@ -3426,7 +3427,8 @@
             ]
           },
           "owner_id": {
-            "$ref": "#/components/schemas/Uuid"
+            "$ref": "#/components/schemas/Uuid",
+            "description": "Usuario con un rol vigente en el proyecto; si no lo es, 422 VALIDATION_ERROR. Solo se comprueba al asignarlo o cambiarlo."
           },
           "reason": {
             "type": "string",
@@ -3549,7 +3551,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Usuario con un rol vigente en el proyecto; si no lo es, 422 VALIDATION_ERROR. Solo se comprueba al asignarlo o cambiarlo."
           },
           "classification": {
             "type": [

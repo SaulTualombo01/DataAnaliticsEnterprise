@@ -24,10 +24,11 @@ class AuditoriaJdbcAdapter implements RepositorioAuditoria {
     @Override
     public void guardar(Evento e) {
         jdbc.sql("""
-                INSERT INTO gobierno.evento_auditoria(id,actor_type,actor_id,organization_id,project_id,resource_type,
+                INSERT INTO auditoria.evento(id,actor_type,actor_id,organization_id,project_id,resource_type,
                     resource_id,action,occurred_at,outcome,request_id,safe_details)
-                VALUES(:id,:actorType,:actorId,:org,:project,:resourceType,:resourceId,:action,:at,:outcome,:request,
-                    CAST(:details AS jsonb))
+                VALUES(:id,:actorType,:actorId,
+                    COALESCE(CAST(:org AS uuid), (SELECT p.organization_id FROM contexto.proyecto p WHERE p.id = CAST(:project AS uuid))),
+                    :project,:resourceType,:resourceId,:action,:at,:outcome,:request,CAST(:details AS jsonb))
                 """)
                 .param("id", e.id()).param("actorType", e.actor().tipo().name()).param("actorId", e.actor().id())
                 .param("org", e.organizationId()).param("project", e.projectId())
@@ -40,7 +41,7 @@ class AuditoriaJdbcAdapter implements RepositorioAuditoria {
     @Override
     public List<Evento> buscar(Filtro f, int limite, int desplazamiento) {
         // Solo columnas fijas; los valores del filtro van siempre como parámetros.
-        StringBuilder sql = new StringBuilder("SELECT * FROM gobierno.evento_auditoria WHERE project_id=:project");
+        StringBuilder sql = new StringBuilder("SELECT * FROM auditoria.evento WHERE project_id=:project");
         if (f.actorId() != null) sql.append(" AND actor_id=:actor");
         if (f.action() != null) sql.append(" AND action=:action");
         if (f.resourceType() != null) sql.append(" AND resource_type=:resourceType");

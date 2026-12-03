@@ -17,6 +17,7 @@ import org.dataanaliticsent.Gobierno.comun.PermisosGobierno;
 import org.dataanaliticsent.Gobierno.comun.PuertoAutorizacion;
 import org.dataanaliticsent.Gobierno.comun.PuertoCatalogo;
 import org.dataanaliticsent.Gobierno.comun.PuertoIdentidad;
+import org.dataanaliticsent.Gobierno.comun.PuertoParticipantes;
 import org.dataanaliticsent.Gobierno.comun.RecursoNoEncontradoGobiernoException;
 import org.dataanaliticsent.Gobierno.comun.Transacciones;
 import org.dataanaliticsent.Gobierno.comun.RevisionObsoletaException;
@@ -40,24 +41,27 @@ public class ServicioFichas implements FichasGobiernoApi {
     private final PuertoIdentidad identidad;
     private final PuertoAutorizacion autorizacion;
     private final PuertoCatalogo catalogo;
+    private final PuertoParticipantes participantes;
     private final Transacciones transacciones;
     private final Clock reloj;
 
     @Autowired
     public ServicioFichas(RepositorioFichas repositorio, AuditoriaApi auditoria, VersionadoApi versionado,
-            PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo, Transacciones transacciones) {
-        this(repositorio, auditoria, versionado, identidad, autorizacion, catalogo, transacciones, Clock.systemUTC());
+            PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo,
+            PuertoParticipantes participantes, Transacciones transacciones) {
+        this(repositorio, auditoria, versionado, identidad, autorizacion, catalogo, participantes, transacciones, Clock.systemUTC());
     }
 
     ServicioFichas(RepositorioFichas repositorio, AuditoriaApi auditoria, VersionadoApi versionado,
             PuertoIdentidad identidad, PuertoAutorizacion autorizacion, PuertoCatalogo catalogo,
-            Transacciones transacciones, Clock reloj) {
+            PuertoParticipantes participantes, Transacciones transacciones, Clock reloj) {
         this.repositorio = repositorio;
         this.auditoria = auditoria;
         this.versionado = versionado;
         this.identidad = identidad;
         this.autorizacion = autorizacion;
         this.catalogo = catalogo;
+        this.participantes = participantes;
         this.transacciones = transacciones;
         this.reloj = reloj;
     }
@@ -92,6 +96,9 @@ public class ServicioFichas implements FichasGobiernoApi {
             }
             if (actual.isEmpty() && !catalogo.activoExiste(d.projectId(), d.assetId())) {
                 throw new RecursoNoEncontradoGobiernoException("El activo no está disponible en el proyecto");
+            }
+            if (d.ownerId() != null && !d.ownerId().equals(actual.map(Ficha::ownerId).orElse(null))) {
+                participantes.exigirResponsable(d.projectId(), d.ownerId());
             }
             Map<String, Object> estado = estado(d.ownerId(), d.classification());
             if (actual.isPresent() && estado.equals(estado(actual.get().ownerId(), actual.get().classification()))) {

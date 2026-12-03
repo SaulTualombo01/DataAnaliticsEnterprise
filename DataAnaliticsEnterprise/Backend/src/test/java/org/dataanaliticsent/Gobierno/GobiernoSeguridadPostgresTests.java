@@ -11,7 +11,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.dataanaliticsent.Gobierno.comun.PuertoCatalogo;
@@ -37,6 +42,7 @@ import tools.jackson.databind.ObjectMapper;
         properties = {"server.servlet.session.cookie.secure=false", "tic.auth.login-ip-limit=2000"})
 class GobiernoSeguridadPostgresTests {
     private static final String CLAVE = "Frase sintetica de gobierno 2026";
+    private static final Path CONTRATO = Path.of("..", "docs", "contratos", "m3", "gobierno-http.openapi.json");
 
     @TestConfiguration
     static class CatalogoDePrueba {
@@ -98,8 +104,9 @@ class GobiernoSeguridadPostgresTests {
         Contexto c = proyecto();
         String base = "/api/v1/projects/" + c.proyecto();
         try (var gobierno = new Navegador()) {
-            gobierno.login(cuenta(c, "RESPONSABLE_GOBIERNO"));
-            String crear = "{\"name\":\"Datos personales\",\"category\":\"PRIVACIDAD\",\"owner_id\":\"" + UUID.randomUUID() + "\"}";
+            String email = cuenta(c, "RESPONSABLE_GOBIERNO");
+            gobierno.login(email);
+            String crear = "{\"name\":\"Datos personales\",\"category\":\"PRIVACIDAD\",\"owner_id\":\"" + idDe(email) + "\"}";
 
             assertEquals(403, gobierno.raw("POST", base + "/governance-policies", crear, Map.of()).statusCode(), "sin CSRF");
             var creada = gobierno.write("POST", base + "/governance-policies", crear);
@@ -107,6 +114,11 @@ class GobiernoSeguridadPostgresTests {
             assertEquals("\"0\"", creada.headers().firstValue("ETag").orElseThrow());
 
             String actor = (String) datos(creada).get("created_by");
+            String requestId = creada.headers().firstValue("X-Request-Id").orElseThrow();
+            assertEquals(requestId, ((Map<?, ?>) cuerpo(creada).get("meta")).get("request_id"));
+            assertEquals(requestId, jdbc.sql("SELECT request_id::text FROM auditoria.evento WHERE resource_id=:id AND action='m3.policies.create'")
+                    .param("id", UUID.fromString((String) datos(creada).get("id"))).query(String.class).single(),
+                    "El evento lleva la misma correlación que la respuesta");
             var eventos = gobierno.get(base + "/audit-events?action=m3.policies.create");
             assertEquals(200, eventos.statusCode(), eventos.body());
             assertTrue(eventos.body().contains("\"actor_id\":\"" + actor + "\""));
@@ -145,6 +157,90 @@ class GobiernoSeguridadPostgresTests {
 
             assertEquals(403, ajeno.get(base + "/governance-policies").statusCode());
             assertEquals(403, ajeno.get(base + "/assets/" + activo + "/compliance").statusCode());
+        }
+    }
+
+    /** El responsable de una política o ficha debe tener un rol vigente en el proyecto, según el RBAC real. */
+    @Test
+    void elResponsableDebeParticiparEnElProyecto() throws Exception {
+        Contexto c = proyecto();
+        Contexto otro = proyecto();
+        String base = "/api/v1/projects/" + c.proyecto();
+        String analista = idDe(cuenta(c, "ANALISTA_NEGOCIO"));
+        String deOtroProyecto = idDe(cuenta(otro, "RESPONSABLE_GOBIERNO"));
+        try (var gobierno = new Navegador()) {
+            gobierno.login(cuenta(c, "RESPONSABLE_GOBIERNO"));
+            String plantilla = "{\"name\":\"%s\",\"category\":\"PRIVACIDAD\",\"owner_id\":\"%s\"}";
+
+            var conAnalista = gobierno.write("POST", base + "/governance-policies", plantilla.formatted("Con analista", analista));
+            assertEquals(201, conAnalista.statusCode(), conAnalista.body());
+
+            for (String ajeno : List.of(deOtroProyecto, UUID.randomUUID().toString())) {
+                var r = gobierno.write("POST", base + "/governance-policies", plantilla.formatted("Ajena " + ajeno, ajeno));
+                assertEquals(422, r.statusCode(), r.body());
+                assertEquals("VALIDATION_ERROR", cuerpo(r).get("code"));
+            }
+
+            String ficha = "{\"owner_id\":\"%s\",\"classification\":\"INTERNA\",\"reason\":\"Alta\"}";
+            var fichaAjena = gobierno.write("PUT", base + "/assets/" + UUID.randomUUID() + "/governance-profile", ficha.formatted(deOtroProyecto));
+            assertEquals(422, fichaAjena.statusCode(), fichaAjena.body());
+            var fichaAnalista = gobierno.write("PUT", base + "/assets/" + UUID.randomUUID() + "/governance-profile", ficha.formatted(analista));
+            assertEquals(201, fichaAnalista.statusCode(), fichaAnalista.body());
+        }
+    }
+
+    private String idDe(String email) {
+        return jdbc.sql("SELECT id FROM identidad.usuario WHERE email=:e").param("e", email).query(UUID.class).single().toString();
+    }
+
+    /** Cada operación del contrato llega a su controlador: la seguridad no la rechaza por método ni por ruta. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void cadaOperacionDelContratoPasaLaSeguridadConSuMetodo() throws Exception {
+        Contexto c = proyecto();
+        Map<String, Object> spec = json.readValue(Files.readString(CONTRATO), Map.class);
+        List<String> rechazadas = new ArrayList<>();
+        try (var gobierno = new Navegador()) {
+            gobierno.login(cuenta(c, "RESPONSABLE_GOBIERNO"));
+            for (var ruta : ((Map<String, Map<String, Object>>) spec.get("paths")).entrySet()) {
+                String concreta = ruta.getKey().replace("{project_id}", c.proyecto().toString())
+                        .replace("{resource_type}", "gobierno.politica").replaceAll("\\{[a-z_]+\\}", UUID.randomUUID().toString());
+                for (String metodo : ruta.getValue().keySet()) {
+                    String m = metodo.toUpperCase();
+                    var r = "GET".equals(m) ? gobierno.get(concreta) : gobierno.write(m, concreta, "{}");
+                    if (r.statusCode() == 403 || r.statusCode() == 405) rechazadas.add(m + " " + ruta.getKey() + " -> " + r.statusCode() + " " + r.body());
+                }
+            }
+        }
+        assertEquals(List.of(), rechazadas);
+    }
+
+    /** Lo que no está en el contrato se rechaza en la seguridad con 403, no con 404 ni 405 del controlador. */
+    @Test
+    void metodosYRutasFueraDelContratoResponden403() throws Exception {
+        Contexto c = proyecto();
+        String base = "/api/v1/projects/" + c.proyecto();
+        String id = UUID.randomUUID().toString();
+        try (var gobierno = new Navegador(); var anonimo = new Navegador()) {
+            gobierno.login(cuenta(c, "RESPONSABLE_GOBIERNO"));
+            Map<String, String> invalidas = new LinkedHashMap<>();
+            invalidas.put("DELETE", base + "/governance-policies/" + id);
+            invalidas.put("PUT", base + "/governance-policies");
+            invalidas.put("POST", base + "/audit-events");
+            invalidas.put("PATCH", base + "/lineage-relations/" + id);
+            for (var e : invalidas.entrySet()) {
+                var r = gobierno.write(e.getKey(), e.getValue(), "{}");
+                assertEquals(403, r.statusCode(), e.getKey() + " " + e.getValue() + " " + r.body());
+                assertEquals("ACCESS_DENIED", cuerpo(r).get("code"));
+            }
+            for (String ruta : List.of(base + "/lineage-relations", base + "/governance-policies/" + id + "/rules",
+                    base + "/governance-policies/" + id + "/assets/" + id, base + "/versions/gobierno.politica/" + id + "/" + id + "/extra")) {
+                var r = gobierno.get(ruta);
+                assertEquals(403, r.statusCode(), "GET " + ruta + " " + r.body());
+                assertEquals("ACCESS_DENIED", cuerpo(r).get("code"));
+            }
+            var sinSesion = anonimo.get(base + "/governance-policies/" + id + "/rules");
+            assertEquals(401, sinSesion.statusCode(), sinSesion.body());
         }
     }
 

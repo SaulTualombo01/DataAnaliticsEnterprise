@@ -21,8 +21,21 @@ import org.junit.jupiter.api.Test;
 class ServicioAuditoriaTests {
     private final DoblesGobierno.Auditoria repositorio = new DoblesGobierno.Auditoria();
     private final DoblesGobierno.Autorizacion autorizacion = new DoblesGobierno.Autorizacion();
-    private final ServicioAuditoria servicio =
-            new ServicioAuditoria(repositorio, DoblesGobierno.identidad(), autorizacion, DoblesGobierno.RELOJ);
+    private static final UUID CORRELACION = UUID.fromString("00000000-0000-4000-8000-0000000000f1");
+    private final ServicioAuditoria servicio = new ServicioAuditoria(repositorio, DoblesGobierno.identidad(), autorizacion,
+            () -> CORRELACION, DoblesGobierno.RELOJ);
+
+    @Test
+    void sinRequestIdExplicitoUsaLaCorrelacionDeLaOperacion() {
+        servicio.registrar(new EventoNuevo(Actor.usuario(DoblesGobierno.ACTOR), null, DoblesGobierno.PROYECTO,
+                "gobierno.politica", null, "m3.policies.create", Resultado.SUCCESS, null, Map.of()));
+        UUID explicito = UUID.randomUUID();
+        servicio.registrar(new EventoNuevo(Actor.usuario(DoblesGobierno.ACTOR), null, DoblesGobierno.PROYECTO,
+                "gobierno.politica", null, "m3.policies.create", Resultado.SUCCESS, explicito, Map.of()));
+
+        assertEquals(CORRELACION, repositorio.eventos.get(0).requestId());
+        assertEquals(explicito, repositorio.eventos.get(1).requestId());
+    }
 
     private EventoNuevo evento(String accion, Map<String, Object> detalles) {
         return new EventoNuevo(Actor.usuario(DoblesGobierno.ACTOR), null, DoblesGobierno.PROYECTO, "gobierno.politica",

@@ -24,8 +24,8 @@ class CronologiaJdbcAdapter implements RepositorioCronologia {
     public List<EntradaCronologia> buscar(UUID projectId, UUID assetId, int limite, int desplazamiento) {
         return jdbc.sql("""
                 SELECT e.*, v.id AS version_id
-                FROM gobierno.evento_auditoria e
-                LEFT JOIN gobierno.version_recurso v ON v.audit_event_id = e.id
+                FROM auditoria.evento e
+                LEFT JOIN versionado.version_recurso v ON v.audit_event_id = e.id
                 WHERE e.project_id = :project
                   AND (e.resource_id = :asset
                        OR e.safe_details->>'asset_id' = :assetTexto

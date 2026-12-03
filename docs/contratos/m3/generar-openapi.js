@@ -7,6 +7,7 @@ const salida = process.argv[2];
 const ref = n => ({ $ref: `#/components/schemas/${n}` });
 const uuid = { $ref: '#/components/schemas/Uuid' };
 const uuidN = { oneOf: [uuid, { type: 'null' }] };
+const responsable = { ...uuid, description: 'Usuario con un rol vigente en el proyecto; si no lo es, 422 VALIDATION_ERROR. Solo se comprueba al asignarlo o cambiarlo.' };
 const fecha = { $ref: '#/components/schemas/Timestamp' };
 const fechaN = { oneOf: [fecha, { type: 'null' }] };
 const str = (extra = {}) => ({ type: 'string', ...extra });
@@ -74,16 +75,16 @@ const schemas = {
     direct_lineage: { oneOf: [ref('Grafo'), { type: 'null' }] }, unauthorized_sections: arr(en('FICHA', 'POLITICAS', 'CUMPLIMIENTO', 'LINAJE')) }),
   EntradaCronologia: obj({ event: ref('Evento'), version_id: uuidN, created_version: { type: 'boolean' } }),
   // Solicitudes
-  NuevaPolitica: obj({ name: str({ minLength: 1, maxLength: 200 }), description: strN, category: en(...CATEGORIA), owner_id: uuid }, ['name', 'category', 'owner_id']),
+  NuevaPolitica: obj({ name: str({ minLength: 1, maxLength: 200 }), description: strN, category: en(...CATEGORIA), owner_id: responsable }, ['name', 'category', 'owner_id']),
   CambiosPolitica: obj({ name: str({ minLength: 1, maxLength: 200 }), description: { type: ['string', 'null'], description: 'null la deja vacía' },
-    category: en(...CATEGORIA), owner_id: uuid, reason: str({ minLength: 1, maxLength: 500 }) }, ['reason'],
+    category: en(...CATEGORIA), owner_id: responsable, reason: str({ minLength: 1, maxLength: 500 }) }, ['reason'],
     { description: 'JSON Merge Patch: un campo ausente no cambia' }),
   CambioEstado: obj({ status: en(...ESTADO_POLITICA), reason: str({ minLength: 1, maxLength: 500 }) }),
   ActivoConMotivo: obj({ asset_id: uuid, reason: str({ minLength: 1, maxLength: 500 }) }),
   NuevaRegla: obj({ type: en(...TIPO_REGLA), parameter: enN(...CLASIFICACION), reason: str({ minLength: 1, maxLength: 500 }) }, ['type', 'reason'],
     { description: 'parameter solo para CLASIFICACION_MINIMA, y ahí es obligatorio' }),
   QuitarRegla: obj({ rule_id: uuid, reason: str({ minLength: 1, maxLength: 500 }) }),
-  DatosFicha: obj({ owner_id: uuidN, classification: enN(...CLASIFICACION), reason: str({ minLength: 1, maxLength: 500 }) }, ['reason']),
+  DatosFicha: obj({ owner_id: { ...uuidN, description: responsable.description }, classification: enN(...CLASIFICACION), reason: str({ minLength: 1, maxLength: 500 }) }, ['reason']),
   NuevaRelacion: obj({ origin_asset_id: uuid, target_asset_id: uuid, type: en('COPIA', 'TRANSFORMA', 'AGREGA', 'ALIMENTA'),
     description: strN, reason: str({ minLength: 1, maxLength: 500 }) }, ['origin_asset_id', 'target_asset_id', 'type', 'reason']),
   Motivo: obj({ reason: str({ minLength: 1, maxLength: 500 }) }),
