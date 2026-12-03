@@ -26,10 +26,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Descargar Temurin 23 con checksum oficial
+        timeout-minutes: 5
+        env:
+          JDK_RELEASE: https://github.com/adoptium/temurin23-binaries/releases/download/jdk-23.0.2%2B7
+          JDK_ARCHIVE: OpenJDK23U-jdk_x64_linux_hotspot_23.0.2_7.tar.gz
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 120 \
+            --output "$JDK_ARCHIVE" "$JDK_RELEASE/$JDK_ARCHIVE"
+          curl --fail --location --retry 3 --connect-timeout 15 --max-time 30 \
+            --output "$JDK_ARCHIVE.sha256.txt" "$JDK_RELEASE/$JDK_ARCHIVE.sha256.txt"
+          sha256sum --check "$JDK_ARCHIVE.sha256.txt"
+      - uses: actions/setup-java@v6
         with:
-          distribution: temurin
-          java-version: '23'
+          distribution: jdkfile
+          java-version: '23.0.2+7'
+          jdk-file: ${{ runner.temp }}/OpenJDK23U-jdk_x64_linux_hotspot_23.0.2_7.tar.gz
           cache: maven
           cache-dependency-path: DataAnaliticsEnterprise/pom.xml
       - uses: actions/setup-node@v4
