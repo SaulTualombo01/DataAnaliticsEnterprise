@@ -8,3 +8,11 @@
 
 # Secretos de Docker Compose locales.
 /.docker/secrets/
+
+AGENTS.md
+
+output
+
+project_memory
+
+

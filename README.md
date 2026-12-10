@@ -1,6 +1,14 @@
 # DataAnaliticsEnterprise
 Página Web que permite el análisis de datos empresariales
 
+## Contexto para continuar el desarrollo
+
+Leer [el relevo y el índice de contexto](project_memory/README.md) antes de retomar.
+La memoria técnica identifica la rama actual y enlaza el contexto general de TIC:
+lógica de negocio, arquitectura, avances por módulo, contratos y pendientes.
+Revisión documental: 27 de noviembre de 2026; las pruebas históricas se distinguen
+de las comprobaciones de esta revisión.
+
 ## Núcleo compartido TC-12
 
 [Conciliación TC-12](docs/Conciliacion_TC12_M0_M1.md): M0 contiene el núcleo de
