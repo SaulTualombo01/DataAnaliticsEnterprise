@@ -131,7 +131,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\Preparar-Docker.ps1
 docker compose up -d --wait postgres
 ~~~
 
-La base M1 escucha en localhost:5435, usa el proyecto tic-catalogo, crea data_analytics/data_analytics_app y
+La base escucha en localhost:5434, usa el proyecto tic-data, crea data_analytics/data_analytics_app y
 conserva datos en su propio volumen. Preparar-Docker genera secretos locales
 la primera vez, los conserva después y configura .env con esa conexión. El
 servicio Windows5432 y panaderia_db5433 se mantienen separados.
@@ -437,6 +437,6 @@ alcances explícitos, historial, revisión administrativa y contexto personal.
 conflictos heredados antes de migrar;6 roles/77 permisos en V6.
 La conciliación M4 añade m4.kpis.evaluate:78 permisos iniciales en V8. La interfaz se integra
 en TC-10. Estos cambios comunes ya están incorporados en esta rama M1.
-Ver [integración M0–M1](docs/Integracion_M0_M1.md): base dedicada con V2,
-puerto5435 y regresión conjunta. Una base M0 V8 sin V2 requiere revisión,
-no puede reutilizarse directamente con M1.
+Desde la integración con main (14/12/2026) el catálogo y TC13 llegan con
+V64–V67 sobre una base en V63; ver [integración M1/TC13 V64–V67](docs/Integracion_M1_TC13_V64_V67.md).
+Las bases de laboratorio con la numeración M1 anterior (V2/V9/V10) se rechazan.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Grant, WorkContext } from '../../platform/contracts';
-import { Empty, ErrorNote, Field, Load, Paginator, Reference, Table, useQuery, date } from '../../platform/ui';
+import { Empty, Field, Load, Paginator, Reference, Table, useQuery, date } from '../../platform/ui';
 import type { SourcesClient } from './sources-client';
 import { canSource } from './sources-client';
 import { CreateSource, EditSource, SourceTransition } from './SourceForms';

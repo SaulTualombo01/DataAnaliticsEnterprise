@@ -1,5 +1,7 @@
 # Conciliación del núcleo TC-12 entre M0 y M1
 
+> **Histórico (14/12/2026):** describe la integración en ramas separadas. En `integracion/m1-tc13` el catálogo y TC13 usan V64–V67 y la base Docker común 5434/`tic-data`; ya no existen la V2 ni la V9 de catálogo, la V10 ni `db/migration-lecturas`, y los recibos están en `lectura.recibo`. Ver [Integracion_M1_TC13_V64_V67.md](Integracion_M1_TC13_V64_V67.md).
+
 21 de noviembre de 2026. Bases locales: M0 7f3080b y M1 ea93726.
 La conciliación conserva dos artefactos: TC aislado y aplicación integrada con
 catálogo. No incorpora el código privado de M1 en la rama del tronco común.

@@ -173,8 +173,8 @@ de secretos ni un modo que continúe usando la contraseña anterior si TC-11 fal
 Los valores nuevos deben configurarse también en el proceso/contenedor de backend.
 El Compose básico no carga las claves nuevas automáticamente: suministrarlas por
 configtree/secretos o entorno protegido del despliegue, junto con destinos y CA.
-La base M1 sigue en5435/tic-catalogo, separada de M0/5434. La plantilla .env.example
-de M1 se corrigió a5435; el archivo privado existente se mantiene intacto.
+Tras integrar M1 en main (14/12/2026) la base Docker es la común: 5434/tic-data.
+El puerto 5435/tic-catalogo fue solo del laboratorio M1 separado.
 
 Verificación reproducible: python tools/verificar_postgres.py y
 python tools/validar_contratos.py. El verificador usa claves generadas solo para su

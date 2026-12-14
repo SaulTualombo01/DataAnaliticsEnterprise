@@ -1,15 +1,15 @@
-# Docker local para M1 y el tronco común integrado
+# Docker local para TC
 
-Adaptación del20/11/2026 en modulo1_catalogo. Se conserva la imagen
-postgres:16-alpine (la ejecución de esta integración se verificó con PostgreSQL18.4 temporal). La base Windows usa5432 y panaderia_db
-publica5433; M1 usa127.0.0.1:5435, con volumen/proyecto separados.
+Configuración del16/11/2026 en modulo0_troncoComun. Se reutiliza la imagen local
+postgres:16-alpine (16.15 verificada). La base Windows usa5432 y panaderia_db
+publica5433; TIC usa127.0.0.1:5434, con volumen/proyecto separados.
 
 ## Preparar y levantar solo PostgreSQL
 
 Desde PowerShell, en la raíz:
 
 ~~~powershell
-# Ubicarse en la raíz del worktree de modulo1_catalogo
+cd "C:\Users\DVC\IdeaProjects\DataAnaliticsEnterprise"
 powershell -ExecutionPolicy Bypass -File .\tools\Preparar-Docker.ps1
 docker compose up -d --wait postgres
 docker compose ps
@@ -27,7 +27,7 @@ Conexión desde IntelliJ/psql local:
 | Campo | Valor |
 | --- | --- |
 | Host | localhost |
-| Puerto |5435 |
+| Puerto |5434 |
 | Base |data_analytics |
 | Usuario |data_analytics_app |
 | Contraseña | Valor local de DB_PASSWORD en DataAnaliticsEnterprise/.env |
@@ -83,7 +83,7 @@ El administrador de PostgreSQL no es una cuenta de acceso a la interfaz.
 
 ## Persistencia y credenciales
 
-- Proyecto Compose: tic-catalogo. Volumen: tic-catalogo_postgres_data, formato PostgreSQL16.
+- Proyecto Compose: tic-data. Volumen: tic-data_postgres_data, formato PostgreSQL16.
 - Archivos privados: .docker/secrets/postgres_admin_password y app_db_password.
   .gitignore los excluye, al igual que .env. No copiarlos a la memoria TIC.
 - El backend recibe solo su contraseña, no la administrativa. El script de
@@ -119,8 +119,5 @@ el volumen y sus datos. No se preparó una orden de reinicio destructivo.
 Se siguieron la [imagen oficial PostgreSQL](https://hub.docker.com/_/postgres),
 los [secrets de Compose](https://docs.docker.com/compose/how-tos/use-secrets/)
 y [psql16](https://www.postgresql.org/docs/16/app-psql.html).
-Esta configuración corresponde a M1: proyecto tic-catalogo, volumen
-tic-catalogo_postgres_data e imagen data-analitics-enterprise-catalogo:local.
-La base M0 tic-data en5434 queda separada. No reutilizar bases sin V2 con M1.
-Ver Integracion_M0_M1.md para compatibilidad y límites. Docker no se reconstruyó
-en esta integración porque el motor Linux no estuvo disponible.
+La configuración está pensada para desarrollo local y conserva las ramas
+M1/main sin cambios; no equivale a un despliegue productivo ni cierre del sprint.

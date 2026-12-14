@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ReadCsv } from '../src/modules/lecturas/ReadCsv';
 import { createReadClient } from '../src/modules/lecturas/client';
-import type { ReadClient, ReadReceipt, ReadResult } from '../src/modules/lecturas/client';
+import type { ReadReceipt, ReadResult } from '../src/modules/lecturas/client';
 import type { Field } from '../src/shared/contracts';
 import { ContentGrants } from '../src/platform/ContentGrants';
 import type { PlatformClient } from '../src/platform/client';

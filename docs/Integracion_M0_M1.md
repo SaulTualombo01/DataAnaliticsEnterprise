@@ -1,5 +1,7 @@
 # Integración de M0 conciliado en M1
 
+> **Histórico (14/12/2026):** describe la integración en ramas separadas. En `integracion/m1-tc13` el catálogo y TC13 usan V64–V67 y la base Docker común 5434/`tic-data`; ya no existen la V2 ni la V9 de catálogo, la V10 ni `db/migration-lecturas`, y los recibos están en `lectura.recibo`. Ver [Integracion_M1_TC13_V64_V67.md](Integracion_M1_TC13_V64_V67.md).
+
 20 de noviembre de 2026. Bases: M1 41c4dd9 y M0 7f3080b.
 
 ## Módulos y funciones disponibles
