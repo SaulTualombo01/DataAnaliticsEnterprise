@@ -82,6 +82,12 @@ public class ServicioCatalogo implements CatalogoApi {
     }
 
     @Override
+    public boolean existeActivo(UUID proyectoId, UUID activoId) {
+        if (proyectoId == null || activoId == null) return false;
+        return datos.buscarActivo(proyectoId, activoId).isPresent();
+    }
+
+    @Override
     public List<CampoCatalogo> listarCampos(UUID proyectoId, UUID activoId) {
         UUID actor = identidad.usuarioId();
         autorizacion.exigir(actor, SolicitudAcceso.recurso("m1.dictionary.read", proyectoId,

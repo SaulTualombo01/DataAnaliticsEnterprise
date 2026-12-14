@@ -36,7 +36,7 @@ public class ServicioLecturas implements LecturasApi {
         if(!s.mode().equals("live"))throw new LecturasException(CAPTURE_UNAVAILABLE);
         if(!slots.tryAcquire())throw new LecturasException(BUSY);
         try{
-            if(datos.contar(project)>=limites.getMaxReceiptsPerProject())throw new LecturasException(QUOTA);
+            if(datos.contar(project,clock.instant().minus(LimitesLecturas.VENTANA_RECIBOS))>=limites.getMaxReceiptsPerProject())throw new LecturasException(QUOTA);
             if(proveedores.size()!=1)throw new LecturasException(UNSUPPORTED_CONNECTOR);var provider=proveedores.getFirst();
             var origin=provider.resolver(project,s.asset_id(),s.metadata_version_id(),s.field_ids());
             LectorContenidoCsv.Lectura result;
@@ -44,7 +44,7 @@ public class ServicioLecturas implements LecturasApi {
             catch(ProveedorOrigenLectura.TiempoAgotado e){result=new LectorContenidoCsv.Lectura(List.of(),"TIMEOUT",2);}
             catch(ProveedorOrigenLectura.OrigenNoVerificado e){result=new LectorContenidoCsv.Lectura(List.of(),"SOURCE_INCOMPLETE",2);}
             boolean complete=result.partialReason()==null;var rows=result.records();
-            var receipt=new Recibo(UUID.randomUUID(),UUID.randomUUID(),correlacion.actual(),origin.organizationId(),project,origin.sourceId(),s.asset_id(),s.metadata_version_id(),s.field_ids(),clock.instant(),"live",complete?"COMPLETED":"FAILED",new Alcance("asset",complete,result.partialReason()),new Conteos(rows.size(),complete?(long)rows.size():null,result.bytes(),complete&&!rows.isEmpty()?1.0:null),null,"raw_cells_v1");
+            var receipt=new Recibo(UUID.randomUUID(),UUID.randomUUID(),correlacion.actual(),origin.organizationId(),project,origin.sourceId(),s.asset_id(),s.metadata_version_id(),s.field_ids(),clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS),"live",complete?"COMPLETED":"FAILED",new Alcance("asset",complete,result.partialReason()),new Conteos(rows.size(),complete?(long)rows.size():null,result.bytes(),complete&&!rows.isEmpty()?1.0:null),null,"raw_cells_v1");
             publicador.publicar(actor,provider,origin,receipt);autorizar(actor,project,s.asset_id());
             return new Resultado(receipt,rows);
         }finally{slots.release();}

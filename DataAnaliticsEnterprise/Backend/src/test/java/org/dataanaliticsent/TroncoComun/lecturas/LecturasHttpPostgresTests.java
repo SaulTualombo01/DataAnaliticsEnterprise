@@ -122,7 +122,7 @@ class LecturasHttpPostgresTests {
     @Test void noHayConcesionesAutomaticasNiAccesoDeAdministrador()throws Exception{
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
             var d=dataset(b,f);assertEquals(403,read(b,f,d).statusCode());assertTrue(Set.of(403,404).contains(read(root,f,d).statusCode()));
-            verify(almacen,never()).conContenido(any(),anyLong(),any());assertEquals(0,count(f,"lecturas.recibo"));
+            verify(almacen,never()).conContenido(any(),anyLong(),any());assertEquals(0,count(f,"lectura.recibo"));
             assertEquals(0L,jdbc.sql("SELECT count(*) FROM autorizacion.rol_permiso rp JOIN autorizacion.permiso p ON p.id=rp.permission_id WHERE p.code LIKE 'tc13.%'").query(Long.class).single());
         }
     }
@@ -130,10 +130,11 @@ class LecturasHttpPostgresTests {
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
             var d=dataset(b,f);all(root,f,d);var r=read(b,f,d);assertEquals(201,r.statusCode(),r.body());assertEquals("COMPLETED",receipt(r).get("execution_state"));assertEquals(2,records(r).size());
             assertTrue(r.body().contains("José 😀"));assertTrue(r.body().contains("invalid_boolean"));assertTrue(r.body().contains("001"));assertTrue(r.body().contains("\"raw_value\":\"\""));
-            var q=b.get(reads(f)+"/"+receipt(r).get("read_id"));assertEquals(200,q.statusCode());assertFalse(q.body().contains("records"));assertFalse(q.body().contains("José"));
-            String stored=jdbc.sql("SELECT receipt::text FROM lecturas.recibo WHERE project_id=:id").param("id",f.project()).query(String.class).single();assertFalse(stored.contains("José"));assertFalse(stored.contains("invalid_boolean"));
+            var q=b.get(reads(f)+"/"+receipt(r).get("read_id"));assertEquals(200,q.statusCode());assertEquals(receipt(r),data(q));
+            assertEquals(f.org(),jdbc.sql("SELECT organization_id FROM auditoria.evento WHERE resource_type='lectura.recibo' AND resource_id=:id").param("id",UUID.fromString((String)receipt(r).get("read_id"))).query(UUID.class).single());assertFalse(q.body().contains("records"));assertFalse(q.body().contains("José"));
+            String stored=jdbc.sql("SELECT row_to_json(r)::text FROM lectura.recibo r WHERE project_id=:id").param("id",f.project()).query(String.class).single();assertFalse(stored.contains("José"));assertFalse(stored.contains("invalid_boolean"));
             String audit=jdbc.sql("SELECT string_agg(safe_details::text,',') FROM auditoria.evento WHERE project_id=:id").param("id",f.project()).query(String.class).single();assertFalse(audit.contains("invalid_boolean"));assertFalse(audit.contains("José"));
-            assertEquals(1,count(f,"lecturas.recibo"));assertEquals(3,list(b.get("/api/v1/auth/contexts/"+f.project()+"/permissions")).stream().filter(g->String.valueOf(g.get("permission")).startsWith("tc13.")).count());
+            assertEquals(1,count(f,"lectura.recibo"));assertEquals(3,list(b.get("/api/v1/auth/contexts/"+f.project()+"/permissions")).stream().filter(g->String.valueOf(g.get("permission")).startsWith("tc13.")).count());
         }
     }
     @Test void crearLeerContenidoYConsultarReciboSonPermisosIndependientes()throws Exception{
@@ -162,7 +163,7 @@ class LecturasHttpPostgresTests {
             var d=dataset(b,f);all(root,f,d);assertEquals(401,write(anon,reads(f),request(d,10,10000),"application/json").statusCode());assertEquals(403,b.request("POST",reads(f),request(d,10,10000),"application/json",Map.of()).statusCode());
             for(String value:List.of(request(d,10,10000).replace("\"mode\":\"live\"","\"mode\":\"live\",\"actor\":\"otro\""),request(d,10,10000)+" {}",request(d,10,10000).replace("\"max_rows\":10","\"max_rows\":\"10\"")))assertEquals(422,write(b,reads(f),value,"application/json").statusCode());
             assertEquals(413,write(b,reads(f),"x".repeat(65537),"application/json").statusCode());assertEquals(415,write(b,reads(f),request(d,10,10000),"text/plain").statusCode());
-            assertEquals(503,write(b,reads(f),request(d,10,10000).replace("\"live\"","\"capture\""),"application/json").statusCode());assertEquals(0,count(f,"lecturas.recibo"));
+            assertEquals(503,write(b,reads(f),request(d,10,10000).replace("\"live\"","\"capture\""),"application/json").statusCode());assertEquals(0,count(f,"lectura.recibo"));
         }
     }
     @Test void fuenteDeshabilitadaYProyectoArchivadoImpidenNuevasLecturasPeroConservanRecibos()throws Exception{
@@ -175,19 +176,19 @@ class LecturasHttpPostgresTests {
     @Test void revocacionDuranteIoDescartaContenidoYNoPublicaRecibo()throws Exception{
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
             var d=dataset(b,f);all(root,f,d);doAnswer(inv->{var v=inv.callRealMethod();revoke(f);return v;}).when(almacen).conContenido(any(),anyLong(),any());
-            var r=read(b,f,d);assertEquals(403,r.statusCode());assertFalse(r.body().contains("invalid_boolean"));assertEquals(0,count(f,"lecturas.recibo"));
+            var r=read(b,f,d);assertEquals(403,r.statusCode());assertFalse(r.body().contains("invalid_boolean"));assertEquals(0,count(f,"lectura.recibo"));
         }
     }
     @Test void cambioDeFuenteDuranteIoDescartaContenido()throws Exception{
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
             var d=dataset(b,f);all(root,f,d);doAnswer(inv->{var v=inv.callRealMethod();jdbc.sql("UPDATE catalogo.fuente SET revision=revision+1 WHERE id=:s").param("s",d.source()).update();return v;}).when(almacen).conContenido(any(),anyLong(),any());
-            assertEquals(409,read(b,f,d).statusCode());assertEquals(0,count(f,"lecturas.recibo"));
+            assertEquals(409,read(b,f,d).statusCode());assertEquals(0,count(f,"lectura.recibo"));
         }
     }
     @Test void auditoriaFallidaRevierteReciboYNoEntregaFilas()throws Exception{
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
             var d=dataset(b,f);all(root,f,d);jdbc.sql("CREATE FUNCTION auditoria.fallo_tc12() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='tc13.read.create' THEN RAISE EXCEPTION 'SINTETICO'; END IF; RETURN NEW; END $$").update();jdbc.sql("CREATE TRIGGER fallo_tc12 BEFORE INSERT ON auditoria.evento FOR EACH ROW EXECUTE FUNCTION auditoria.fallo_tc12()").update();
-            try{var r=read(b,f,d);assertEquals(503,r.statusCode());assertFalse(r.body().contains("invalid_boolean"));assertEquals(0,count(f,"lecturas.recibo"));}
+            try{var r=read(b,f,d);assertEquals(503,r.statusCode());assertFalse(r.body().contains("invalid_boolean"));assertEquals(0,count(f,"lectura.recibo"));}
             finally{jdbc.sql("DROP TRIGGER fallo_tc12 ON auditoria.evento").update();jdbc.sql("DROP FUNCTION auditoria.fallo_tc12()").update();}
         }
     }
@@ -225,12 +226,12 @@ class LecturasHttpPostgresTests {
             var d=dataset(b,f);grant(root,f,d,"tc13.content.read");
             var body=Map.of("assignment_id",f.assignment(),"resource_scope","ASSET","resource_id",d.asset(),"permissions",List.of("tc13.reads.create","tc13.content.read"),"reason","Duplicado");assertEquals(409,write(root,grants(f),json.writeValueAsString(body),"application/json").statusCode());
             assertEquals(1,count(f,"autorizacion.concesion_contenido"));grant(root,f,d,"tc13.reads.create","tc13.reads.receipts.read");assertEquals(201,read(b,f,d).statusCode());
-            assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.sql("UPDATE lecturas.recibo SET receipt='{}'::jsonb WHERE project_id=:p").param("p",f.project()).update());
+            assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.sql("UPDATE lectura.recibo SET returned_rows=0 WHERE project_id=:p").param("p",f.project()).update());
         }
     }
     @Test void dosLecturasConcurrentesConservanIdsDistintosSinCompartirContenido()throws Exception{
         F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin);var pool=Executors.newFixedThreadPool(2)){
-            var d=dataset(b,f);all(root,f,d);var t=b.csrf();var h=Map.of((String)t.get("header_name"),(String)t.get("token"));Callable<HttpResponse<String>> run=()->b.request("POST",reads(f),request(d,10,10000),"application/json",h);var a=pool.submit(run);var c=pool.submit(run);var one=a.get(15,TimeUnit.SECONDS);var two=c.get(15,TimeUnit.SECONDS);assertEquals(201,one.statusCode());assertEquals(201,two.statusCode());assertNotEquals(receipt(one).get("read_id"),receipt(two).get("read_id"));assertEquals(2,count(f,"lecturas.recibo"));
+            var d=dataset(b,f);all(root,f,d);var t=b.csrf();var h=Map.of((String)t.get("header_name"),(String)t.get("token"));Callable<HttpResponse<String>> run=()->b.request("POST",reads(f),request(d,10,10000),"application/json",h);var a=pool.submit(run);var c=pool.submit(run);var one=a.get(15,TimeUnit.SECONDS);var two=c.get(15,TimeUnit.SECONDS);assertEquals(201,one.statusCode());assertEquals(201,two.statusCode());assertNotEquals(receipt(one).get("read_id"),receipt(two).get("read_id"));assertEquals(2,count(f,"lectura.recibo"));
         }
     }
     @Test void terceraLecturaNoEncolaMientrasDosEstanEnIo()throws Exception{
@@ -248,6 +249,57 @@ class LecturasHttpPostgresTests {
             jdbc.sql("UPDATE autorizacion.permiso SET available=false WHERE code IN ('m1.dictionary.read','m1.assets.read')").update();
             try{assertEquals(201,read(b,f,d).statusCode());assertEquals(403,b.get("/api/v1/projects/"+f.project()+"/assets/"+d.asset()).statusCode());}
             finally{jdbc.sql("UPDATE autorizacion.permiso SET available=true WHERE code IN ('m1.dictionary.read','m1.assets.read')").update();}
+        }
+    }
+    @Test void matrizDePermisosTc13PorConcesion()throws Exception{
+        F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
+            var d=dataset(b,f);
+            grant(root,f,d,"tc13.content.read");assertEquals(403,read(b,f,d).statusCode());
+            var porActivo=grant(root,f,d,"tc13.reads.create");assertEquals(201,read(b,f,d).statusCode());
+            revokeGrant(root,f,porActivo.getFirst());assertEquals(403,read(b,f,d).statusCode());
+            var r=write(root,grants(f),json.writeValueAsString(Map.of("assignment_id",f.assignment(),"resource_scope","SOURCE","resource_id",d.source(),"permissions",List.of("tc13.reads.create"),"reason","Concesión por fuente")),"application/json");
+            assertEquals(201,r.statusCode(),r.body());assertEquals(201,read(b,f,d).statusCode());
+            revokeGrant(root,f,list(r).getFirst());assertEquals(403,read(b,f,d).statusCode());
+            assertEquals(2,count(f,"lectura.recibo"));
+        }
+    }
+    @Test void recibosYFichasDeCapturaSonInmutablesYSoloElContenidoSeBorra()throws Exception{
+        F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
+            var d=dataset(b,f);all(root,f,d);UUID read=UUID.fromString((String)receipt(read(b,f,d)).get("read_id"));
+            UUID captureRead=UUID.randomUUID(),capture=UUID.randomUUID();
+            jdbc.sql("""
+                INSERT INTO lectura.recibo(id,execution_id,origin_request_id,organization_id,project_id,source_id,asset_id,metadata_version_id,field_ids,requested_by,
+                    observed_at,mode,execution_state,scope_complete,partial_reason,returned_rows,expected_rows,serialized_bytes,coverage_ratio,representation)
+                SELECT :id,gen_random_uuid(),origin_request_id,organization_id,project_id,source_id,asset_id,metadata_version_id,field_ids,requested_by,
+                    observed_at,'capture',execution_state,scope_complete,partial_reason,returned_rows,expected_rows,serialized_bytes,coverage_ratio,representation
+                FROM lectura.recibo WHERE id=:read""").param("id",captureRead).param("read",read).update();
+            jdbc.sql("INSERT INTO lectura.captura(id,read_id,project_id,expires_at,content_hash,row_count) VALUES(:id,:read,:p,now()+interval '7 days',repeat('a',64),1)")
+                .param("id",capture).param("read",captureRead).param("p",f.project()).update();
+            jdbc.sql("INSERT INTO lectura.captura_bloque(capture_id,project_id,chunk_index,row_count,records) VALUES(:id,:p,0,1,'[[]]'::jsonb)").param("id",capture).param("p",f.project()).update();
+            for(String sql:List.of("UPDATE lectura.recibo SET returned_rows=0 WHERE id=:id","DELETE FROM lectura.recibo WHERE id=:id"))
+                assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.sql(sql).param("id",read).update(),sql);
+            for(String sql:List.of("UPDATE lectura.captura SET row_count=0 WHERE id=:id","DELETE FROM lectura.captura WHERE id=:id"))
+                assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.sql(sql).param("id",capture).update(),sql);
+            assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.sql("UPDATE lectura.captura_bloque SET row_count=1 WHERE capture_id=:id").param("id",capture).update());
+            assertEquals(1,jdbc.sql("DELETE FROM lectura.captura_bloque WHERE capture_id=:id").param("id",capture).update());
+            assertEquals(1L,jdbc.sql("SELECT count(*) FROM lectura.captura WHERE id=:id").param("id",capture).query(Long.class).single());
+            assertEquals(2,count(f,"lectura.recibo"));
+        }
+    }
+    @Test void topeDeRecibosCuentaSoloLasUltimas24Horas()throws Exception{
+        F f=fixture("GESTOR_CATALOGO"),admin=root();try(var b=sesion(f);var root=sesion(admin)){
+            var d=dataset(b,f);all(root,f,d);UUID read=UUID.fromString((String)receipt(read(b,f,d)).get("read_id"));
+            String copias="""
+                INSERT INTO lectura.recibo(id,execution_id,origin_request_id,organization_id,project_id,source_id,asset_id,metadata_version_id,field_ids,requested_by,
+                    observed_at,mode,execution_state,scope_complete,partial_reason,returned_rows,expected_rows,serialized_bytes,coverage_ratio,representation)
+                SELECT gen_random_uuid(),gen_random_uuid(),origin_request_id,organization_id,project_id,source_id,asset_id,metadata_version_id,field_ids,requested_by,
+                    now()-CAST(:edad AS interval),mode,execution_state,scope_complete,partial_reason,returned_rows,expected_rows,serialized_bytes,coverage_ratio,representation
+                FROM lectura.recibo, generate_series(1,:n) WHERE id=:read""";
+            jdbc.sql(copias).param("edad","25 hours").param("n",1500).param("read",read).update();
+            assertEquals(201,read(b,f,d).statusCode());
+            jdbc.sql(copias).param("edad","1 hour").param("n",998).param("read",read).update();
+            var r=read(b,f,d);assertEquals(409,r.statusCode(),r.body());
+            assertEquals(1500+998+2,count(f,"lectura.recibo"));
         }
     }
     private String base() { return "http://127.0.0.1:"+port; }

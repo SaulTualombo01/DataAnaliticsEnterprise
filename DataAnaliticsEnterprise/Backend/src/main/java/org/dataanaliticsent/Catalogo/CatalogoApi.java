@@ -10,6 +10,12 @@ import java.util.UUID;
 public interface CatalogoApi {
     RegistroActivo registrarActivo(AltaActivo solicitud);
     Optional<DetalleActivo> consultarActivo(UUID proyectoId, UUID activoId);
+    /**
+     * Comprobación de servidor a servidor para otros módulos (p. ej. M3): indica si el activo pertenece al proyecto.
+     * No exige permiso M1 ni devuelve metadatos (nombre, origen, campos, estado); cada consumidor aplica
+     * su propia autorización antes de usar la respuesta. No usar para decidir acceso a contenido: eso es TC13.
+     */
+    boolean existeActivo(UUID proyectoId, UUID activoId);
     List<CampoCatalogo> listarCampos(UUID proyectoId, UUID activoId);
 
     List<RestriccionCatalogo> listarRestricciones(UUID proyectoId, UUID activoId);

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties("tic.reads")
 public class LimitesLecturas {
+    /** D1 (12/12/2026): maxReceiptsPerProject cuenta solo los recibos de las últimas 24 h; los recibos no se borran. */
+    public static final java.time.Duration VENTANA_RECIBOS=java.time.Duration.ofHours(24);
     private int maxRows=10000,maxBytes=10485760,maxTimeoutMs=60000,maxReceiptsPerProject=1000,maxConcurrent=2;
     private static int bound(int v,int low,int high){if(v<low||v>high)throw new IllegalArgumentException("Límite de lectura no admitido");return v;}
     public int getMaxRows(){return maxRows;}public void setMaxRows(int n){maxRows=bound(n,1,10000);}

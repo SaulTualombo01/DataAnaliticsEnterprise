@@ -55,7 +55,7 @@ try:
     run([pg/'initdb.exe', '-D', cluster, '-U', 'tic_test_admin', '--auth=scram-sha-256',
          '--pwfile', password_file, '--encoding=UTF8', '--locale=C'], timeout=60)
     password_file.unlink()
-    run([pg/'pg_ctl.exe', '-D', cluster, '-l', cluster/'server.log', '-o', f'-h 127.0.0.1 -p {port}', '-w', 'start'], timeout=60)
+    run([pg/'pg_ctl.exe', '-D', cluster, '-l', cluster/'server.log', '-o', f'-h 127.0.0.1 -p {port} -c max_connections=300', '-w', 'start'], timeout=60)
     started = True
     run([pg/'psql.exe','-h','127.0.0.1','-p',str(port),'-U','tic_test_admin','-d','postgres','-v','ON_ERROR_STOP=1'],
         input=f"CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '{app_password}';\nCREATE DATABASE tic_model_test OWNER tic_test_app;\nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;\n", timeout=20)

@@ -52,6 +52,18 @@ class CatalogoApiPostgresTests {
         assertFalse(activo.toString().contains("host"));
     }
 
+    @Test void existeActivoSoloFiltraPorProyectoSinPermisoM1NiIdentidad() {
+        Fixture gestor = fixture("GESTOR_CATALOGO");
+        var activo = api.registrarActivo(alta(gestor, "clientes"));
+        Fixture otro = fixture("GESTOR_CATALOGO");
+        // Uso de servidor a servidor (M3): sin sesión ni permiso m1.*; no expone metadatos.
+        when(identidad.usuarioId()).thenThrow(new IdentidadNoVerificadaException());
+        assertTrue(api.existeActivo(gestor.project(), activo.id()));
+        assertFalse(api.existeActivo(otro.project(), activo.id()));
+        assertFalse(api.existeActivo(gestor.project(), UUID.randomUUID()));
+        assertFalse(api.existeActivo(null, activo.id()));
+    }
+
     @Test void identidadAusenteNoRegistraNiConsulta() {
         Fixture f = fixture("GESTOR_CATALOGO");
         when(identidad.usuarioId()).thenThrow(new IdentidadNoVerificadaException());

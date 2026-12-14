@@ -20,7 +20,7 @@ public class PublicadorLecturas {
         datos.bloquear();
         for(String p:java.util.List.of("tc13.reads.create","tc13.content.read"))permisos.exigir(actor,SolicitudAcceso.recurso(p,r.project_id(),SolicitudAcceso.TipoRecurso.ASSET,r.asset_id()));
         proveedor.validar(origen);
-        if(datos.contar(r.project_id())>=limites.getMaxReceiptsPerProject())throw new LecturasException(LecturasException.Codigo.QUOTA);
+        if(datos.contar(r.project_id(),r.observed_at().minus(LimitesLecturas.VENTANA_RECIBOS))>=limites.getMaxReceiptsPerProject())throw new LecturasException(LecturasException.Codigo.QUOTA);
         datos.guardar(actor,r);
     }
 }
