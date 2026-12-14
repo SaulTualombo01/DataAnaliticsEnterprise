@@ -1,5 +1,9 @@
 # Integración del tronco común con M4 y TC04
 
+Alcance de esta guía: configuración de M0 en7f3080b. En la rama M1,
+consultar [Integracion_M0_M1.md](Integracion_M0_M1.md): usa base/volumen
+dedicados con V2 desde el inicio, proyecto tic-catalogo y puerto5435.
+
 La conciliación del 20/11/2026 conserva M0 como entorno principal y ofrece el
 Compose anterior de M4 como alternativa explícita. Consultar
 [Conciliacion_M0_M4.md](Conciliacion_M0_M4.md) para las dos historias V4.

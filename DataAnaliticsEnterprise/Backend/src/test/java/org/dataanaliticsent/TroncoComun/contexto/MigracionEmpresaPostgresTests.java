@@ -3,6 +3,7 @@ package org.dataanaliticsent.TroncoComun.contexto;
 import java.sql.DriverManager;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
+import org.dataanaliticsent.TroncoComun.migraciones.internal.infraestructura.ConfiguracionMigraciones;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +16,7 @@ class MigracionEmpresaPostgresTests {
         assertNotEquals(System.getenv("DB_URL"),url,"La base de actualización debe estar separada");
         var before=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("3").load();
         before.migrate();
-        UUID account=UUID.randomUUID(),org=UUID.randomUUID(),event=UUID.randomUUID();
+        UUID account=UUID.randomUUID(),org=UUID.randomUUID(),event=UUID.randomUUID(),sourceBefore=UUID.randomUUID(),projectBefore=UUID.randomUUID();
         try(var connection=DriverManager.getConnection(url,user,password);var sql=connection.createStatement()) {
             sql.execute("INSERT INTO identidad.usuario(id,email,display_name) VALUES('"+account+"','"+account+"@example.test','Cuenta anterior')");
             sql.execute("INSERT INTO contexto.organizacion(id,name) VALUES('"+org+"','Empresa anterior')");
@@ -62,6 +63,26 @@ class MigracionEmpresaPostgresTests {
                 try(var rows=sql.executeQuery("SELECT to_regclass('"+tabla+"') IS NOT NULL")){assertTrue(rows.next());assertTrue(rows.getBoolean(1),tabla);}
                 try(var rows=sql.executeQuery("SELECT count(*) FROM "+tabla)){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             }
+            try(var rows=sql.executeQuery("SELECT count(*) FROM auditoria.evento WHERE id='"+event+"'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
+            // Base del equipo en V63 (main): M1 y TC13 llegan con V64–V67 sin reescribir lo anterior.
+            var v63=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("63").load();
+            v63.migrate();assertEquals("63",v63.info().current().getVersion().getVersion());
+            var v64=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("64").load();
+            assertEquals(1,v64.migrate().migrationsExecuted);assertEquals("64",v64.info().current().getVersion().getVersion());
+            sql.execute("INSERT INTO contexto.proyecto(id,organization_id,name) VALUES('"+projectBefore+"','"+org+"','Proyecto M1 anterior')");
+            sql.execute("INSERT INTO catalogo.fuente(id,project_id,name,type,status,connection_configuration,created_by,created_at,updated_at) VALUES('"+sourceBefore+"','"+projectBefore+"','Origen anterior','postgresql','enabled','{}','"+account+"',now(),now())");
+            String sourceSnapshot;
+            try(var rows=sql.executeQuery("SELECT row_to_json(f)::text FROM catalogo.fuente f WHERE id='"+sourceBefore+"'")){assertTrue(rows.next());sourceSnapshot=rows.getString(1);}
+            var configuracionFinal=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0");
+            ConfiguracionMigraciones.preparar(configuracionFinal);
+            var v67=configuracionFinal.load();
+            assertEquals(3,v67.migrate().migrationsExecuted);assertEquals("67",v67.info().current().getVersion().getVersion());assertEquals(0,v67.migrate().migrationsExecuted);
+            assertTrue(v67.validateWithResult().validationSuccessful);
+            try(var rows=sql.executeQuery("SELECT count(*) FROM catalogo.archivo_csv")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
+            try(var rows=sql.executeQuery("SELECT to_regclass('lecturas.recibo') IS NULL")){assertTrue(rows.next());assertTrue(rows.getBoolean(1));}
+            try(var rows=sql.executeQuery("SELECT count(*) FROM information_schema.columns WHERE table_schema='lectura' AND table_name='recibo' AND column_name='version_resource_type'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
+            try(var rows=sql.executeQuery("SELECT count(*) FROM autorizacion.rol_permiso rp JOIN autorizacion.permiso p ON p.id=rp.permission_id WHERE p.code LIKE 'tc13.%'")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
+            try(var rows=sql.executeQuery("SELECT row_to_json(f)::text FROM catalogo.fuente f WHERE id='"+sourceBefore+"'")){assertTrue(rows.next());assertEquals(sourceSnapshot,rows.getString(1));}
             try(var rows=sql.executeQuery("SELECT count(*) FROM auditoria.evento WHERE id='"+event+"'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
 
 

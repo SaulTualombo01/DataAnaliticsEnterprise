@@ -13,9 +13,19 @@ public class ConfiguracionMigraciones {
     public static final String M0="classpath:db/migration-m0";
     public static final String M4="classpath:db/migration-m4";
 
-    @Bean FlywayConfigurationCustomizer historialV4() { return ConfiguracionMigraciones::preparar; }
+    @Bean FlywayConfigurationCustomizer historialV4(
+            @org.springframework.beans.factory.annotation.Value("${tic.reads.enabled:false}") boolean lecturas) {
+        return configuration -> preparar(configuration,lecturas);
+    }
 
     public static void preparar(FluentConfiguration configuration) {
+        preparar(configuration,catalogoDisponible());
+    }
+
+    /** El arranque Spring pasa la opción explícita; los clientes Java conservan el perfil del artefacto. */
+    public static void preparar(FluentConfiguration configuration,boolean lecturas) {
+        if(lecturas&&!catalogoDisponible())throw new IllegalStateException(
+            "TC-12 requiere la aplicación integrada con catálogo y sus migraciones V64/V65; M0 solo mantiene tic.reads.enabled=false");
         if(configuration.getDataSource()==null)throw fallo();
         String schema=configuration.getDefaultSchema();
         if(schema==null) {
@@ -35,6 +45,15 @@ public class ConfiguracionMigraciones {
                 try(var rows=s.executeQuery()){rows.next();exists=rows.getBoolean(1);}
             }
             if(exists) {
+                // Bases de laboratorio con la numeración M1 anterior (V2/V9/V10): no se reparan ni se renumeran.
+                try(var s=c.prepareStatement("SELECT count(*) FROM \""+schema+"\".\""+table+"\" WHERE script IN ("
+                        +"'V2__catalogo_m1.sql','V9__archivos_csv_catalogo.sql','V10__lecturas_csv_y_concesiones_explicitas.sql')")) {
+                    try(var rows=s.executeQuery()) {
+                        rows.next();
+                        if(rows.getLong(1)>0)throw new IllegalStateException(
+                            "Base con la numeración M1 anterior (V2/V9/V10); usar una base nueva o una en V63: el catálogo y TC13 se migran con V64–V67");
+                    }
+                }
                 // Identificadores de configuración validados arriba; ninguna entrada HTTP.
                 try(var s=c.prepareStatement("SELECT script,success FROM \""+schema+"\".\""+table+"\" WHERE version='4'")) {
                     try(var rows=s.executeQuery()) {
@@ -56,6 +75,11 @@ public class ConfiguracionMigraciones {
         for(var location:configuration.getLocations())requested.add(location.getDescriptor());
         if(!requested.equals(Set.of(COMUN))&&!requested.equals(Set.of(COMUN,selected)))throw fallo();
         configuration.locations(COMUN,selected).validateOnMigrate(true).cleanDisabled(true);
+    }
+    private static boolean catalogoDisponible() {
+        var loader=ConfiguracionMigraciones.class.getClassLoader();
+        return loader.getResource("db/migration/V64__catalogo_m1.sql")!=null
+            && loader.getResource("db/migration/V65__archivos_csv_catalogo.sql")!=null;
     }
     private static IllegalStateException fallo(){
         return new IllegalStateException("Historial Flyway no reconocido o no consultable; revisar configuracion y V4 antes de migrar");
