@@ -220,9 +220,10 @@ class QualityFlowPostgresTest {
     @Test void unAlcanceDeActivoNoConcedeAccesoGlobalALosCsvDelProyecto() throws Exception {
         Context context = context(); Account scoped = account(context, "ANALISTA_CALIDAD");
         try (var owner = new Browser(account(context, "ANALISTA_CALIDAD")); var browser = new Browser(scoped)) {
-            var input = data(owner.upload(base(context), CSV));
+            owner.upload(base(context), CSV);
+            // Con M1 integrado (V64) el alcance ASSET referencia un activo real del catálogo del proyecto.
             jdbc.sql("UPDATE autorizacion.alcance_asignacion SET resource_scope='ASSET',asset_id=:asset WHERE role_assignment_id=:assignment")
-                    .param("asset", UUID.fromString(input.get("id").toString())).param("assignment", scoped.assignment()).update();
+                    .param("asset", activoCatalogo(context, scoped.user())).param("assignment", scoped.assignment()).update();
             assertEquals(403, browser.get(base(context) + "/quality-assets").statusCode());
             assertEquals(403, browser.write("POST", base(context) + "/quality-rules", "{", Map.of()).statusCode());
         }
@@ -328,6 +329,24 @@ class QualityFlowPostgresTest {
                 assertEquals(200, response.statusCode()); assertFalse(response.body().contains("ana@example.test"));
             }
         }
+    }
+
+    private UUID activoCatalogo(Context context, UUID actor) {
+        UUID source = UUID.randomUUID(), asset = UUID.randomUUID(), version = UUID.randomUUID();
+        jdbc.sql("""
+                WITH f AS (
+                    INSERT INTO catalogo.fuente(id,project_id,name,type,status,connection_configuration,created_by,created_at,updated_at)
+                    VALUES(:source,:project,'Origen M1','csv','enabled','{}'::jsonb,:actor,now(),now())),
+                v AS (
+                    INSERT INTO versionado.version_recurso(id,project_id,resource_type,resource_id,number,created_at,actor_type,actor_id,
+                        reason,representation_version,state_payload,content_hash)
+                    VALUES(:version,:project,'catalogo.activo',:asset,1,now(),'USER',:actor,'Fixture M2',1,'{}'::jsonb,repeat('0',64)))
+                INSERT INTO catalogo.activo(id,project_id,source_id,name,kind,origin_object_path,status,structure_origin,
+                    current_metadata_version_id,last_discovery_at,updated_at)
+                VALUES(:asset,:project,:source,'clientes','csv_dataset','clientes.csv','active','inferred',:version,now(),now())
+                """).param("source", source).param("project", context.project()).param("actor", actor)
+                .param("version", version).param("asset", asset).update();
+        return asset;
     }
 
     private Context context() {

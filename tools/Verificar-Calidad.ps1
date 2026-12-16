@@ -5,18 +5,26 @@ $container = 'tic-m2-test-' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
 $adminPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $appPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $sourcePassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+$readerPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $names = @('POSTGRES_PASSWORD','DB_URL','DB_USER','DB_PASSWORD','DB_UPGRADE_URL','DB_RECONCILE_BASE',
     'TC11_SOURCE_URL','TC11_SOURCE_USER','TC11_SOURCE_PASSWORD','BOOTSTRAP_ADMIN_ENABLED',
     'TIC_SECRETS_KEY_IDS','TIC_SECRETS_ACTIVE_KEY_ID','TIC_SECRETS_ALLOW_LOCAL_INSECURE','M2_WORKER_ENABLED',
-    'M2_CSV_KEY','M2_CSV_KEYS','M2_CSV_ACTIVE_KEY','QUALITY_E2E_EMAIL','QUALITY_E2E_PASSWORD','QUALITY_E2E_LEGACY_EMAIL','API_PROXY_TARGET','SWAGGER_ENABLED')
+    'M2_CSV_KEY','M2_CSV_KEYS','M2_CSV_ACTIVE_KEY','QUALITY_E2E_EMAIL','QUALITY_E2E_PASSWORD','QUALITY_E2E_LEGACY_EMAIL','API_PROXY_TARGET','SWAGGER_ENABLED',
+    'TIC_READS_ENABLED','TIC_READS_MAX_ROWS','TIC_READS_MAX_BYTES','TIC_READS_MAX_TIMEOUT_MS','TIC_READS_MAX_RECEIPTS_PER_PROJECT',
+    'TIC_READS_MAX_CONCURRENT','TIC_SECRETS_KEY_M1_TEST','TIC_CATALOGO_CSV_DIRECTORY','TIC_SOURCE_UNREACHABLE_PORT',
+    'TIC_CATALOGO_POSTGRES_MAX_CONNECTIONS','TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS')
+$sourceNames = foreach ($ref in 'FIXTURE','FIXTURE_BAD') { foreach ($part in 'HOST','PORT','DATABASE','USER','PASSWORD','SSLMODE') { "TIC_SOURCE_${ref}_$part" } }
+$names += $sourceNames
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 $created = $false
 $backendProcess = $null
+$unreachable = $null
+$csvDirectory = Join-Path ([IO.Path]::GetTempPath()) ('tic-csv-' + [Guid]::NewGuid().ToString('N'))
 Push-Location -LiteralPath $repoRoot
 try {
     $env:POSTGRES_PASSWORD = $adminPassword
-    & docker run --detach --name $container --label 'tic.purpose=m2-verification' --publish '127.0.0.1::5432' --env POSTGRES_PASSWORD postgres:18-alpine | Out-Null
+    & docker run --detach --name $container --label 'tic.purpose=m2-verification' --publish '127.0.0.1::5432' --env POSTGRES_PASSWORD postgres:18-alpine -c max_connections=300 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Inicia Docker Desktop y vuelve a ejecutar la prueba.' }
     $created = $true
     $env:POSTGRES_PASSWORD = $null
@@ -30,18 +38,42 @@ try {
     $mapping = & docker port $container 5432/tcp
     if ($mapping -notmatch '^127\.0\.0\.1:(\d+)$') { throw 'El puerto temporal debe estar limitado a loopback.' }
     $port = $Matches[1]
-    $sql = "CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '$appPassword';`nCREATE DATABASE tic_tc_test OWNER tic_test_app;`nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;`nCREATE ROLE tic_source_test LOGIN NOSUPERUSER PASSWORD '$sourcePassword';`nCREATE DATABASE tic_source_test OWNER tic_source_test;`n"
-    foreach ($number in 1..8) { $sql += "CREATE DATABASE tic_reconcile_$number OWNER tic_test_app;`n" }
+    $sql = "CREATE ROLE tic_test_app LOGIN NOSUPERUSER PASSWORD '$appPassword';`nCREATE DATABASE tic_tc_test OWNER tic_test_app;`nCREATE DATABASE tic_upgrade_test OWNER tic_test_app;`nCREATE ROLE tic_tc11_source LOGIN NOSUPERUSER PASSWORD '$sourcePassword';`nCREATE DATABASE tic_tc11_source OWNER tic_tc11_source;`nCREATE ROLE tic_origin_reader LOGIN NOSUPERUSER PASSWORD '$readerPassword';`nCREATE DATABASE tic_source_test;`n"
+    foreach ($number in 1..11) { $sql += "CREATE DATABASE tic_reconcile_$number OWNER tic_test_app;`n" }
     $sql | & docker exec -i $container psql -U postgres -d postgres -v ON_ERROR_STOP=1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el rol y las bases temporales.' }
+    Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'DataAnaliticsEnterprise/Backend/src/test/resources/postgres/origen_m103.sql') |
+        & docker exec -i $container psql -U postgres -d tic_source_test -v ON_ERROR_STOP=1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el origen PostgreSQL de M1.' }
+    foreach ($ref in 'FIXTURE','FIXTURE_BAD') {
+        $prefix = "TIC_SOURCE_${ref}_"
+        $password = if ($ref -eq 'FIXTURE') { $readerPassword } else { [Guid]::NewGuid().ToString('N') }
+        $values = @{ HOST = '127.0.0.1'; PORT = $port; DATABASE = 'tic_source_test'; USER = 'tic_origin_reader'; PASSWORD = $password; SSLMODE = 'disable' }
+        foreach ($part in $values.Keys) { [Environment]::SetEnvironmentVariable($prefix + $part, [string]$values[$part], 'Process') }
+    }
+    $unreachable = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+    $unreachable.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    $unreachablePort = $unreachable.LocalEndPoint.Port
+    $env:TIC_SOURCE_UNREACHABLE_PORT = "$unreachablePort"
+    $env:TIC_CATALOGO_POSTGRES_MAX_CONNECTIONS = '4'
+    $env:TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS = ConvertTo-Json -Compress @(
+        @{ host = '127.0.0.1'; port = [int]$port; database = 'tic_source_test'; sslmode = 'disable' },
+        @{ host = '127.0.0.1'; port = [int]$port; database = 'tic_source_test'; sslmode = 'verify-full' },
+        @{ host = '127.0.0.1'; port = $unreachablePort; database = 'tic_source_test'; sslmode = 'disable' })
+    New-Item -ItemType Directory -Path $csvDirectory | Out-Null
+    $env:TIC_CATALOGO_CSV_DIRECTORY = $csvDirectory
+    $env:TIC_READS_ENABLED = 'true'; $env:TIC_READS_MAX_ROWS = '10000'; $env:TIC_READS_MAX_BYTES = '10485760'
+    $env:TIC_READS_MAX_TIMEOUT_MS = '60000'; $env:TIC_READS_MAX_RECEIPTS_PER_PROJECT = '1000'; $env:TIC_READS_MAX_CONCURRENT = '2'
     $env:DB_URL = "jdbc:postgresql://127.0.0.1:$port/tic_tc_test"
     $env:DB_USER = 'tic_test_app'; $env:DB_PASSWORD = $appPassword
     $env:DB_UPGRADE_URL = "jdbc:postgresql://127.0.0.1:$port/tic_upgrade_test"
     $env:DB_RECONCILE_BASE = "jdbc:postgresql://127.0.0.1:$port/tic_reconcile_"
-    $env:TC11_SOURCE_URL = "jdbc:postgresql://127.0.0.1:$port/tic_source_test"
-    $env:TC11_SOURCE_USER = 'tic_source_test'; $env:TC11_SOURCE_PASSWORD = $sourcePassword
-    $env:BOOTSTRAP_ADMIN_ENABLED = 'false'; $env:TIC_SECRETS_KEY_IDS = ''; $env:TIC_SECRETS_ACTIVE_KEY_ID = ''
-    $env:TIC_SECRETS_ALLOW_LOCAL_INSECURE = 'false'; $env:M2_WORKER_ENABLED = 'false'
+    $env:TC11_SOURCE_URL = "jdbc:postgresql://127.0.0.1:$port/tic_tc11_source"
+    $env:TC11_SOURCE_USER = 'tic_tc11_source'; $env:TC11_SOURCE_PASSWORD = $sourcePassword
+    $env:BOOTSTRAP_ADMIN_ENABLED = 'false'; $env:TIC_SECRETS_KEY_IDS = 'm1_test'; $env:TIC_SECRETS_ACTIVE_KEY_ID = 'm1_test'
+    $keyBytes = [byte[]]::new(32); [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($keyBytes)
+    $env:TIC_SECRETS_KEY_M1_TEST = [Convert]::ToBase64String($keyBytes)
+    $env:TIC_SECRETS_ALLOW_LOCAL_INSECURE = 'true'; $env:M2_WORKER_ENABLED = 'false'
     $arguments = @('-B','-ntp','-f','DataAnaliticsEnterprise/pom.xml','-Ppostgres-it')
     if ($SoloM2) { $arguments += '-Dtest=org.dataanaliticsent.Calidad.*Test' }
     $arguments += @('clean','verify')
@@ -99,11 +131,13 @@ INSERT INTO autorizacion.alcance_asignacion(id,role_assignment_id,project_id,res
     Write-Output 'Pruebas completadas sobre PostgreSQL temporal con rol sin superusuario.'
 } finally {
     if ($backendProcess -and -not $backendProcess.HasExited) { Stop-Process -Id $backendProcess.Id -Force }
+    if ($unreachable) { $unreachable.Dispose() }
+    if (Test-Path -LiteralPath $csvDirectory) { Remove-Item -LiteralPath $csvDirectory -Recurse -Force }
     if ($created) {
         & docker rm --force --volumes $container | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Warning "No se pudo eliminar el contenedor temporal $container" }
     }
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
-    $sql = $null; $adminPassword = $null; $appPassword = $null; $sourcePassword = $null
+    $sql = $null; $adminPassword = $null; $appPassword = $null; $sourcePassword = $null; $readerPassword = $null
     Pop-Location
 }

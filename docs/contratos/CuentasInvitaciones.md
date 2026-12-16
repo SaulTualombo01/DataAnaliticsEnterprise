@@ -128,7 +128,8 @@ aislamiento empresarial, consumo concurrente/expiración/reemisión, pérdida de
 delegación, rollback, no recuperación automática y último administrador.
 Todavía faltan pantallas de cuentas/invitaciones, SMTP, recuperación de clave,
 reactivación y administración de membresías/roles funcionales por proyecto.
-M1 no incorpora este incremento hasta integrarlo expresamente; main queda intacto.
+Estado del incremento original: M1 aún no lo incorporaba. Actualización20/11/2026:
+ya se integra en M1 según [Integracion_M0_M1.md](../Integracion_M0_M1.md).
 
 Referencias de seguridad:
 [OWASP tokens de recuperación](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html),

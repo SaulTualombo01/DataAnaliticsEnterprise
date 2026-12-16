@@ -23,11 +23,11 @@ class ParticipacionPostgresTests {
     @Autowired CuentasApi cuentas;
     @Autowired AutorizacionApi permisos;
     @Autowired JdbcClient jdbc;
-    @Autowired Recursos recursos;
+    @Autowired org.ticfixtures.RecursosPersistidos recursos;
     @MockitoBean IdentidadActualApi identidad;
     private final ThreadLocal<UUID> actor=new ThreadLocal<>();
     private static final List<Alcance> PROJECT=List.of(new Alcance(TipoAlcance.PROJECT,null));
-    @BeforeEach void init() { when(identidad.usuarioId()).thenAnswer(a->actor.get()); recursos.rows.clear(); }
+    @BeforeEach void init() { when(identidad.usuarioId()).thenAnswer(a->actor.get()); }
     private record F(UUID root,UUID admin,UUID user,UUID org,UUID project,UUID companyMember,UUID member) { }
     private UUID user() {
         UUID id=UUID.randomUUID(); jdbc.sql("INSERT INTO identidad.usuario(id,email,display_name) VALUES(:id,:e,'Empleado')")
@@ -109,9 +109,9 @@ class ParticipacionPostgresTests {
     }
     @Test void alcancesDeRecursoSeValidanConElPropietarioYNuncaPorIdsAportadosSinJerarquia() {
         F f=fixture(); UUID source=UUID.randomUUID(),asset=UUID.randomUUID(),sibling=UUID.randomUUID();
-        recursos.rows.put(new SolicitudAcceso.Recurso(SolicitudAcceso.TipoRecurso.SOURCE,source),new ProveedorRecursosAutorizacion.Jerarquia(f.project(),source,null));
-        recursos.rows.put(new SolicitudAcceso.Recurso(SolicitudAcceso.TipoRecurso.ASSET,asset),new ProveedorRecursosAutorizacion.Jerarquia(f.project(),source,asset));
-        recursos.rows.put(new SolicitudAcceso.Recurso(SolicitudAcceso.TipoRecurso.ASSET,sibling),new ProveedorRecursosAutorizacion.Jerarquia(f.project(),source,sibling));
+        recursos.fuente(f.project(),source,f.root());
+        recursos.activo(f.project(),source,asset,f.root());
+        recursos.activo(f.project(),source,sibling,f.root());
         var a=role(f,"GESTOR_CATALOGO",null,List.of(new Alcance(TipoAlcance.ASSET,asset)));
         assertTrue(permisos.evaluar(f.user(),SolicitudAcceso.recurso("m1.dictionary.read",f.project(),SolicitudAcceso.TipoRecurso.ASSET,asset)).permitido());
         assertFalse(permisos.evaluar(f.user(),SolicitudAcceso.recurso("m1.dictionary.read",f.project(),SolicitudAcceso.TipoRecurso.ASSET,sibling)).permitido());
@@ -133,8 +133,9 @@ class ParticipacionPostgresTests {
     }
     @Test void archivoMantieneFiltroDeActivoYNoConcedeLecturaAOtrosUsuarios() {
         F f=fixture(); UUID source=UUID.randomUUID(),asset=UUID.randomUUID(),other=UUID.randomUUID();
-        recursos.rows.put(new SolicitudAcceso.Recurso(SolicitudAcceso.TipoRecurso.ASSET,asset),new ProveedorRecursosAutorizacion.Jerarquia(f.project(),source,asset));
-        recursos.rows.put(new SolicitudAcceso.Recurso(SolicitudAcceso.TipoRecurso.ASSET,other),new ProveedorRecursosAutorizacion.Jerarquia(f.project(),source,other));
+        recursos.fuente(f.project(),source,f.root());
+        recursos.activo(f.project(),source,asset,f.root());
+        recursos.activo(f.project(),source,other,f.root());
         role(f,"GESTOR_CATALOGO",null,List.of(new Alcance(TipoAlcance.ASSET,asset))); api.archivarProyecto(f.org(),f.project(),0,"Archivo");
         assertTrue(permisos.evaluar(f.user(),SolicitudAcceso.recurso("m1.dictionary.read",f.project(),SolicitudAcceso.TipoRecurso.ASSET,asset)).permitido());
         assertFalse(permisos.evaluar(f.user(),SolicitudAcceso.recurso("m1.dictionary.read",f.project(),SolicitudAcceso.TipoRecurso.ASSET,other)).permitido());
@@ -193,10 +194,9 @@ class ParticipacionPostgresTests {
         assertThrows(ContextoException.class,()->role(f,"ANALISTA_CALIDAD",null,PROJECT));
         assertTrue(api.historialRoles(f.org(),f.project(),f.member(),Integer.MAX_VALUE,100).data().isEmpty());
     }
-    @TestConfiguration static class Config { @Bean Recursos recursosParticipacion() { return new Recursos(); } }
-    static class Recursos implements ProveedorRecursosAutorizacion {
-        final Map<SolicitudAcceso.Recurso,Jerarquia> rows=new ConcurrentHashMap<>();
-        public boolean soporta(SolicitudAcceso.TipoRecurso type) { return true; }
-        public Optional<Jerarquia> resolver(SolicitudAcceso.Recurso r) { return Optional.ofNullable(rows.get(r)); }
+    @TestConfiguration static class Config {
+        @Bean org.ticfixtures.RecursosPersistidos recursosPersistidos(org.dataanaliticsent.Catalogo.internal.dominio.RepositorioCatalogo repo){
+            return new org.ticfixtures.RecursosPersistidos(repo);
+        }
     }
 }

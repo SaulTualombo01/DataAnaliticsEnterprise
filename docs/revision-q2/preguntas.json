@@ -1,0 +1,82 @@
+{
+  "format_version": "1.0.0",
+  "questions": [
+    {
+      "id": "Q01",
+      "module": "M2",
+      "title": "Representación de entrada",
+      "context": "El CSV conserva vacíos como VALUE con texto vacío, literal null como texto y ausencias como MISSING. Los tipos inferidos no corrigen los valores.",
+      "question": "¿Tu consumidor acepta este mapeo? Indica si necesita otra convención de nulos o incidencias y el ejemplo concreto que la justifica."
+    },
+    {
+      "id": "Q02",
+      "module": "M2",
+      "title": "Evaluación de parciales y vacíos",
+      "context": "La propuesta M2 previa evita indicadores finales sobre parciales; un vacío válido no implica calidad aprobada.",
+      "question": "¿Cómo representará M2 una entrada parcial, vacía o con total desconocido? Define qué resultado se puede guardar y cuál se debe bloquear."
+    },
+    {
+      "id": "Q03",
+      "module": "M2",
+      "title": "Piloto y repetibilidad",
+      "context": "TC12 implementa live y recibos sin filas. No hay captura persistente ni una versión atómica de dos CSV. row_number no identifica una entidad entre lecturas.",
+      "question": "¿Puedes integrar un primer caso con live? Si exiges captura o relaciones entre archivos para Q2, especifica el bloqueo, archivos/oráculo disponibles y referencias de reglas necesarias."
+    },
+    {
+      "id": "Q04",
+      "module": "M3",
+      "title": "Trazabilidad y acceso histórico",
+      "context": "Los recibos guardan referencias/conteos, sin celdas; consultar historia exige permisos y participación vigentes.",
+      "question": "¿Son suficientes estas referencias para tu primer flujo? Indica quién debe consultar qué historial y qué debe ocurrir tras revocar una membresía o un rol."
+    },
+    {
+      "id": "Q05",
+      "module": "M3",
+      "title": "Responsable clasificación y evidencia",
+      "context": "created_by no es propietario de negocio y tags no son clasificación formal. Ausencia comprobada y falta de evidencia pueden requerir resultados distintos.",
+      "question": "Define fuente de verdad y propietario de responsable/clasificación. Para una política de responsable obligatorio, diferencia ausencia comprobada de imposibilidad de verificar."
+    },
+    {
+      "id": "Q06",
+      "module": "M3",
+      "title": "Política de conservación de capturas",
+      "context": "Las capturas no están implementadas. Siete días fue una propuesta del piloto/mock, sin política productiva ratificada.",
+      "question": "¿Qué debe conservarse, durante cuánto tiempo y con qué acceso/cifrado? Indica vencimiento, borrado, respaldo y si esto bloquea el alcance Q2 propuesto."
+    },
+    {
+      "id": "Q07",
+      "module": "M4",
+      "title": "Primer caso de consumo",
+      "context": "El perfil real entrega contenido CSV live y metadatos de catálogo. No entrega todavía filas PostgreSQL/JSON/REST.",
+      "question": "Define el primer caso analítico, sus campos y conector mínimo. ¿Puede comenzar con live CSV? Si requiere otra entrada, explica el bloqueo sin asumir rutas aún inexistentes."
+    },
+    {
+      "id": "Q08",
+      "module": "M4",
+      "title": "Parciales vacíos y población",
+      "context": "HTTP 201 crea recibo; un parcial usa FAILED. La cobertura técnica no representa un KPI de negocio ni la calidad de la población.",
+      "question": "¿Cuándo bloquearás, etiquetarás o permitirás un resultado preliminar con entrada parcial o vacía? Define el denominador si el total poblacional no es conocido."
+    },
+    {
+      "id": "Q09",
+      "module": "M4",
+      "title": "Referencias y permisos",
+      "context": "Crear, recibir contenido y consultar recibos son capacidades independientes por SOURCE/ASSET. live no conserva filas.",
+      "question": "¿Qué referencias necesita guardar tu resultado y qué operaciones debe pedir tu usuario? Indica si necesitas reproducir exactamente la entrada y por qué."
+    },
+    {
+      "id": "Q10",
+      "module": "TODOS",
+      "title": "Límites y evidencia de capacidad",
+      "context": "Topes actuales: 100 campos, 10000 filas, 10 MiB de records y presupuesto cooperativo de 60000 ms; dos lecturas simultáneas. No son un SLA medido.",
+      "question": "¿Estos topes permiten tu primer escenario? Aporta volumen/columnas/tiempo esperado y distingue necesidad de negocio de una medición real."
+    },
+    {
+      "id": "Q11",
+      "module": "TODOS",
+      "title": "Decisión de revisión",
+      "context": "El código del proveedor pasó pruebas locales. La aceptación de tu consumidor y el cierre de Q2 siguen pendientes.",
+      "question": "Indica qué criterios revisaste, evidencia propia, decisión y bloqueos. Propón responsable y fecha para resolver cada bloqueo sin comprometer a otra persona."
+    }
+  ]
+}
