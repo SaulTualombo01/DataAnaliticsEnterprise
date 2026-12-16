@@ -39,7 +39,7 @@ class ServicioDescubrimientoTests {
         api=servicio(publicador);
     }
     private DescubrimientoPostgresApi servicio(PublicadorDescubrimiento publisher) {
-        return new ServicioDescubrimientoPostgres(identidad,autorizacion,datos,extractor,publisher,
+        return new ServicioDescubrimientoMetadatos(identidad,autorizacion,datos,extractor,mock(ExtractorMysql.class),publisher,
                 Clock.fixed(now,ZoneOffset.UTC),new LimitesDescubrimiento());
     }
     private DescubrimientoPostgresApi.Solicitud solicitud() {

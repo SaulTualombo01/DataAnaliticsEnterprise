@@ -110,5 +110,18 @@
       },
       "reason": "Registrar archivo de prueba"
     }
+  },
+  "create_mysql": {
+    "schema": "CreateSource",
+    "body": {
+      "name": "Tienda MySQL",
+      "type": "mysql",
+      "configuration": {
+        "host": "db.example.test",
+        "port": "3306",
+        "database": "empresa"
+      },
+      "reason": "Registrar origen autorizado"
+    }
   }
 }

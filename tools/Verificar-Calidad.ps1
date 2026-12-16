@@ -6,13 +6,18 @@ $adminPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N
 $appPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $sourcePassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
 $readerPassword = [Guid]::NewGuid().ToString('N') + [Guid]::NewGuid().ToString('N')
+$mysqlContainer = 'tic-m1-mysql-' + [Guid]::NewGuid().ToString('N').Substring(0, 12)
+$mysqlRootPassword = [Guid]::NewGuid().ToString('N')
+$mysqlReaderPassword = [Guid]::NewGuid().ToString('N')
+$mysqlCreated = $false
 $names = @('POSTGRES_PASSWORD','DB_URL','DB_USER','DB_PASSWORD','DB_UPGRADE_URL','DB_RECONCILE_BASE',
     'TC11_SOURCE_URL','TC11_SOURCE_USER','TC11_SOURCE_PASSWORD','BOOTSTRAP_ADMIN_ENABLED',
     'TIC_SECRETS_KEY_IDS','TIC_SECRETS_ACTIVE_KEY_ID','TIC_SECRETS_ALLOW_LOCAL_INSECURE','M2_WORKER_ENABLED',
     'M2_CSV_KEY','M2_CSV_KEYS','M2_CSV_ACTIVE_KEY','QUALITY_E2E_EMAIL','QUALITY_E2E_PASSWORD','QUALITY_E2E_LEGACY_EMAIL','API_PROXY_TARGET','SWAGGER_ENABLED',
     'TIC_READS_ENABLED','TIC_READS_MAX_ROWS','TIC_READS_MAX_BYTES','TIC_READS_MAX_TIMEOUT_MS','TIC_READS_MAX_RECEIPTS_PER_PROJECT',
     'TIC_READS_MAX_CONCURRENT','TIC_SECRETS_KEY_M1_TEST','TIC_CATALOGO_CSV_DIRECTORY','TIC_SOURCE_UNREACHABLE_PORT',
-    'TIC_CATALOGO_POSTGRES_MAX_CONNECTIONS','TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS')
+    'TIC_CATALOGO_POSTGRES_MAX_CONNECTIONS','TIC_CATALOGO_POSTGRES_ALLOWED_TARGETS','MYSQL_ROOT_PASSWORD',
+    'TIC_MYSQL_HOST','TIC_MYSQL_PORT','TIC_MYSQL_DATABASE','TIC_MYSQL_USER','TIC_MYSQL_PASSWORD','TIC_CATALOGO_MYSQL_ALLOWED_TARGETS')
 $sourceNames = foreach ($ref in 'FIXTURE','FIXTURE_BAD') { foreach ($part in 'HOST','PORT','DATABASE','USER','PASSWORD','SSLMODE') { "TIC_SOURCE_${ref}_$part" } }
 $names += $sourceNames
 $previous = @{}
@@ -60,6 +65,27 @@ try {
         @{ host = '127.0.0.1'; port = [int]$port; database = 'tic_source_test'; sslmode = 'disable' },
         @{ host = '127.0.0.1'; port = [int]$port; database = 'tic_source_test'; sslmode = 'verify-full' },
         @{ host = '127.0.0.1'; port = $unreachablePort; database = 'tic_source_test'; sslmode = 'disable' })
+    $env:MYSQL_ROOT_PASSWORD = $mysqlRootPassword
+    & docker run --detach --name $mysqlContainer --label 'tic.purpose=m1-mysql-verification' --publish '127.0.0.1::3306' --env MYSQL_ROOT_PASSWORD mysql:8.4 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar el MySQL temporal de M1-09.' }
+    $mysqlCreated = $true
+    $env:MYSQL_ROOT_PASSWORD = $null
+    $mysqlReady = $false
+    for ($attempt = 0; $attempt -lt 90; $attempt++) {
+        & docker exec --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot -h127.0.0.1 -e 'SELECT 1' 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { $mysqlReady = $true; break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not $mysqlReady) { throw 'El MySQL temporal no estuvo disponible a tiempo.' }
+    $mysqlMapping = & docker port $mysqlContainer 3306/tcp
+    if ($mysqlMapping -notmatch '^127\.0\.0\.1:(\d+)$') { throw 'El puerto MySQL temporal debe estar limitado a loopback.' }
+    $mysqlPort = $Matches[1]
+    $mysqlSql = "CREATE USER 'tic_mysql_reader'@'%' IDENTIFIED BY '$mysqlReaderPassword';`n" + (Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'DataAnaliticsEnterprise/Backend/src/test/resources/mysql/origen_m109.sql'))
+    $mysqlSql | & docker exec -i --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot -h127.0.0.1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el origen MySQL de M1-09.' }
+    $env:TIC_MYSQL_HOST = '127.0.0.1'; $env:TIC_MYSQL_PORT = "$mysqlPort"; $env:TIC_MYSQL_DATABASE = 'ventas_m109'
+    $env:TIC_MYSQL_USER = 'tic_mysql_reader'; $env:TIC_MYSQL_PASSWORD = $mysqlReaderPassword
+    $env:TIC_CATALOGO_MYSQL_ALLOWED_TARGETS = ConvertTo-Json -Compress @(@{ host = '127.0.0.1'; port = [int]$mysqlPort; database = 'ventas_m109'; sslmode = 'disable' })
     New-Item -ItemType Directory -Path $csvDirectory | Out-Null
     $env:TIC_CATALOGO_CSV_DIRECTORY = $csvDirectory
     $env:TIC_READS_ENABLED = 'true'; $env:TIC_READS_MAX_ROWS = '10000'; $env:TIC_READS_MAX_BYTES = '10485760'
@@ -132,12 +158,16 @@ INSERT INTO autorizacion.alcance_asignacion(id,role_assignment_id,project_id,res
 } finally {
     if ($backendProcess -and -not $backendProcess.HasExited) { Stop-Process -Id $backendProcess.Id -Force }
     if ($unreachable) { $unreachable.Dispose() }
+    if ($mysqlCreated) {
+        & docker rm --force --volumes $mysqlContainer | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning "No se pudo eliminar el contenedor temporal $mysqlContainer" }
+    }
     if (Test-Path -LiteralPath $csvDirectory) { Remove-Item -LiteralPath $csvDirectory -Recurse -Force }
     if ($created) {
         & docker rm --force --volumes $container | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Warning "No se pudo eliminar el contenedor temporal $container" }
     }
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name,$previous[$name],'Process') }
-    $sql = $null; $adminPassword = $null; $appPassword = $null; $sourcePassword = $null; $readerPassword = $null
+    $sql = $null; $adminPassword = $null; $appPassword = $null; $sourcePassword = $null; $readerPassword = $null; $mysqlRootPassword = $null; $mysqlReaderPassword = $null
     Pop-Location
 }

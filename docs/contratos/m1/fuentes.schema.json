@@ -24,6 +24,7 @@
         "type": {
           "enum": [
             "postgresql",
+            "mysql",
             "csv"
           ]
         },
@@ -47,7 +48,10 @@
           "if": {
             "properties": {
               "type": {
-                "const": "postgresql"
+                "enum": [
+                  "postgresql",
+                  "mysql"
+                ]
               }
             }
           },

@@ -37,7 +37,7 @@ en un localizador estructurado, sin concatenarlos como SQL o interpretar su cont
 
 ## Acceso protegido — actualización M1-06
 
-Desde el20/11/2026 el descubrimiento usa AccesoPostgresProtegido y la API pública
+Desde el20/11/2026 el descubrimiento usa AccesoFuentesProtegido y la API pública
 SecretosApi de TC-11 con el proveedor real de M1. Se retiró el adaptador provisional
 AccesoPostgresConfigurado. Los alias TIC_SOURCE_* no se consultan en producción;
 las referencias anteriores requieren ingreso explícito de material y vinculación

@@ -17,6 +17,7 @@ function id(value:string){if(!UUID.test(value))throw new ApiError(422,'INVALID_I
 const base=(p:string)=>`/api/v1/projects/${id(p)}/sources`;
 const path=(p:string,s:string)=>base(p)+'/'+id(s);
 const revision=(n:number)=>Number.isSafeInteger(n)&&n>=0;
+function tables(r:PgDiscovery,p:string,s:string){valid(r?.project_id===p&&r.source_id===s&&UUID.test(r.request_id)&&Array.isArray(r.tables)&&r.tables.length<=50);r.tables.forEach(a=>valid(UUID.test(a.asset_id)&&UUID.test(a.metadata_version_id)&&typeof a.name==='string'&&typeof a.namespace==='string'));return r;}
 function source(s:Source,p:string){valid(s?.project_id===p&&UUID.test(s.id)&&UUID.test(s.organization_id)&&typeof s.name==='string'&&typeof s.type==='string'&&['enabled','disabled','retired'].includes(s.status)&&revision(s.revision));}
 function receipt(s:Receipt,p:string,sid?:string){valid(s?.project_id===p&&UUID.test(s.id)&&(!sid||s.id===sid)&&['enabled','disabled','retired'].includes(s.status)&&revision(s.revision));}
 function credentials(s:CredentialState,p:string,sid:string){valid(s?.project_id===p&&s.source_id===sid&&revision(s.source_revision)&&(s.credential_revision===null||revision(s.credential_revision))&&['active','disabled','retired','needs_configuration'].includes(s.status)&&typeof s.configured==='boolean');}
@@ -31,7 +32,7 @@ export function createSourcesClient(t:SourceTransport){
       r.data.forEach(s=>source(s,p));return r;
     },
     async detail(p:string,s:string,signal?:AbortSignal){const r=(await t.get<SourceDetail>(path(p,s),signal)).data;source(r,p);valid(r.id===s&&r.configuration&&typeof r.configuration==='object'&&!Array.isArray(r.configuration)&&Object.values(r.configuration).every(v=>typeof v==='string'));return r;},
-    async create(p:string,name:string,type:'postgresql'|'csv',configuration:Record<string,string>,reason:string,signal?:AbortSignal){const r=(await t.write<Receipt>('POST',base(p),{name,type,configuration,reason},signal)).data;receipt(r,p);return r;},
+    async create(p:string,name:string,type:'postgresql'|'mysql'|'csv',configuration:Record<string,string>,reason:string,signal?:AbortSignal){const r=(await t.write<Receipt>('POST',base(p),{name,type,configuration,reason},signal)).data;receipt(r,p);return r;},
     async edit(p:string,s:string,name:string,configuration:Record<string,string>,expected_revision:number,reason:string,signal?:AbortSignal){const r=(await t.write<Receipt>('PUT',path(p,s),{name,configuration,expected_revision,reason},signal)).data;receipt(r,p,s);return r;},
     async state(p:string,s:string,op:'activations'|'deactivations'|'retirements',expected_revision:number,reason:string,signal?:AbortSignal){const r=(await t.write<Receipt>('POST',path(p,s)+'/'+op,{expected_revision,reason},signal)).data;receipt(r,p,s);return r;},
     async credentials(p:string,s:string,signal?:AbortSignal){const r=(await t.get<CredentialState>(path(p,s)+'/credentials',signal)).data;credentials(r,p,s);return r;},
@@ -44,7 +45,8 @@ export function createSourcesClient(t:SourceTransport){
       valid(r?.project_id===p&&UUID.test(r.id)&&r.size_bytes===file.size&&r.encoding==='utf-8'&&r.delimiter===delimiter&&/^[0-9a-f]{64}$/.test(r.sha256)&&typeof r.sample_complete==='boolean'&&Number.isInteger(r.sampled_rows)&&r.sampled_rows>=0&&r.sampled_rows<=1000);return r;
     },
     async csv(p:string,s:string,expected_revision:number,signal?:AbortSignal){const r=(await t.write<CsvDiscovery>('POST',path(p,s)+'/csv-discoveries',{expected_revision},signal)).data;valid(r?.project_id===p&&r.source_id===s&&r.source_revision===expected_revision&&UUID.test(r.asset_id)&&UUID.test(r.metadata_version_id)&&UUID.test(r.execution_id)&&['created','unchanged'].includes(r.outcome)&&typeof r.sample_complete==='boolean');return r;},
-    async postgres(p:string,s:string,expected_revision:number,schemas:string[],signal?:AbortSignal){const r=(await t.write<PgDiscovery>('POST',path(p,s)+'/postgres-discoveries',{expected_revision,schemas},signal)).data;valid(r?.project_id===p&&r.source_id===s&&UUID.test(r.request_id)&&Array.isArray(r.tables)&&r.tables.length<=50);r.tables.forEach(a=>valid(UUID.test(a.asset_id)&&UUID.test(a.metadata_version_id)&&typeof a.name==='string'&&typeof a.namespace==='string'));return r;},
+    async postgres(p:string,s:string,expected_revision:number,schemas:string[],signal?:AbortSignal){const r=(await t.write<PgDiscovery>('POST',path(p,s)+'/postgres-discoveries',{expected_revision,schemas},signal)).data;return tables(r,p,s);},
+    async mysql(p:string,s:string,expected_revision:number,signal?:AbortSignal){const r=(await t.write<PgDiscovery>('POST',path(p,s)+'/mysql-discoveries',{expected_revision},signal)).data;return tables(r,p,s);},
   };return api;
 }
 export type SourcesClient=ReturnType<typeof createSourcesClient>;

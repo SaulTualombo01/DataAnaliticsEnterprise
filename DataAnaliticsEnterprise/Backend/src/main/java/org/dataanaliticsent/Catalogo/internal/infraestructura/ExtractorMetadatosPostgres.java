@@ -17,9 +17,9 @@ import org.dataanaliticsent.TroncoComun.secretos.SecretosException;
 
 @Component
 public class ExtractorMetadatosPostgres implements ExtractorPostgres {
-    private final AccesoPostgresProtegido acceso;
+    private final AccesoFuentesProtegido acceso;
     private final LimitesDescubrimiento limites;
-    public ExtractorMetadatosPostgres(AccesoPostgresProtegido acceso, LimitesDescubrimiento limites) {
+    public ExtractorMetadatosPostgres(AccesoFuentesProtegido acceso, LimitesDescubrimiento limites) {
         this.acceso = acceso; this.limites = limites;
     }
 

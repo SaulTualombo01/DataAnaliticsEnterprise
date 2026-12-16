@@ -48,6 +48,20 @@ describe('operaciones visibles y formularios',()=>{
     render(<SourceExecution api={stub({test})} source={source} permitted={false} testAllowed grants={[]} expired={vi.fn()} openAsset={vi.fn()}/>);
     expect(screen.queryByRole('button',{name:'Descubrir metadatos'})).toBeNull();await user.click(screen.getByRole('button',{name:'Probar conexión'}));await screen.findByText(/El origen rechazó/);expect(screen.queryByText(/Conexión PostgreSQL verificada/)).toBeNull();
   });
+  it('MySQL descubre la base configurada sin pedir esquemas y registra con puerto 3306',async()=>{
+    const user=userEvent.setup(),mysql=vi.fn().mockResolvedValue({project_id:project,source_id:sourceId,request_id:other,completed_at:at,tables:[]}),postgres=vi.fn();
+    const mysqlSource:SourceDetail={...source,type:'mysql',configuration:{host:'db.example.test',port:'3306',database:'ventas'}};
+    const view=render(<SourceExecution api={stub({mysql,postgres})} source={mysqlSource} permitted testAllowed={false} grants={[]} expired={vi.fn()} openAsset={vi.fn()}/>);
+    expect(screen.queryByLabelText('Esquemas a descubrir')).toBeNull();await user.click(screen.getByRole('button',{name:'Descubrir metadatos'}));
+    await waitFor(()=>expect(mysql).toHaveBeenCalledWith(project,sourceId,2,expect.anything()));expect(postgres).not.toHaveBeenCalled();view.unmount();
+    const create=vi.fn().mockResolvedValue({id:sourceId,project_id:project,status:'disabled',revision:0,updated_at:at});
+    render(<CreateSource api={stub({create})} project={project} expired={vi.fn()} close={vi.fn()} done={vi.fn()}/>);
+    await user.type(screen.getByLabelText('Nombre de la fuente'),'Tienda');await user.selectOptions(screen.getByLabelText('Tipo de fuente'),'mysql');
+    expect((screen.getByLabelText('Puerto MySQL') as HTMLInputElement).value).toBe('3306');
+    await user.type(screen.getByLabelText('Servidor MySQL'),'db.example.test');await user.type(screen.getByLabelText('Base de datos de origen'),'tienda');await user.type(screen.getByLabelText('Motivo del cambio'),'Alta autorizada');
+    await user.click(screen.getByRole('button',{name:'Registrar fuente'}));
+    await waitFor(()=>expect(create).toHaveBeenCalledWith(project,'Tienda','mysql',{host:'db.example.test',port:'3306',database:'tienda',sslmode:'verify-full'},'Alta autorizada',expect.anything()));
+  });
   it('un lector ve el estado sin recibir controles de credenciales',async()=>{
     render(<Credentials api={stub({credentials:vi.fn().mockResolvedValue(credential)})} source={source} writable grants={grants('m1.sources.read')} expired={vi.fn()} changed={vi.fn()}/>);
     await screen.findByText('Disponibles');expect(screen.queryByRole('button',{name:'Reemplazar credenciales'})).toBeNull();

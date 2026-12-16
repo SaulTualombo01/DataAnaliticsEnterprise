@@ -9,29 +9,32 @@ import java.util.Map;
 import java.util.UUID;
 import org.dataanaliticsent.TroncoComun.autorizacion.AutorizacionApi;
 import org.dataanaliticsent.TroncoComun.autorizacion.SolicitudAcceso;
+import org.dataanaliticsent.Catalogo.DescubrimientoMysqlApi;
 import org.dataanaliticsent.Catalogo.DescubrimientoPostgresApi;
+import org.dataanaliticsent.Catalogo.FuentesException;
 import org.dataanaliticsent.Catalogo.internal.dominio.*;
 import org.dataanaliticsent.TroncoComun.identidad.IdentidadActualApi;
 import org.springframework.stereotype.Service;
 
 @Service
-public class ServicioDescubrimientoPostgres implements DescubrimientoPostgresApi {
+public class ServicioDescubrimientoMetadatos implements DescubrimientoPostgresApi, DescubrimientoMysqlApi {
     private final IdentidadActualApi identidad;
     private final AutorizacionApi autorizacion;
     private final RepositorioCatalogo datos;
     private final ExtractorPostgres extractor;
+    private final ExtractorMysql extractorMysql;
     private final PublicadorDescubrimiento publicador;
     private final Clock reloj;
     private final LimitesDescubrimiento limites;
-    public ServicioDescubrimientoPostgres(IdentidadActualApi identidad, AutorizacionApi autorizacion,
-            RepositorioCatalogo datos, ExtractorPostgres extractor, PublicadorDescubrimiento publicador,
+    public ServicioDescubrimientoMetadatos(IdentidadActualApi identidad, AutorizacionApi autorizacion,
+            RepositorioCatalogo datos, ExtractorPostgres extractor, ExtractorMysql extractorMysql, PublicadorDescubrimiento publicador,
             Clock reloj, LimitesDescubrimiento limites) {
-        this.identidad=identidad; this.autorizacion=autorizacion; this.datos=datos;
-        this.extractor=extractor; this.publicador=publicador; this.reloj=reloj; this.limites=limites;
+        this.identidad=identidad; this.autorizacion=autorizacion; this.datos=datos; this.extractor=extractor;
+        this.extractorMysql=extractorMysql; this.publicador=publicador; this.reloj=reloj; this.limites=limites;
     }
 
     @Override
-    public Resultado descubrir(Solicitud solicitud) {
+    public Resultado descubrir(DescubrimientoPostgresApi.Solicitud solicitud) {
         UUID actor = identidad.usuarioId();
         autorizacion.exigir(actor,SolicitudAcceso.recurso("m1.discovery.execute",solicitud.projectId(),
                 SolicitudAcceso.TipoRecurso.SOURCE,solicitud.sourceId()));
@@ -42,12 +45,28 @@ public class ServicioDescubrimientoPostgres implements DescubrimientoPostgresApi
             throw new IllegalArgumentException("Esquemas de descubrimiento inválidos");
         }
         FuenteDatos fuente = datos.buscarFuente(solicitud.projectId(),solicitud.sourceId()).orElseThrow();
-        if(solicitud.expectedRevision()!=null&&fuente.revision()!=solicitud.expectedRevision())throw new org.dataanaliticsent.Catalogo.FuentesException(org.dataanaliticsent.Catalogo.FuentesException.Tipo.REVISION);
+        if(solicitud.expectedRevision()!=null&&fuente.revision()!=solicitud.expectedRevision())throw new FuentesException(FuentesException.Tipo.REVISION);
         if (fuente.type() != FuenteDatos.Tipo.POSTGRESQL || fuente.status() != FuenteDatos.Estado.ENABLED) {
             throw new IllegalArgumentException("El descubrimiento exige fuente PostgreSQL habilitada");
         }
         // El extractor cierra su transacción de solo lectura antes de publicar en la plataforma.
-        List<ExtractorPostgres.Tabla> tablas = extractor.extraer(fuente,solicitud.schemas());
+        return registrar(actor,fuente,solicitud.schemas(),extractor.extraer(fuente,solicitud.schemas()));
+    }
+
+    @Override
+    public Resultado descubrirMysql(DescubrimientoMysqlApi.Solicitud solicitud) {
+        UUID actor = identidad.usuarioId();
+        autorizacion.exigir(actor,SolicitudAcceso.recurso("m1.discovery.execute",solicitud.projectId(),
+                SolicitudAcceso.TipoRecurso.SOURCE,solicitud.sourceId()));
+        FuenteDatos fuente = datos.buscarFuente(solicitud.projectId(),solicitud.sourceId()).orElseThrow();
+        if (fuente.revision()!=solicitud.expectedRevision()) throw new FuentesException(FuentesException.Tipo.REVISION);
+        if (fuente.type() != FuenteDatos.Tipo.MYSQL || fuente.status() != FuenteDatos.Estado.ENABLED) {
+            throw new IllegalArgumentException("El descubrimiento exige fuente MySQL habilitada");
+        }
+        return registrar(actor,fuente,List.of(fuente.configuration().get("database")),extractorMysql.extraer(fuente));
+    }
+
+    private Resultado registrar(UUID actor, FuenteDatos fuente, List<String> schemas, List<ExtractorPostgres.Tabla> tablas) {
         UUID requestId = UUID.randomUUID();
         var ahora = reloj.instant();
         Map<LocalizadorTabla,UUID> ids = new HashMap<>();
@@ -75,7 +94,7 @@ public class ServicioDescubrimientoPostgres implements DescubrimientoPostgresApi
             estados.add(new EstadoCatalogo(activo,campos,restricciones));
             recibos.add(new TablaRegistrada(asset,version,tabla.locator().namespace(),tabla.locator().name(),campos.size(),restricciones.size()));
         }
-        publicador.publicar(actor,fuente,solicitud.schemas(),List.copyOf(estados),requestId,ahora);
+        publicador.publicar(actor,fuente,schemas,List.copyOf(estados),requestId,ahora);
         return new Resultado(requestId,fuente.projectId(),fuente.id(),ahora,recibos);
     }
 }
