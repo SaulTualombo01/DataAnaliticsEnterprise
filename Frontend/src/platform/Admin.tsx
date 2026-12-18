@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { AdminAccess, Project } from './contracts';
 import { Administrators, Companies, CompanyMembers, Invitations, Projects, Users } from './AdminLists';
 import type { AdminProps } from './AdminLists';
 import { Members } from './Members';
 import { Empty, Load, Status, useQuery } from './ui';
+import { Pastilla } from '../shared/movimiento';
+
+function Subnav({label,current,children}:{label:string;current:string;children:ReactNode}) {
+  return <nav className="subnav" aria-label={label}><Pastilla activa={current}/>{children}</nav>;
+}
 
 export function Administration({initial,refreshKey=0,...props}:{initial:AdminAccess;refreshKey?:number}&AdminProps) {
   const {api,expired}=props;
@@ -19,11 +25,11 @@ export function Administration({initial,refreshKey=0,...props}:{initial:AdminAcc
     {access?<div className="retained-view" hidden={!fresh}>{(()=>{
 
     const root=access.platform_permissions;
-    return <><nav className="subnav" aria-label="Administración de plataforma">
+    return <><Subnav label="Administración de plataforma" current={view}>
       {root.includes('tc.organizations.read')?<button className="secondary" aria-current={view==='companies'?'page':undefined} onClick={()=>setView('companies')}>Empresas</button>:null}
       {root.includes('tc.users.read')?<button className="secondary" aria-current={view==='users'?'page':undefined} onClick={()=>setView('users')}>Usuarios globales</button>:null}
       {org?<button className="secondary" aria-current={view==='company'?'page':undefined} onClick={()=>setView('company')}>Empresa seleccionada</button>:null}
-    </nav>
+    </Subnav>
     {view==='companies'&&root.includes('tc.organizations.read')?<Companies {...props} permissions={root} select={id=>{setOrg(id);setView('company');}}/>:
      view==='users'&&root.includes('tc.users.read')?<Users {...props} permissions={root}/>:
      org&&access.selected_organization?<CompanyArea key={org} {...props} access={access}/>:
@@ -46,7 +52,7 @@ function CompanyArea({access,...props}:{access:AdminAccess}&AdminProps) {
   const current=tabs.some(t=>t.id===tab)?tab:tabs[0]?.id;
   return <section aria-label="Empresa administrada"><div className="company-heading"><div><p className="context-label">Empresa administrada</p><h2>{c.name}</h2></div><Status value={c.status}/></div>
     {c.status!=='active'?<p className="warning-note">La empresa está inactiva. Las operaciones ordinarias no están disponibles.</p>:null}
-    <nav className="subnav" aria-label="Gestión de empresa">{tabs.map(t=><button className="secondary" key={t.id} aria-current={current===t.id?'page':undefined} onClick={()=>setTab(t.id)}>{t.label}</button>)}</nav>
+    <Subnav label="Gestión de empresa" current={current}>{tabs.map(t=><button className="secondary" key={t.id} aria-current={current===t.id?'page':undefined} onClick={()=>setTab(t.id)}>{t.label}</button>)}</Subnav>
     {current==='projects'?<Projects {...props} org={c.id} permissions={p} manage={project=>{setChosen(project);setTab('members');}}/>:
      current==='users'?<Users {...props} org={c.id} permissions={p}/>:
      current==='invites'?<Invitations {...props} org={c.id} permissions={p}/>:

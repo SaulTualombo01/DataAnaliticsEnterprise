@@ -27,61 +27,60 @@ export function useQualityNotice() {
 /** Decoración del valor visible; nunca agrega ni promedia reglas. */
 export function MetricGauge({value, tone = 'info'}: {value: number | null; tone?: string}) {
     const reduced = useReducedMotion();
-    const colors: Record<string, string> = {good:'#18765a', bad:'#b54232', info:'#247280'};
+    const colors: Record<string, string> = {good: 'var(--success)', bad: 'var(--danger)', info: 'var(--primary)'};
     const amount = value == null ? 0 : Math.min(100, Math.max(0, value));
     return <div className="metric-gauge relative" aria-hidden="true"><RadialBarChart width={80} height={80} innerRadius="78%" outerRadius="96%" startAngle={90} endAngle={-270} data={[{value:amount,fill:colors[tone] ?? colors.info}]}>
-        <PolarAngleAxis type="number" domain={[0,100]} tick={false}/><RadialBar dataKey="value" background={{fill:'#edf1f3'}} cornerRadius={8} isAnimationActive={!reduced} animationDuration={650}/>
-    </RadialBarChart>{value == null ? <span className="absolute inset-0 flex items-center justify-center text-slate-400">—</span> : null}</div>;
+        <PolarAngleAxis type="number" domain={[0,100]} tick={false}/><RadialBar dataKey="value" background={{fill: 'var(--muted)'}} cornerRadius={8} isAnimationActive={!reduced} animationDuration={650}/>
+    </RadialBarChart>{value == null ? <span className="absolute inset-0 flex items-center justify-center text-muted-foreground">—</span> : null}</div>;
 }
 
 const buttonVariants = cva(
-    'ui-button inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    'ui-button inline-flex min-h-(--button-height) shrink-0 items-center justify-center gap-2 rounded-full px-(--button-pad) py-1.5 leading-tight font-semibold transition-[color,background-color,border-color,scale] duration-200 ease-out active:scale-[0.97] motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
     {variants: {variant: {
-        primary: 'border border-primary bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80',
-        outline: 'border border-input bg-card text-foreground hover:border-primary/50 hover:bg-accent active:bg-secondary',
-        secondary: 'border border-transparent bg-secondary text-secondary-foreground hover:bg-accent active:bg-border',
-        destructive: 'border border-destructive/30 bg-card text-destructive hover:bg-destructive hover:text-white',
-        inverse: 'border border-white/50 bg-transparent text-white hover:bg-white hover:text-slate-900',
-        link: 'border-0 bg-transparent text-primary underline-offset-4 hover:underline',
-        navigation: 'nav-item border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground',
-        tool: 'tool-tile border border-border bg-card text-foreground hover:border-primary/50 hover:bg-accent'
+        primary: 'border border-primary bg-primary text-primary-foreground hover:border-action-hover hover:bg-action-hover hover:text-action-hover-foreground',
+        outline: 'border border-border bg-raised text-foreground hover:border-action-hover hover:bg-action-hover hover:text-action-hover-foreground',
+        secondary: 'border border-transparent bg-secondary text-secondary-foreground hover:bg-action-hover hover:text-action-hover-foreground',
+        destructive: 'border border-destructive/30 bg-raised text-danger hover:border-destructive hover:bg-destructive hover:text-destructive-foreground',
+        link: 'border-0 bg-transparent px-0 text-primary underline-offset-4 hover:underline',
+        segment: 'border-0 bg-transparent text-muted-foreground not-aria-[current]:hover:text-foreground aria-[current]:text-primary',
+        tool: 'tool-tile w-full justify-start gap-3.5 rounded-none border-0 bg-transparent px-0 py-3 text-left font-normal whitespace-normal text-foreground active:scale-100'
     }}, defaultVariants: {variant: 'outline'}}
 );
 
-type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'destructive' | 'inverse' | 'link' | 'navigation' | 'tool';
+type ButtonVariant = 'primary' | 'outline' | 'secondary' | 'destructive' | 'link' | 'segment' | 'tool';
 export function Button({className, variant = 'outline', type, ...props}: ComponentProps<'button'> & {variant?: ButtonVariant}) {
     return <button {...props} type={type} data-slot="button" data-variant={variant} className={cn(buttonVariants({variant}),className)}/>;
 }
 
-const control = 'ui-control w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground shadow-xs transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-destructive';
+const control = 'ui-control w-full min-w-0 rounded-lg border border-input bg-raised px-3.5 py-2 text-foreground transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20';
 export function Input({type, className, ...props}: ComponentProps<'input'>) {
     const check = type === 'checkbox' || type === 'radio';
-    return <input {...props} type={type} data-slot="input" className={cn(type === 'hidden' ? '' : check ? 'ui-check size-4 shrink-0 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring' : control, className)}/>;
+    return <input {...props} type={type} data-slot="input" className={cn(type === 'hidden' ? '' : check ? 'ui-check size-4.5 shrink-0 cursor-pointer accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring' : control, className)}/>;
 }
 export function Select({className, ...props}: ComponentProps<'select'>) {
-    return <select {...props} data-slot="native-select" className={cn(control,'min-h-10 cursor-pointer pe-8',className)}/>;
+    return <select {...props} data-slot="native-select" className={cn(control,'cursor-pointer pe-10',className)}/>;
 }
 export function Textarea({className, ...props}: ComponentProps<'textarea'>) {
     return <textarea {...props} data-slot="textarea" className={cn(control,'min-h-24 resize-y',className)}/>;
 }
 export function Table({className, ...props}: ComponentProps<'table'>) {
-    return <table {...props} data-slot="table" className={cn('ui-table w-full text-left text-sm',className)}/>;
+    return <table {...props} data-slot="table" className={cn('ui-table w-full text-left',className)}/>;
 }
 export function Card({className, ...props}: ComponentProps<'section'>) {
-    return <section {...props} data-slot="card" className={cn('surface-card min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-xs',className)}/>;
+    return <section {...props} data-slot="card" className={cn('surface-card text-card-foreground',className)}/>;
 }
 export function CardHeader({className, ...props}: ComponentProps<'div'>) {
-    return <div {...props} data-slot="card-header" className={cn('panel-header flex flex-wrap items-center justify-between gap-4 border-b border-border p-5',className)}/>;
+    return <div {...props} data-slot="card-header" className={cn('panel-header flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4',className)}/>;
 }
 export function CardContent({className, ...props}: ComponentProps<'div'>) {
-    return <div {...props} data-slot="card-content" className={cn('p-5',className)}/>;
+    return <div {...props} data-slot="card-content" className={cn('px-6 pb-6',className)}/>;
 }
 export function CardFooter({className, ...props}: ComponentProps<'div'>) {
-    return <div {...props} data-slot="card-footer" className={cn('panel-footer flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3',className)}/>;
+    return <div {...props} data-slot="card-footer" className={cn('panel-footer flex flex-wrap items-center justify-between gap-2 border-t border-border',className)}/>;
 }
 
 export function FilterPanel({title, children}: {title: string; children: ReactNode}) {
-    return <section className="filter-panel surface-card p-5 mb-4" aria-label={title}><div className="filter-heading"><PanelIcon name="search"/><h2>{title}</h2></div>{children}</section>;
+    return <section className="filter-panel surface-card p-6 mb-5" aria-label={title}><div className="filter-heading"><PanelIcon name="search"/><h2>{title}</h2></div>{children}</section>;
 }
 
 export function PanelIcon({name, className = ''}: {name: string; className?: string}) {
@@ -90,7 +89,6 @@ export function PanelIcon({name, className = ''}: {name: string; className?: str
         evaluations: 'M8 4h12l5 5v19H8z M20 4v6h5 M12 16h9 M12 21h6',
         rules: 'M11 6h16 M11 16h16 M11 26h16 M4 5l2 2 3-4 M4 15l2 2 3-4 M4 25l2 2 3-4',
         incidents: 'M16 4l13 23H3z M16 12v7 M16 23v1',
-        accounts: 'M20 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M6 28v-4a10 10 0 0 1 20 0v4',
         database: 'M5 8c0-5 22-5 22 0s-22 5-22 0 M5 8v8c0 5 22 5 22 0V8 M5 16v8c0 5 22 5 22 0v-8',
         chart: 'M5 4v23h24 M10 21v-6 M17 21V9 M24 21V5',
         shield: 'M16 3l11 4v8c0 7-11 14-11 14S5 22 5 15V7z M11 15l4 4 7-8',
@@ -99,9 +97,9 @@ export function PanelIcon({name, className = ''}: {name: string; className?: str
         arrow: 'M6 16h20 M18 8l8 8-8 8',
         search: 'M24 14a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M22 22l7 7',
         check: 'M6 16l7 7L27 8',
-        logout: 'M14 5H5v22h9 M16 16h13 M23 10l6 6-6 6'
+        close: 'M8 8l16 16 M24 8L8 24'
     };
-    return <svg className={`panel-icon ${className}`} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name] ?? paths.database}/></svg>;
+    return <svg className={`panel-icon ${className}`} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name] ?? paths.database}/></svg>;
 }
 
 export function ErrorMessage({error, id}: { error: unknown; id?: string }) {
@@ -114,7 +112,7 @@ export function ErrorMessage({error, id}: { error: unknown; id?: string }) {
 export function Status({value, context}: { value: string; context?: 'execution' | 'quality' | 'input' }) {
     const tone = ['PASS', 'RESOLVED', 'ACTIVE'].includes(value) ? 'good' : ['FAIL', 'FAILED', 'CRITICAL', 'HIGH'].includes(value) ? 'bad' : ['EXPIRED', 'DELETED', 'UNAVAILABLE', 'PARTIAL_COVERAGE', 'NOT_EVALUABLE', 'QUEUED', 'OPEN', 'MEDIUM'].includes(value) ? 'warning' : ['RUNNING', 'COMPLETED', 'IN_PROGRESS'].includes(value) ? 'info' : 'neutral';
     const text = context === 'quality' && value === 'PASS' ? 'Cumple reglas seleccionadas' : context === 'quality' && value === 'FAIL' ? 'No cumple reglas seleccionadas' : label(value);
-    return <span className={`status ${tone}${value === 'RUNNING' ? ' status-running' : ''}`} aria-label={text + (context === 'execution' ? ` (${value})` : '')}>{value === 'RUNNING' ? <span className="status-dot" aria-hidden="true"/> : null}{text}{context === 'execution' ? <small className="status-code">{value}</small> : null}</span>;
+    return <span className={`status ${tone}`} aria-label={text + (context === 'execution' ? ` (${value})` : '')}>{value === 'RUNNING' ? <span className="status-dot" aria-hidden="true"/> : null}{text}{context === 'execution' ? <small className="status-code">{value}</small> : null}</span>;
 }
 
 export function InputStatus({value}: {value?: string}) {
@@ -146,7 +144,7 @@ export function Dialog({title, children, close, variant, busy = false}: { title:
         if (!busy) close();
     }}>
         <div className="dialog-heading flex items-center justify-between gap-4"><div className="dialog-title"><span><PanelIcon name={variant === 'evaluation' ? 'chart' : variant === 'evidence' ? 'shield' : 'evaluations'}/></span><h2 id={titleId}>{title}</h2></div>
-            <Button variant="outline" aria-label="Cerrar formulario" disabled={busy} onClick={close}>×</Button>
+            <Button variant="secondary" className="size-9 min-h-9 p-0" aria-label="Cerrar formulario" disabled={busy} onClick={close}><PanelIcon name="close"/></Button>
         </div>
         {children}</dialog>;
 }
@@ -195,7 +193,7 @@ export function Form({children, submit, label: action = 'Guardar', cancel, varia
     }}>
         <fieldset className={variant === 'filters' ? 'min-w-0' : undefined} disabled={pending}>{children}</fieldset>
         <ErrorMessage id={errorId} error={error}/>
-        <div className={`form-actions flex flex-wrap justify-end gap-2 ${variant === 'filters' ? 'lg:col-start-2' : 'mt-4 pt-4'}`}>{cancel ?
+        <div className={`form-actions flex flex-wrap justify-end gap-2 ${variant === 'filters' ? 'lg:col-start-2' : 'mt-5'}`}>{cancel ?
             <Button type="button" disabled={pending} onClick={cancel}>{cancelLabel}</Button> : null}
             <Button variant="primary" disabled={pending || submitDisabled}
                     aria-busy={pending}>{pending ? <span className="button-spinner" aria-hidden="true"/> : null}{pending ? variant === 'filters' ? 'Aplicando…' : 'Guardando…' : action}</Button>

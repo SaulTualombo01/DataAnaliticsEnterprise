@@ -158,13 +158,40 @@ describe('pantalla de gobierno', () => {
     expect(within(fila).getByText('Borrador')).toBeTruthy();
   });
 
-  it('lista la auditoría con gráfico y valida el código de acción', async () => {
+  it('lista la auditoría con su actividad y valida el código de acción', async () => {
     const user = userEvent.setup(); pantalla(createGobiernoDemo());
     await user.click(screen.getByRole('tab', { name: 'Auditoría' }));
     expect(await screen.findByRole('table', { name: 'Eventos de auditoría del proyecto' })).toBeTruthy();
-    expect(screen.getByText('Eventos por día en esta página, según su resultado')).toBeTruthy();
+    expect(await screen.findByRole('group', { name: /Actividad por día/ })).toBeTruthy();
     await user.type(screen.getByLabelText('Acción'), 'Crear Política');
     await user.click(screen.getByRole('button', { name: 'Filtrar' }));
     expect(screen.getByText('Usa un código de acción como m3.policies.create')).toBeTruthy();
+  });
+
+  it('al elegir un día de la actividad filtra la lista por ese día local', async () => {
+    const client = createGobiernoDemo();
+    const ahora = new Date(); ahora.setHours(12, 0, 0, 0);
+    const suceso = { id: rid, actor_type: 'USER', actor_id: DEMO.actor, organization_id: null, project_id: DEMO.proyecto, resource_type: 'gobierno.politica', resource_id: null, action: 'm3.policies.create', occurred_at: ahora.toISOString(), outcome: 'DENIED' as const, request_id: rid, safe_details: '{}' };
+    const auditoria = vi.spyOn(client, 'auditoria').mockImplementation(async (_p, _f, page, _s, tamano = 25) => ({ items: [suceso], page, pageSize: tamano, hasNext: false }));
+    const user = userEvent.setup(); pantalla(client);
+    await user.click(screen.getByRole('tab', { name: 'Auditoría' }));
+    const dia = await screen.findByRole('button', { name: /: 1 evento, 1 denegado$/ });
+    await user.click(dia);
+    const inicio = new Date(ahora); inicio.setHours(0, 0, 0, 0);
+    const fin = new Date(inicio); fin.setDate(fin.getDate() + 1);
+    expect(auditoria.mock.lastCall?.[1]).toMatchObject({ from: inicio.toISOString(), to: fin.toISOString() });
+    expect(dia.getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Quitar día' }));
+    expect(auditoria.mock.lastCall?.[1]).toMatchObject({ from: undefined, to: undefined });
+  });
+
+  it('si el periodo no cabe en el tope de páginas lo avisa en vez de mostrar días en cero', async () => {
+    const client = createGobiernoDemo();
+    const suceso = (page: number) => ({ id: rid.slice(0, -2) + String(page).padStart(2, '0'), actor_type: 'USER', actor_id: DEMO.actor, organization_id: null, project_id: DEMO.proyecto, resource_type: 'gobierno.politica', resource_id: null, action: 'm3.policies.create', occurred_at: new Date().toISOString(), outcome: 'SUCCESS' as const, request_id: rid, safe_details: '{}' });
+    vi.spyOn(client, 'auditoria').mockImplementation(async (_p, _f, page, _s, tamano = 25) => ({ items: [suceso(page)], page, pageSize: tamano, hasNext: true }));
+    const user = userEvent.setup(); pantalla(client);
+    await user.click(screen.getByRole('tab', { name: 'Auditoría' }));
+    expect(await screen.findByText(/Se cargaron los 10 eventos más recientes/)).toBeTruthy();
+    expect((screen.getAllByRole('button', { name: /: sin cargar$/ })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 });

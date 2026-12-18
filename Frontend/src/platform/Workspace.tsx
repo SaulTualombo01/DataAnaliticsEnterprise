@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react';
 import type { Gateway, Profile } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
-import { Brand } from '../shared/Brand';
 import { modules, CalidadView } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
@@ -11,6 +10,7 @@ import type { WorkContext } from './contracts';
 import { Auth } from './Auth';
 import { Administration } from './Admin';
 import { Empty, ErrorNote, Field, Load, Paginator, roleNames, Status, Table, useAction, useQuery } from './ui';
+import { BarraCuenta, EncabezadoVista, MenuLateral } from '../shared/Cabecera';
 
 const GobiernoPlataforma=lazy(()=>import('../modules/gobierno/GobiernoPlataforma'));
 
@@ -56,14 +56,10 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
   const module=modules.find(m=>m.id===view);
   const title=view==='contexts'?'Tus proyectos':view==='administration'?'Administración':module?.title||'Espacio de trabajo';
   const description=view==='contexts'?'Selecciona el proyecto en el que vas a trabajar.':view==='administration'?'Gestiona empresas, personas y accesos dentro de tus facultades.':module?.description;
-  return <div className="app-shell real-shell"><aside className="sidebar"><Brand variant="inverse"/>
-    <nav aria-label="Componentes de la plataforma"><button className="nav-item" aria-current={view==='contexts'?'page':undefined} onClick={()=>{setView('contexts');setNotice('');}}>Mis proyectos</button>
-      {canAdmin?<button className="nav-item" aria-current={view==='administration'?'page':undefined} onClick={()=>{setView('administration');setNotice('');}}>Administración</button>:null}
-      {modules.map(m=><button className="nav-item" key={m.id} aria-current={view===m.id?'page':undefined} onClick={()=>{setView(m.id);setNotice('');}}><span className="module-code">{m.code}</span>{m.label}</button>)}
-    </nav><div className="sidebar-note"><strong>Accesos por proyecto</strong><p>La administración de una empresa y el acceso a sus datos se conceden por separado.</p></div>
-  </aside><div className="workspace"><header className="topbar"><div><span className="context-label">{ready?.selected?.organization_name||'Espacio de trabajo'}</span><strong>{ready?.selected?.project_name||'Sin proyecto de trabajo seleccionado'}</strong></div>
-    <div className="account"><span>{profile.display_name}</span><button type="button" className="secondary" onClick={()=>{setNotice('');setEpoch(n=>n+1);}}>Actualizar acceso</button><button className="secondary" disabled={logout.pending} onClick={()=>void logout.run(()=>gateway.logout(),loggedOut)}>{logout.pending?'Cerrando…':'Cerrar sesión'}</button></div>
-  </header><main id="main" className="content"><div className="page-heading"><div><h1 id="view-heading" tabIndex={-1}>{title}</h1><p>{description}</p></div>{module?<span className="module-label">{module.code}</span>:null}</div>
+  const secciones=[{id:'contexts',label:'Mis proyectos'},...(canAdmin?[{id:'administration',label:'Administración'}]:[]),...modules];
+  return <div className="app-shell real-shell"><MenuLateral secciones={secciones} activa={view} elegir={id=>{setView(id as View);setNotice('');}} nota={{titulo:'Accesos por proyecto',texto:'La administración de una empresa y el acceso a sus datos se conceden por separado.'}}/><div className="workspace"><BarraCuenta usuario={profile.display_name}>
+    <button type="button" className="secondary" onClick={()=>{setNotice('');setEpoch(n=>n+1);}}>Actualizar acceso</button><button className="secondary" disabled={logout.pending} onClick={()=>void logout.run(()=>gateway.logout(),loggedOut)}>{logout.pending?'Cerrando…':'Cerrar sesión'}</button>
+  </BarraCuenta><main id="main" className="content"><EncabezadoVista id="view-heading" titulo={title} descripcion={description} codigo={module?.code} organizacion={ready?.selected?.organization_name||'Espacio de trabajo'} proyecto={ready?.selected?.project_name||'Sin proyecto de trabajo seleccionado'}/>
     {notice?<p className="success-note" role="status">{notice}</p>:null}
     {logout.error?<div><p className="error-text">No se pudo cerrar la sesión. Vuelve a intentarlo.</p><ErrorNote error={logout.error}/></div>:null}
     <Load query={q.state} retry={q.reload}>{data=><>

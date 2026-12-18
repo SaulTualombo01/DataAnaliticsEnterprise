@@ -55,15 +55,15 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
     const cuerpo = await pedir<T>(ruta, { method: metodo, headers: cabeceras, body: datos === undefined ? undefined : JSON.stringify(datos) });
     return cuerpo.data;
   }
-  async function lista<T>(ruta: string, consulta: URLSearchParams, page: number, validar: (item: T) => void, signal?: AbortSignal): Promise<Pagina<T>> {
+  async function lista<T>(ruta: string, consulta: URLSearchParams, page: number, validar: (item: T) => void, signal?: AbortSignal, tamano = PAGINA): Promise<Pagina<T>> {
     if (!Number.isSafeInteger(page) || page < 1) throw new ApiError(422);
-    consulta.set('page', String(page)); consulta.set('page_size', String(PAGINA));
+    consulta.set('page', String(page)); consulta.set('page_size', String(tamano));
     const cuerpo = await pedir<T[]>(`${ruta}?${consulta}`, { signal });
     const info = cuerpo.meta.page_info;
-    valido(Array.isArray(cuerpo.data) && cuerpo.data.length <= PAGINA && info?.page === page && info.page_size === PAGINA
+    valido(Array.isArray(cuerpo.data) && cuerpo.data.length <= tamano && info?.page === page && info.page_size === tamano
       && info.returned_count === cuerpo.data.length && typeof info.has_next === 'boolean');
     cuerpo.data.forEach(validar);
-    return { items: cuerpo.data, page, pageSize: PAGINA, hasNext: info!.has_next };
+    return { items: cuerpo.data, page, pageSize: tamano, hasNext: info!.has_next };
   }
   const base = (project: string) => `/api/v1/projects/${id(project)}`;
   const activo = (project: string, asset: string) => `${base(project)}/assets/${id(asset)}`;
@@ -104,13 +104,13 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
       const p = await escribir<Politica>('POST', `${base(project)}/governance-policies/${id(actual.id)}/status-changes`, { status, reason }, actual.revision);
       politica(p, project); return p;
     },
-    auditoria(project, filtro: FiltroAuditoria, page, signal) {
+    auditoria(project, filtro: FiltroAuditoria, page, signal, tamano) {
       const consulta = new URLSearchParams();
       if (filtro.action?.trim()) consulta.set('action', filtro.action.trim());
       if (filtro.outcome) consulta.set('outcome', filtro.outcome);
       if (filtro.from) consulta.set('from', filtro.from);
       if (filtro.to) consulta.set('to', filtro.to);
-      return lista<Evento>(`${base(project)}/audit-events`, consulta, page, e => evento(e, project), signal);
+      return lista<Evento>(`${base(project)}/audit-events`, consulta, page, e => evento(e, project), signal, tamano);
     },
   };
 }
