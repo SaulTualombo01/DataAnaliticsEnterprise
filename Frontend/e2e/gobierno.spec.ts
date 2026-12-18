@@ -22,6 +22,8 @@ test('gobierno en demostración: activo, evaluación, políticas y auditoría si
 
   await page.getByRole('tab', { name: 'Auditoría' }).click();
   await expect(page.getByRole('table', { name: 'Eventos de auditoría del proyecto' })).toBeVisible();
-  await expect(page.locator('.recharts-bar-rectangle').first()).toBeVisible();
+  const actividad = page.getByRole('group', { name: /Actividad por día/ });
+  await actividad.getByRole('button', { name: /: [1-9]\d* evento/ }).last().click();
+  await expect(page.getByRole('heading', { name: /^Eventos del (lunes|martes|miércoles|jueves|viernes|sábado|domingo)/ })).toBeVisible();
   expect(calls).toEqual([]);
 });

@@ -2,6 +2,9 @@ import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, Resu
 
 export type Tono = 'exito' | 'alerta' | 'peligro' | 'neutro' | 'info';
 
+/** Color sólido de puntos y tramos según el estado; siempre va junto a su texto. */
+export const COLOR_PUNTO: Record<Tono, string> = { exito: 'bg-success', alerta: 'bg-chart-2', peligro: 'bg-destructive', neutro: 'bg-input', info: 'bg-info' };
+
 export const CUMPLIMIENTO: Record<EstadoCumplimiento, { texto: string; tono: Tono }> = {
   COMPLIANT: { texto: 'Cumple', tono: 'exito' },
   NON_COMPLIANT: { texto: 'No cumple', tono: 'peligro' },
@@ -40,6 +43,15 @@ export const ACCIONES: Record<string, string> = {
   'm1.assets.register': 'Activo registrado en el catálogo', 'm1.discovery.complete': 'Descubrimiento del catálogo',
   'auth.login': 'Inicio de sesión',
 };
+
+const diaYMes = new Intl.DateTimeFormat('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
+const hora = new Intl.DateTimeFormat('es-EC', { timeStyle: 'short' });
+/** Día local como AAAA-MM-DD: sirve de clave, se ordena como texto y es el formato del control de fecha. */
+export const claveDia = (f: Date) => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+export const fechaDeClave = (clave: string) => new Date(`${clave}T00:00:00`);
+export const diaLargo = (clave: string) => diaYMes.format(fechaDeClave(clave));
+export const formatoHora = (iso: string) => hora.format(new Date(iso));
+export const plural = (n: number, palabra: string) => `${n} ${palabra}${n === 1 ? '' : 's'}`;
 
 const fechaHora = new Intl.DateTimeFormat('es-EC', { dateStyle: 'short', timeStyle: 'short' });
 export const formatoFecha = (iso: string) => fechaHora.format(new Date(iso));

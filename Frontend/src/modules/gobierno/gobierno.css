@@ -19,7 +19,7 @@
 .m3-root button:hover:not(:disabled) {
   margin: 0;
   padding: 0;
-  border: 0 solid;
+  border: 0 solid var(--border);
   border-radius: 0;
   background: transparent;
   color: inherit;

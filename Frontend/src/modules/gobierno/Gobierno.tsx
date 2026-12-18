@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { MotionConfig } from 'motion/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Toaster } from '@/components/ui/toast';
 import { ActivoTab } from './ActivoTab';
@@ -36,8 +37,8 @@ export function Gobierno({ client, proyecto, permisos, usuario, expirada, activo
   }
   return (
     <div className="m3-root">
-      <Toaster>
-        <Tabs defaultValue={pestanas[0]} className="gap-4">
+      <MotionConfig reducedMotion="user"><Toaster>
+        <Tabs defaultValue={pestanas[0]}>
           <TabsList>
             {pestanas.includes('activo') ? <TabsTrigger value="activo">Activo</TabsTrigger> : null}
             {pestanas.includes('politicas') ? <TabsTrigger value="politicas">Políticas</TabsTrigger> : null}
@@ -53,7 +54,7 @@ export function Gobierno({ client, proyecto, permisos, usuario, expirada, activo
             ? <TabsContent value="auditoria"><AuditoriaTab client={client} proyecto={proyecto} expirada={expirada} /></TabsContent>
             : null}
         </Tabs>
-      </Toaster>
+      </Toaster></MotionConfig>
     </div>
   );
 }

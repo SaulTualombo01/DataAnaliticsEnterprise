@@ -58,6 +58,9 @@ export type FiltroAuditoria = { action?: string; outcome?: ResultadoEvento; from
 export type NuevaPolitica = { name: string; description: string | null; category: Categoria; owner_id: string };
 export type DatosFicha = { owner_id: string | null; classification: Clasificacion | null; reason: string };
 
+/** Mayor tamaño de página que admite el contrato. */
+export const TAMANO_MAXIMO = 100;
+
 /** Operaciones de M3 que usa la pantalla. La implementación real es HTTP; la de demostración, en memoria. */
 export interface GobiernoClient {
   resumen(project: string, asset: string, signal?: AbortSignal): Promise<Resumen>;
@@ -67,7 +70,7 @@ export interface GobiernoClient {
   politicas(project: string, filtro: FiltroPoliticas, page: number, signal?: AbortSignal): Promise<Pagina<Politica>>;
   crearPolitica(project: string, nueva: NuevaPolitica): Promise<Politica>;
   cambiarEstado(project: string, politica: Politica, status: EstadoPolitica, reason: string): Promise<Politica>;
-  auditoria(project: string, filtro: FiltroAuditoria, page: number, signal?: AbortSignal): Promise<Pagina<Evento>>;
+  auditoria(project: string, filtro: FiltroAuditoria, page: number, signal?: AbortSignal, tamano?: number): Promise<Pagina<Evento>>;
 }
 
 /** Permisos m3.* que condicionan la interfaz; el servidor los vuelve a comprobar siempre. */

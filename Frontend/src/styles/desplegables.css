@@ -1,0 +1,65 @@
+/*
+ * Listas desplegables nativas con el mismo aspecto que components/ui/select.tsx.
+ * Los navegadores sin «base-select» conservan su lista propia.
+ */
+@supports (appearance: base-select) {
+  .app-shell select, .dialog select, :root select.ui-control,
+  .app-shell select::picker(select), .dialog select::picker(select), :root select.ui-control::picker(select) { appearance: base-select; }
+
+  select { align-items: center; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  select:disabled { cursor: not-allowed; }
+  select::picker-icon { display: none; }
+
+  select::picker(select) {
+    inset: auto;
+    position-area: block-end center;
+    position-try: normal flip-block;
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-height: calc-size(max-content, min(size, 11.5rem));
+    max-height: min(22rem, 100% - 12px);
+    margin: 6px 0;
+    padding: 6px;
+    overflow: hidden auto;
+    border: 0;
+    border-radius: calc(var(--radius) * 1.4);
+    background: var(--popover);
+    color: var(--foreground);
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    translate: 0 -6px;
+    transition: opacity .16s ease-out, translate .16s ease-out, overlay .16s allow-discrete, display .16s allow-discrete;
+  }
+  select:open::picker(select) { opacity: 1; translate: 0; }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -6px; } }
+
+  select option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    min-height: 38px;
+    padding: .5rem .75rem;
+    border-radius: calc(var(--radius) * .8);
+    font-size: .93rem;
+    font-weight: 400;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select option:is(:hover, :focus-visible):not(:disabled) { outline: 0; background: var(--accent); color: var(--accent-foreground); }
+  select option:disabled { color: var(--muted-foreground); cursor: default; }
+  select option::checkmark {
+    content: "";
+    order: 1;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    background: var(--primary);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  @media (prefers-reduced-motion: reduce) { select::picker(select) { transition: none; } }
+  @media (forced-colors: active) { select::picker(select) { border: 1px solid CanvasText; } }
+}
