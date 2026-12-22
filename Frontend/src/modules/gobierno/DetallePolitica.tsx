@@ -12,9 +12,10 @@ import { toast } from '@/components/ui/toast';
 import { ApiError, message } from '@/shared/errors';
 import { Aparecer } from './comunes';
 import { esquemaActivo, esquemaEdicion, esquemaRegla, motivo } from './esquemas';
-import { CATEGORIA, CLASIFICACION, REGLA } from './etiquetas';
-import type { CambiosPolitica, GobiernoClient, Politica, Regla } from './tipos';
+import { CATEGORIA, CLASIFICACION, REGLA, textoRegla } from './etiquetas';
+import type { CambiosPolitica, GobiernoClient, Politica } from './tipos';
 import { CATEGORIAS, CLASIFICACIONES, PERMISOS, TIPOS_REGLA } from './tipos';
+import { Versiones } from './Versiones';
 
 type Textos = { exito: string; sinCambio: string; fallo: string };
 type Aplicar = (operacion: () => Promise<Politica>, textos: Textos, errores?: Partial<Record<number, string>>) => Promise<boolean>;
@@ -27,15 +28,9 @@ const OPCIONES_CATEGORIA = CATEGORIAS.map(c => ({ value: c, label: CATEGORIA[c] 
 const OPCIONES_REGLA = TIPOS_REGLA.map(t => ({ value: t, label: REGLA[t].texto }));
 const OPCIONES_CLASIFICACION = CLASIFICACIONES.map(c => ({ value: c, label: CLASIFICACION[c] }));
 
-const textoRegla = (r: Regla) => {
-  const tipo = (REGLA as Partial<Record<string, { texto: string }>>)[r.type]?.texto ?? r.type;
-  const nivel = r.parameter ? (CLASIFICACION as Partial<Record<string, string>>)[r.parameter] ?? r.parameter : null;
-  return nivel ? `${tipo}: ${nivel}` : tipo;
-};
-
 /** Edición de una política: datos, reglas y activos. Cada cambio pide motivo y envía la revisión leída. */
-export function DetallePolitica({ politica, client, proyecto, permisos, cambiada, id }: {
-  politica: Politica; client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; cambiada(p: Politica): void; id: string;
+export function DetallePolitica({ politica, client, proyecto, permisos, cambiada, expirada, id }: {
+  politica: Politica; client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; cambiada(p: Politica): void; expirada(): void; id: string;
 }) {
   const editable = politica.status !== 'RETIRED';
   const aplicar: Aplicar = async (operacion, textos, errores = {}) => {
@@ -59,6 +54,9 @@ export function DetallePolitica({ politica, client, proyecto, permisos, cambiada
         <Datos {...seccion(PERMISOS.politicasEditar)} />
         <Reglas {...seccion(PERMISOS.politicasReglas)} />
         <Activos {...seccion(PERMISOS.politicasActivos)} />
+        {permisos.has(PERMISOS.resumen)
+          ? <Versiones client={client} proyecto={proyecto} tipo="gobierno.politica" recurso={politica.id} vigente={politica.current_version_id} expirada={expirada} />
+          : null}
       </div>
     </Aparecer>
   );

@@ -1,9 +1,9 @@
 import { aborted, ApiError, UUID } from '@/shared/errors';
 import type {
   CambiosPolitica, DatosFicha, EntradaCronologia, EstadoPolitica, Evaluacion, Evento, Ficha, FiltroAuditoria, FiltroPoliticas,
-  GobiernoClient, NuevaPolitica, NuevaRegla, Pagina, Politica, Resumen,
+  Comparacion, GobiernoClient, NuevaPolitica, NuevaRegla, Pagina, Politica, Resumen, TipoVersionable, Version,
 } from './tipos';
-import { CATEGORIAS, CLASIFICACIONES, ESTADOS_CUMPLIMIENTO, ESTADOS_POLITICA, RESULTADOS, SECCIONES } from './tipos';
+import { CATEGORIAS, CLASIFICACIONES, ESTADOS_CUMPLIMIENTO, ESTADOS_POLITICA, RESULTADOS, SECCIONES, TIPOS_CAMBIO } from './tipos';
 
 type Respuesta<T> = { data: T; meta: { request_id: string; page_info?: { page: number; page_size: number; returned_count: number; has_next: boolean } } };
 
@@ -24,6 +24,11 @@ function ficha(f: Ficha, project: string, asset: string) {
 }
 function evaluacion(e: Evaluacion, project: string, asset: string) {
   valido(UUID.test(e?.id ?? '') && e.project_id === project && e.asset_id === asset && ESTADOS_CUMPLIMIENTO.includes(e.status) && Array.isArray(e.policies));
+}
+function version(v: Version, project: string, tipo: string, recurso: string) {
+  valido(UUID.test(v?.id ?? '') && v.project_id === project && v.resource_type === tipo && v.resource_id === recurso
+    && Number.isSafeInteger(v.number) && v.number >= 1 && uuidONulo(v.previous_version_id) && typeof v.state === 'string'
+    && typeof v.reason === 'string' && typeof v.created_at === 'string');
 }
 function evento(e: Evento, project: string) {
   valido(UUID.test(e?.id ?? '') && e.project_id === project && typeof e.action === 'string' && RESULTADOS.includes(e.outcome) && typeof e.occurred_at === 'string');
@@ -69,6 +74,10 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
   }
   const base = (project: string) => `/api/v1/projects/${id(project)}`;
   const activo = (project: string, asset: string) => `${base(project)}/assets/${id(asset)}`;
+  const versionesDe = (project: string, tipo: TipoVersionable, recurso: string) => {
+    if (!/^gobierno\.[a-z_]+$/.test(tipo)) throw new ApiError(422, 'INVALID_IDENTIFIER');
+    return `${base(project)}/versions/${tipo}/${id(recurso)}`;
+  };
   async function cambiarPolitica(metodo: 'POST' | 'PATCH', project: string, actual: Politica, sufijo: string, datos: unknown) {
     const p = await escribir<Politica>(metodo, `${base(project)}/governance-policies/${id(actual.id)}${sufijo}`, datos, actual.revision);
     politica(p, project); valido(p.id === actual.id); return p;
@@ -112,6 +121,16 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
     quitarRegla: async (project, actual, ruleId, reason) => cambiarPolitica('POST', project, actual, '/rule-removals', { rule_id: id(ruleId), reason }),
     asociarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/assets', { asset_id: id(asset), reason }),
     retirarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/asset-removals', { asset_id: id(asset), reason }),
+    versiones: async (project, tipo, recurso, page, signal) =>
+      lista<Version>(versionesDe(project, tipo, recurso), new URLSearchParams(), page, v => version(v, project, tipo, recurso), signal),
+    async compararVersiones(project, tipo, recurso, desde, hasta, signal) {
+      const consulta = new URLSearchParams({ from: id(desde), to: id(hasta) });
+      const c = (await pedir<Comparacion>(`${versionesDe(project, tipo, recurso)}/comparison?${consulta}`, { signal })).data;
+      version(c?.from, project, tipo, recurso); version(c.to, project, tipo, recurso);
+      valido(c.from.id === desde && c.to.id === hasta && Array.isArray(c.changes)
+        && c.changes.every(x => typeof x?.field === 'string' && TIPOS_CAMBIO.includes(x.change_type)));
+      return c;
+    },
     auditoria(project, filtro: FiltroAuditoria, page, signal) {
       const consulta = new URLSearchParams();
       if (filtro.action?.trim()) consulta.set('action', filtro.action.trim());

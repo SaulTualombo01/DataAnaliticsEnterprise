@@ -1,6 +1,7 @@
 import { ApiError } from '@/shared/errors';
 import type {
-  EntradaCronologia, Evaluacion, Evento, Ficha, GobiernoClient, Grafo, Pagina, Politica, Relacion, ResultadoPolitica,
+  CambioVersion, EntradaCronologia, Evaluacion, Evento, Ficha, GobiernoClient, Grafo, Pagina, Politica, Relacion, ResultadoPolitica,
+  Version,
 } from './tipos';
 
 // Datos sintéticos con la misma forma que las respuestas reales de M3. No son datos de negocio.
@@ -24,6 +25,20 @@ const espera = (signal?: AbortSignal) => new Promise<void>((resolver, rechazar) 
   const t = setTimeout(resolver, 450);
   signal?.addEventListener('abort', () => { clearTimeout(t); rechazar(new DOMException('Aborted', 'AbortError')); });
 });
+/** JSON canónico como RepresentacionCanonica del backend: claves ordenadas y sin espacios. */
+const canonico = (v: unknown): string => v === null || typeof v !== 'object' ? JSON.stringify(v ?? null)
+  : Array.isArray(v) ? `[${v.map(canonico).join(',')}]`
+  : `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canonico((v as Record<string, unknown>)[k])}`).join(',')}}`;
+const huella = (texto: string) => {
+  let h = 0x811c9dc5;
+  for (const c of texto) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0').repeat(8);
+};
+const estadoPolitica = (p: Politica) => ({
+  name: p.name, description: p.description, category: p.category, owner_id: p.owner_id, status: p.status, asset_ids: [...p.asset_ids].sort(),
+  rules: [...p.rules].sort((a, b) => a.type.localeCompare(b.type) || (a.parameter ?? '').localeCompare(b.parameter ?? '')),
+});
+const estadoFicha = (f: Ficha) => ({ owner_id: f.owner_id, classification: f.classification });
 const pagina = <T,>(todo: T[], page: number): Pagina<T> =>
   ({ items: todo.slice((page - 1) * PAGINA, page * PAGINA), page, pageSize: PAGINA, hasNext: todo.length > page * PAGINA });
 
@@ -69,6 +84,18 @@ export function createGobiernoDemo(): GobiernoClient {
     { id: uuid(602), project_id: DEMO.proyecto, origin_asset_id: DEMO.activo, target_asset_id: DEMO.destino, type: 'ALIMENTA', description: 'KPI de ticket promedio', status: 'ACTIVE', current_version_id: uuid(702), created_at: hace(1550), created_by: DEMO.actor, retired_at: null, retired_by: null },
   ];
   let ultima: Evaluacion | null = null;
+  const versiones = new Map<string, Version[]>();
+  for (const p of politicas) {
+    if (p.status === 'ACTIVE') {
+      versionar('gobierno.politica', p.id, estadoPolitica({ ...p, status: 'DRAFT', rules: [] }), 'Alta de la política', hace(9000));
+      versionar('gobierno.politica', p.id, estadoPolitica({ ...p, status: 'DRAFT' }), 'Regla inicial acordada con el responsable', hace(8000));
+    }
+    p.current_version_id = versionar('gobierno.politica', p.id, estadoPolitica(p), p.status === 'ACTIVE' ? 'Aprobada por el comité de datos' : 'Alta de la política', hace(7000)).id;
+  }
+  if (ficha) {
+    versionar('gobierno.ficha_activo', DEMO.activo, estadoFicha({ ...ficha, classification: 'INTERNA' }), 'Alta de la ficha', hace(600));
+    ficha.current_version_id = versionar('gobierno.ficha_activo', DEMO.activo, estadoFicha(ficha), 'Contiene datos de clientes', hace(20)).id;
+  }
 
   function exigirProyecto(project: string) { if (project !== DEMO.proyecto) throw new ApiError(404, 'RESOURCE_NOT_FOUND'); }
   function exigirActivo(project: string, asset: string) { exigirProyecto(project); if (asset !== DEMO.activo) throw new ApiError(404, 'RESOURCE_NOT_FOUND'); }
@@ -109,10 +136,24 @@ export function createGobiernoDemo(): GobiernoClient {
     if (p.status === 'RETIRED') throw new ApiError(409, 'CONFLICT');
     return p;
   }
-  function guardarPolitica(p: Politica, cambio: Partial<Politica>, action: string) {
-    const nueva: Politica = { ...p, ...cambio, revision: p.revision + 1, current_version_id: crypto.randomUUID(), updated_at: new Date().toISOString() };
+  function guardarPolitica(p: Politica, cambio: Partial<Politica>, action: string, reason: string) {
+    const nueva: Politica = { ...p, ...cambio, revision: p.revision + 1, updated_at: new Date().toISOString() };
+    nueva.current_version_id = versionar('gobierno.politica', nueva.id, estadoPolitica(nueva), reason).id;
     politicas = politicas.map(x => x.id === nueva.id ? nueva : x); registrar(action, 'gobierno.politica');
     return nueva;
+  }
+  function versionar(tipo: string, recurso: string, estado: object, reason: string, created_at = new Date().toISOString()): Version {
+    const clave = `${tipo}:${recurso}`;
+    const lista = versiones.get(clave) ?? [];
+    const state = canonico(estado);
+    if (lista[0]?.state === state) return lista[0];
+    const v: Version = {
+      id: crypto.randomUUID(), project_id: DEMO.proyecto, resource_type: tipo, resource_id: recurso, number: (lista[0]?.number ?? 0) + 1,
+      previous_version_id: lista[0]?.id ?? null, created_at, actor_type: 'USER', actor_id: DEMO.actor, reason, representation_version: 1,
+      state, content_hash: huella(state), audit_event_id: null,
+    };
+    versiones.set(clave, [v, ...lista]);
+    return v;
   }
 
   const grafo = (): Grafo => ({
@@ -144,7 +185,8 @@ export function createGobiernoDemo(): GobiernoClient {
       await espera(); exigirActivo(project, asset);
       if ((ficha?.revision ?? null) !== revision) throw new ApiError(412, 'PRECONDITION_FAILED');
       if (datos.owner_id && !PARTICIPANTES.includes(datos.owner_id)) throw new ApiError(422, 'VALIDATION_ERROR');
-      ficha = { project_id: project, asset_id: asset, owner_id: datos.owner_id, classification: datos.classification, revision: (ficha?.revision ?? -1) + 1, current_version_id: crypto.randomUUID(), updated_at: new Date().toISOString(), updated_by: DEMO.actor };
+      ficha = { project_id: project, asset_id: asset, owner_id: datos.owner_id, classification: datos.classification, revision: (ficha?.revision ?? -1) + 1, current_version_id: '', updated_at: new Date().toISOString(), updated_by: DEMO.actor };
+      ficha.current_version_id = versionar('gobierno.ficha_activo', asset, estadoFicha(ficha), datos.reason).id;
       registrar('m3.asset_profiles.update', 'gobierno.ficha_activo');
       return ficha;
     },
@@ -158,13 +200,14 @@ export function createGobiernoDemo(): GobiernoClient {
       await espera(); exigirProyecto(project);
       if (politicas.some(p => p.status !== 'RETIRED' && p.name.toLowerCase() === nueva.name.trim().toLowerCase())) throw new ApiError(409, 'CONFLICT');
       const creada: Politica = { ...politica(politicas.length + 10, nueva.name.trim(), nueva.category, 'DRAFT', []), id: crypto.randomUUID(), description: nueva.description ?? '', owner_id: nueva.owner_id, asset_ids: [], revision: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      creada.current_version_id = versionar('gobierno.politica', creada.id, estadoPolitica(creada), 'Alta de la política').id;
       politicas = [...politicas, creada]; registrar('m3.policies.create', 'gobierno.politica');
       return creada;
     },
-    async cambiarEstado(project, actual, status) {
+    async cambiarEstado(project, actual, status, reason) {
       await espera();
       const p = vigente(project, actual);
-      return p.status === status ? p : guardarPolitica(p, { status }, 'm3.policies.lifecycle');
+      return p.status === status ? p : guardarPolitica(p, { status }, 'm3.policies.lifecycle', reason);
     },
     async editarPolitica(project, actual, cambios) {
       await espera();
@@ -174,32 +217,54 @@ export function createGobiernoDemo(): GobiernoClient {
       if (cambios.owner_id !== undefined && cambios.owner_id !== p.owner_id && !PARTICIPANTES.includes(cambios.owner_id)) throw new ApiError(422, 'VALIDATION_ERROR');
       const nueva = { name, description: cambios.description === undefined ? p.description : cambios.description ?? '', category: cambios.category ?? p.category, owner_id: cambios.owner_id ?? p.owner_id };
       const igual = nueva.name === p.name && nueva.description === p.description && nueva.category === p.category && nueva.owner_id === p.owner_id;
-      return igual ? p : guardarPolitica(p, nueva, 'm3.policies.update');
+      return igual ? p : guardarPolitica(p, nueva, 'm3.policies.update', cambios.reason);
     },
     async agregarRegla(project, actual, regla) {
       await espera();
       const p = editable(project, actual);
       if ((regla.type === 'CLASIFICACION_MINIMA') !== (regla.parameter !== null)) throw new ApiError(422, 'VALIDATION_ERROR');
       if (p.rules.some(r => r.type === regla.type && r.parameter === regla.parameter)) return p;
-      return guardarPolitica(p, { rules: [...p.rules, { id: crypto.randomUUID(), type: regla.type, parameter: regla.parameter }] }, 'm3.policies.rules.add');
+      return guardarPolitica(p, { rules: [...p.rules, { id: crypto.randomUUID(), type: regla.type, parameter: regla.parameter }] }, 'm3.policies.rules.add', regla.reason);
     },
-    async quitarRegla(project, actual, ruleId) {
+    async quitarRegla(project, actual, ruleId, reason) {
       await espera();
       const p = editable(project, actual);
       if (!p.rules.some(r => r.id === ruleId)) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
-      return guardarPolitica(p, { rules: p.rules.filter(r => r.id !== ruleId) }, 'm3.policies.rules.remove');
+      return guardarPolitica(p, { rules: p.rules.filter(r => r.id !== ruleId) }, 'm3.policies.rules.remove', reason);
     },
-    async asociarActivo(project, actual, asset) {
+    async asociarActivo(project, actual, asset, reason) {
       await espera();
       const p = editable(project, actual);
       if (p.asset_ids.includes(asset)) return p;
       if (!CATALOGO.includes(asset)) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
-      return guardarPolitica(p, { asset_ids: [...p.asset_ids, asset] }, 'm3.policies.assets.add');
+      return guardarPolitica(p, { asset_ids: [...p.asset_ids, asset] }, 'm3.policies.assets.add', reason);
     },
-    async retirarActivo(project, actual, asset) {
+    async retirarActivo(project, actual, asset, reason) {
       await espera();
       const p = editable(project, actual);
-      return p.asset_ids.includes(asset) ? guardarPolitica(p, { asset_ids: p.asset_ids.filter(a => a !== asset) }, 'm3.policies.assets.remove') : p;
+      return p.asset_ids.includes(asset) ? guardarPolitica(p, { asset_ids: p.asset_ids.filter(a => a !== asset) }, 'm3.policies.assets.remove', reason) : p;
+    },
+    async versiones(project, tipo, recurso, page, signal) {
+      await espera(signal); exigirProyecto(project);
+      const lista = versiones.get(`${tipo}:${recurso}`);
+      if (!lista) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      return pagina(lista, page);
+    },
+    async compararVersiones(project, tipo, recurso, desde, hasta, signal) {
+      await espera(signal); exigirProyecto(project);
+      const lista = versiones.get(`${tipo}:${recurso}`) ?? [];
+      const from = lista.find(v => v.id === desde);
+      const to = lista.find(v => v.id === hasta);
+      if (!from || !to) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      const a = JSON.parse(from.state) as Record<string, unknown>;
+      const b = JSON.parse(to.state) as Record<string, unknown>;
+      const changes: CambioVersion[] = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort().flatMap(field => {
+        const antes = field in a ? canonico(a[field]) : null;
+        const despues = field in b ? canonico(b[field]) : null;
+        if (antes === despues) return [];
+        return [{ field, change_type: antes === null ? 'AGREGADO' : despues === null ? 'ELIMINADO' : 'MODIFICADO', old_value: antes, new_value: despues }];
+      });
+      return { from, to, changes };
     },
     async auditoria(project, filtro, page, signal) {
       await espera(signal); exigirProyecto(project);

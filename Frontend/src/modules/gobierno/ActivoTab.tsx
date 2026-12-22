@@ -17,6 +17,7 @@ import { ACCIONES, CLASIFICACION, CUMPLIMIENTO, MOTIVO, RESULTADO, corto, format
 import { useCarga } from './useCarga';
 import type { Clasificacion, Ficha, GobiernoClient, Resumen } from './tipos';
 import { CLASIFICACIONES, PERMISOS } from './tipos';
+import { Versiones } from './Versiones';
 
 type Props = { client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; usuario: string; expirada(): void; activoInicial?: string };
 
@@ -113,7 +114,7 @@ function DetalleActivo({ client, proyecto, activo, permisos, usuario, expirada }
       </div>
 
       <FichaCard client={client} proyecto={proyecto} activo={activo} ficha={r.governance_profile} bloqueada={sinPermiso('FICHA')}
-        editable={permisos.has(PERMISOS.fichaActualizar)} usuario={usuario} guardada={f => actualizar({ governance_profile: f })} />
+        editable={permisos.has(PERMISOS.fichaActualizar)} usuario={usuario} guardada={f => actualizar({ governance_profile: f })} expirada={expirada} />
 
       {permisos.has(PERMISOS.resumen) && permisos.has(PERMISOS.auditoria)
         ? <Historial key={historial} client={client} proyecto={proyecto} activo={activo} expirada={expirada} />
@@ -162,8 +163,9 @@ const esquemaFicha = z.object({
 type FormFicha = z.input<typeof esquemaFicha>;
 const OPCIONES_CLASIFICACION = [{ value: 'NINGUNA', label: 'Sin definir' }, ...CLASIFICACIONES.map(c => ({ value: c, label: CLASIFICACION[c] }))];
 
-function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuario, guardada }: {
-  client: GobiernoClient; proyecto: string; activo: string; ficha: Ficha | null; bloqueada: boolean; editable: boolean; usuario: string; guardada(f: Ficha): void;
+function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuario, guardada, expirada }: {
+  client: GobiernoClient; proyecto: string; activo: string; ficha: Ficha | null; bloqueada: boolean; editable: boolean; usuario: string;
+  guardada(f: Ficha): void; expirada(): void;
 }) {
   const [editando, setEditando] = useState(false);
   const form = useForm<FormFicha>({
@@ -231,6 +233,9 @@ function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuar
                 </div>
               </FieldGroup>
             </form>)}
+        {ficha && !bloqueada && !editando
+          ? <div className="mt-4 border-t pt-3"><Versiones client={client} proyecto={proyecto} tipo="gobierno.ficha_activo" recurso={activo} vigente={ficha.current_version_id} expirada={expirada} /></div>
+          : null}
       </CardContent>
     </Card>
   );

@@ -95,6 +95,37 @@ describe('cliente HTTP de gobierno', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  const version = (n: number, cambios: object = {}) => ({
+    id: `00000000-0000-4000-8000-00000000070${n}`, project_id: DEMO.proyecto, resource_type: 'gobierno.politica', resource_id: politica().id,
+    number: n, previous_version_id: null, created_at: '2026-12-01T10:00:00Z', actor_type: 'USER', actor_id: DEMO.actor, reason: 'Alta',
+    representation_version: 1, state: '{"name":"PII"}', content_hash: 'a'.repeat(64), audit_event_id: null, ...cambios,
+  });
+
+  it('lista versiones y rechaza las de otro recurso', async () => {
+    const info = { page_info: { page: 1, page_size: 25, returned_count: 1, has_next: false } };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respuesta([version(2)], info)).mockResolvedValueOnce(respuesta([version(2, { resource_id: DEMO.activo })], info));
+    const client = createGobiernoClient(fetcher);
+    const pagina = await client.versiones(DEMO.proyecto, 'gobierno.politica', politica().id, 1);
+    expect(pagina.items[0].number).toBe(2);
+    expect(String(fetcher.mock.calls[0][0])).toBe(`/api/v1/projects/${DEMO.proyecto}/versions/gobierno.politica/${politica().id}?page=1&page_size=25`);
+    await expect(client.versiones(DEMO.proyecto, 'gobierno.politica', politica().id, 1)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('compara dos versiones con from y to, y valida la respuesta', async () => {
+    const [v1, v2] = [version(1), version(2)];
+    const cambio = { field: 'name', change_type: 'MODIFICADO', old_value: '"PII"', new_value: '"PII clientes"' };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respuesta({ from: v1, to: v2, changes: [cambio] })).mockResolvedValueOnce(respuesta({ from: v2, to: v1, changes: [] }));
+    const client = createGobiernoClient(fetcher);
+    const c = await client.compararVersiones(DEMO.proyecto, 'gobierno.politica', politica().id, v1.id, v2.id);
+    expect(c.changes).toEqual([cambio]);
+    const url = new URL(String(fetcher.mock.calls[0][0]), 'http://localhost');
+    expect(url.pathname).toMatch(/\/comparison$/);
+    expect(Object.fromEntries(url.searchParams)).toEqual({ from: v1.id, to: v2.id });
+    await expect(client.compararVersiones(DEMO.proyecto, 'gobierno.politica', politica().id, v1.id, v2.id)).rejects.toMatchObject({ status: 502 });
+    await expect(client.compararVersiones(DEMO.proyecto, 'catalogo.activo' as 'gobierno.politica', politica().id, v1.id, v2.id)).rejects.toMatchObject({ status: 422 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('no construye rutas con identificadores inválidos', async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(createGobiernoClient(fetcher).resumen('../otro', DEMO.activo)).rejects.toMatchObject({ status: 422 });
@@ -259,6 +290,57 @@ describe('pantalla de gobierno', () => {
     for (const boton of ['Editar datos', 'Agregar regla', 'Asociar activo', 'Quitar', 'Retirar']) {
       expect(within(fila).queryByRole('button', { name: new RegExp(boton) })).toBeNull();
     }
+  });
+
+  it('compara las versiones de la ficha del activo', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo(), todos, DEMO.activo);
+    await user.click(await screen.findByRole('button', { name: 'Ver versiones' }));
+    const lista = await screen.findByRole('list', { name: 'Versiones registradas' });
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(lista).getByText('Vigente')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Comparar' }));
+    const tabla = await screen.findByRole('table', { name: 'Cambios de la versión 1 a la 2' }, { timeout: 3000 });
+    const fila = within(tabla).getByRole('row', { name: /Clasificación/ });
+    expect(within(fila).getByText('Modificado')).toBeTruthy();
+    expect(within(fila).getByText('Interna')).toBeTruthy();
+    expect(within(fila).getByText('Confidencial')).toBeTruthy();
+  });
+
+  it('muestra el contenido de una versión de política y exige dos versiones distintas', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo());
+    const fila = await abrirDetalle(user, 'Datos personales protegidos');
+    await user.click(within(fila).getByRole('button', { name: 'Ver versiones' }));
+    const lista = await within(fila).findByRole('list', { name: 'Versiones registradas' });
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(3);
+    const primera = within(lista).getByText('Versión 1').closest('li')!;
+    await user.click(within(primera).getByRole('button', { name: 'Ver contenido' }));
+    const contenido = within(primera).getByLabelText('Contenido de la versión 1');
+    expect(within(contenido).getByText('Borrador')).toBeTruthy();
+    expect(within(contenido).getByText('Sin reglas')).toBeTruthy();
+    await user.click(within(fila).getByLabelText('Desde'));
+    await user.click(await screen.findByRole('option', { name: /^Versión 3 ·/ }));
+    await user.click(within(fila).getByRole('button', { name: 'Comparar' }));
+    expect(within(fila).getByText('Elige dos versiones distintas')).toBeTruthy();
+    await user.click(within(fila).getByLabelText('Desde'));
+    await user.click(await screen.findByRole('option', { name: /^Versión 1 ·/ }));
+    await user.click(within(fila).getByRole('button', { name: 'Comparar' }));
+    const tabla = await within(fila).findByRole('table', { name: 'Cambios de la versión 1 a la 3' }, { timeout: 3000 });
+    expect(within(tabla).getByRole('row', { name: /Estado/ })).toBeTruthy();
+    expect(within(tabla).getByText('Exige un responsable')).toBeTruthy();
+  });
+
+  it('una edición crea una versión nueva y sin historial no se ofrecen versiones', async () => {
+    const client = createGobiernoDemo();
+    const [p] = (await client.politicas(DEMO.proyecto, { q: 'Retención' }, 1)).items;
+    const editada = await client.editarPolitica(DEMO.proyecto, p, { name: 'Retención 5 años', reason: 'Plazo legal' });
+    const versiones = await client.versiones(DEMO.proyecto, 'gobierno.politica', p.id, 1);
+    expect(versiones.items.map(v => v.number)).toEqual([2, 1]);
+    expect(versiones.items[0]).toMatchObject({ id: editada.current_version_id, reason: 'Plazo legal' });
+    const sinCambio = await client.editarPolitica(DEMO.proyecto, editada, { name: 'Retención 5 años', reason: 'Igual' });
+    expect(sinCambio.revision).toBe(editada.revision);
+    const user = userEvent.setup(); pantalla(createGobiernoDemo(), [PERMISOS.politicasLeer]);
+    const fila = await abrirDetalle(user, 'Retención de pedidos');
+    expect(within(fila).queryByRole('button', { name: 'Ver versiones' })).toBeNull();
   });
 
   it('lista la auditoría con gráfico y valida el código de acción', async () => {

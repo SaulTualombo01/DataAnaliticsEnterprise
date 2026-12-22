@@ -14,6 +14,10 @@ test('gobierno en demostración: activo, evaluación, políticas y auditoría si
   await page.getByRole('button', { name: 'Evaluar ahora' }).click();
   await expect(page.getByText('Cumplimiento evaluado')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Ver versiones' }).click();
+  await page.getByRole('button', { name: 'Comparar' }).click();
+  await expect(page.getByRole('table', { name: 'Cambios de la versión 1 a la 2' })).toBeVisible();
+
   await page.getByRole('tab', { name: 'Políticas' }).click();
   await expect(page.getByText('Retención de pedidos')).toBeVisible();
   await page.getByRole('button', { name: 'Activar' }).first().click();

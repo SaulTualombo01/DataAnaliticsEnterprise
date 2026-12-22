@@ -1,4 +1,4 @@
-import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, ResultadoEvento, TipoRegla } from './tipos';
+import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, Regla, ResultadoEvento, TipoCambio, TipoRegla } from './tipos';
 
 export type Tono = 'exito' | 'alerta' | 'peligro' | 'neutro' | 'info';
 
@@ -31,6 +31,36 @@ export const REGLA: Record<TipoRegla, { texto: string; ayuda: string }> = {
   CLASIFICACION_MINIMA: { texto: 'Clasificación mínima', ayuda: 'El activo debe tener al menos el nivel elegido.' },
   CALIDAD_APROBADA: { texto: 'Calidad aprobada', ayuda: 'M2 debe haber aprobado la calidad del activo.' },
 };
+const textoDe = <T extends string>(mapa: Record<T, string>, valor: unknown) => (mapa as Partial<Record<string, string>>)[String(valor)] ?? String(valor);
+
+export const textoRegla = (r: Pick<Regla, 'type' | 'parameter'>) => {
+  const tipo = (REGLA as Partial<Record<string, { texto: string }>>)[r.type]?.texto ?? r.type;
+  return r.parameter ? `${tipo}: ${textoDe(CLASIFICACION, r.parameter)}` : tipo;
+};
+
+export const CAMBIO: Record<TipoCambio, { texto: string; tono: Tono }> = {
+  AGREGADO: { texto: 'Agregado', tono: 'exito' }, ELIMINADO: { texto: 'Eliminado', tono: 'peligro' }, MODIFICADO: { texto: 'Modificado', tono: 'info' },
+};
+/** Campos del estado versionado de políticas (ReglasPolitica.estadoVersionable) y fichas. */
+export const CAMPO: Record<string, string> = {
+  name: 'Nombre', description: 'Descripción', category: 'Categoría', owner_id: 'Responsable', status: 'Estado',
+  asset_ids: 'Activos', rules: 'Reglas', classification: 'Clasificación',
+};
+
+/** Convierte un valor en JSON canónico de una versión en texto legible; si no lo reconoce, lo deja tal cual. */
+export function valorVersion(campo: string, json: string | null): string {
+  if (json === null) return '—';
+  let v: unknown;
+  try { v = JSON.parse(json); } catch { return json; }
+  if (v === null || v === '') return 'Sin definir';
+  if (campo === 'category') return textoDe(CATEGORIA, v);
+  if (campo === 'classification') return textoDe(CLASIFICACION, v);
+  if (campo === 'status') return (ESTADO_POLITICA as Partial<Record<string, { texto: string }>>)[String(v)]?.texto ?? String(v);
+  if (campo === 'rules' && Array.isArray(v)) return v.length ? v.map(r => textoRegla({ type: String(r?.type), parameter: r?.parameter ?? null })).join('; ') : 'Sin reglas';
+  if (campo === 'asset_ids' && Array.isArray(v)) return v.length ? v.map(String).join(', ') : 'Ninguno';
+  return typeof v === 'string' ? v : JSON.stringify(v);
+}
+
 export const MOTIVO: Record<string, string> = {
   CUMPLE: 'Cumple la regla', SIN_FICHA: 'El activo no tiene ficha de gobierno', FALTA_RESPONSABLE: 'Falta el responsable',
   FALTA_CLASIFICACION: 'Falta la clasificación', CLASIFICACION_INSUFICIENTE: 'La clasificación es menor que la exigida',

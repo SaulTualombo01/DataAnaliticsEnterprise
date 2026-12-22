@@ -33,6 +33,18 @@ vigente; 404 al asociar, el activo no está en el catálogo de M1. Si el servido
 o activo ya presentes), el aviso lo dice. Con el backend real, asociar activos depende del adaptador de M1:
 mientras M3 use `CatalogoSinModulo1`, el servidor responde 404 para cualquier activo.
 
+## Versiones
+
+Con `m3.history.read`, el detalle de una política (`gobierno.politica`) y la ficha del activo
+(`gobierno.ficha_activo`, con el UUID del activo) tienen un botón `Ver versiones`, que carga solo al abrirse:
+
+- Lista paginada de versiones, de la más reciente a la más antigua, con fecha, autor, motivo y la vigente
+  marcada. `Ver contenido` muestra el estado guardado con textos legibles.
+- `Comparar` elige `Desde` y `Hasta` (por defecto, la anterior y la última), no admite la misma versión
+  dos veces y pide `/comparison?from=…&to=…`. La tabla muestra cada campo como agregado, eliminado o
+  modificado, con el valor antes y después.
+- Tras guardar un cambio, la lista se vuelve a cargar porque cambia la versión vigente.
+
 ## Estructura
 
 | Archivo | Responsabilidad |
@@ -43,6 +55,7 @@ mientras M3 use `CatalogoSinModulo1`, el servidor responde 404 para cualquier ac
 | `Gobierno.tsx` | Pestañas según permisos, raíz `.m3-root` y avisos (toasts) |
 | `ActivoTab.tsx`, `PoliticasTab.tsx`, `AuditoriaTab.tsx` | Cada pestaña |
 | `DetallePolitica.tsx` | Panel de una política: datos, reglas y activos |
+| `Versiones.tsx` | Historial, contenido y comparación de versiones de una política o una ficha |
 | `esquemas.ts` | Validación zod de los formularios de políticas, con los límites del backend |
 | `comunes.tsx`, `etiquetas.ts`, `useCarga.ts` | Componentes compartidos, textos en español y carga cancelable |
 | `GobiernoDemo.tsx` | Vista del modo demostración (registrada en `modules/registry.ts`) |
@@ -66,13 +79,14 @@ Abrir `http://127.0.0.1:5173/` y elegir **M3 Gobierno**. El activo de ejemplo ya
 
 ## Pruebas
 
-- `tests/gobierno.test.tsx` (21): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
-  activos, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
+- `tests/gobierno.test.tsx` (26): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
+  activos, versiones y comparación, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
   pantalla (pestañas por permiso, activo, validación de la ficha y del activo, creación de política, detalle
-  de política: reglas, activos, edición y modo solo consulta, auditoría) y montaje en el espacio de trabajo
+  de política: reglas, activos, edición y modo solo consulta, versiones de la ficha y de una política,
+  auditoría) y montaje en el espacio de trabajo
   real (con proyecto y permisos de la sesión, y sin proyecto seleccionado).
 - `e2e/gobierno.spec.ts`: recorrido completo en el navegador en modo demostración, sin llamadas a la API,
-  incluido agregar una regla desde el detalle de una política.
+  incluidos comparar las versiones de la ficha y agregar una regla desde el detalle de una política.
 - `e2e/shell.spec.ts` usaba Gobierno como ejemplo de módulo sin integrar; ahora usa Calidad (M2).
 
 ## Integración en la plataforma

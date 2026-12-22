@@ -5,6 +5,7 @@ export const CLASIFICACIONES = ['PUBLICA', 'INTERNA', 'CONFIDENCIAL', 'RESTRINGI
 export const ESTADOS_CUMPLIMIENTO = ['COMPLIANT', 'NON_COMPLIANT', 'INDETERMINATE', 'NOT_APPLICABLE'] as const;
 export const RESULTADOS = ['SUCCESS', 'FAILURE', 'DENIED'] as const;
 export const SECCIONES = ['FICHA', 'POLITICAS', 'CUMPLIMIENTO', 'LINAJE'] as const;
+export const TIPOS_CAMBIO = ['AGREGADO', 'ELIMINADO', 'MODIFICADO'] as const;
 export const TIPOS_REGLA = ['REQUIERE_RESPONSABLE', 'REQUIERE_CLASIFICACION', 'CLASIFICACION_MINIMA', 'CALIDAD_APROBADA'] as const;
 
 export type Categoria = typeof CATEGORIAS[number];
@@ -14,6 +15,9 @@ export type EstadoCumplimiento = typeof ESTADOS_CUMPLIMIENTO[number];
 export type ResultadoEvento = typeof RESULTADOS[number];
 export type Seccion = typeof SECCIONES[number];
 export type TipoRegla = typeof TIPOS_REGLA[number];
+export type TipoCambio = typeof TIPOS_CAMBIO[number];
+/** Recursos de M3 con versiones que muestra la pantalla; el servidor solo publica tipos gobierno.*. */
+export type TipoVersionable = 'gobierno.politica' | 'gobierno.ficha_activo';
 
 export type Regla = { id: string; type: string; parameter: string | null };
 export type Politica = {
@@ -52,6 +56,14 @@ export type Evento = {
   resource_type: string; resource_id: string | null; action: string; occurred_at: string; outcome: ResultadoEvento;
   request_id: string | null; safe_details: string;
 };
+export type Version = {
+  id: string; project_id: string; resource_type: string; resource_id: string; number: number; previous_version_id: string | null;
+  created_at: string; actor_type: string; actor_id: string; reason: string; representation_version: number; state: string;
+  content_hash: string; audit_event_id: string | null;
+};
+/** old_value y new_value llegan en JSON canónico: "\"ACTIVE\"", null, ["…"]. */
+export type CambioVersion = { field: string; change_type: TipoCambio; old_value: string | null; new_value: string | null };
+export type Comparacion = { from: Version; to: Version; changes: CambioVersion[] };
 export type EntradaCronologia = { event: Evento; version_id: string | null; created_version: boolean };
 export type Pagina<T> = { items: T[]; page: number; pageSize: number; hasNext: boolean };
 
@@ -77,6 +89,8 @@ export interface GobiernoClient {
   quitarRegla(project: string, politica: Politica, ruleId: string, reason: string): Promise<Politica>;
   asociarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
   retirarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
+  versiones(project: string, tipo: TipoVersionable, recurso: string, page: number, signal?: AbortSignal): Promise<Pagina<Version>>;
+  compararVersiones(project: string, tipo: TipoVersionable, recurso: string, desde: string, hasta: string, signal?: AbortSignal): Promise<Comparacion>;
   auditoria(project: string, filtro: FiltroAuditoria, page: number, signal?: AbortSignal): Promise<Pagina<Evento>>;
 }
 

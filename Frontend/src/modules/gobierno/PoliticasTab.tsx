@@ -76,7 +76,7 @@ export function PoliticasTab({ client, proyecto, permisos, usuario, expirada }: 
             : carga.datos.items.length === 0 ? <Vacio titulo="Sin políticas con estos filtros">Cambia los filtros o crea la primera política del proyecto.</Vacio>
             : <Aparecer>
                 <ul className="divide-y">{carga.datos.items.map(p => (
-                  <FilaPolitica key={p.id} politica={p} client={client} proyecto={proyecto} permisos={permisos} cambiada={reemplazar} />))}
+                  <FilaPolitica key={p.id} politica={p} client={client} proyecto={proyecto} permisos={permisos} cambiada={reemplazar} expirada={expirada} />))}
                 </ul>
                 <Paginacion pagina={pagina} hayMas={carga.datos.hasNext} cambiar={setPagina} />
               </Aparecer>}
@@ -86,8 +86,8 @@ export function PoliticasTab({ client, proyecto, permisos, usuario, expirada }: 
   );
 }
 
-function FilaPolitica({ politica, client, proyecto, permisos, cambiada }: {
-  politica: Politica; client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; cambiada(p: Politica): void;
+function FilaPolitica({ politica, client, proyecto, permisos, cambiada, expirada }: {
+  politica: Politica; client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; cambiada(p: Politica): void; expirada(): void;
 }) {
   const puedeCambiar = permisos.has(PERMISOS.politicasCicloVida);
   const detalleId = useId();
@@ -136,7 +136,7 @@ function FilaPolitica({ politica, client, proyecto, permisos, cambiada }: {
             <Button size="sm" variant="ghost" onClick={() => { setDestino(null); setMotivo(''); setError(''); }}>Cancelar</Button>
           </div>
         : null}
-      {abierta ? <DetallePolitica id={detalleId} politica={politica} client={client} proyecto={proyecto} permisos={permisos} cambiada={cambiada} /> : null}
+      {abierta ? <DetallePolitica id={detalleId} politica={politica} client={client} proyecto={proyecto} permisos={permisos} cambiada={cambiada} expirada={expirada} /> : null}
     </li>
   );
 }
