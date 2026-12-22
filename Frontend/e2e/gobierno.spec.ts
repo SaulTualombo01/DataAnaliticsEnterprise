@@ -19,6 +19,17 @@ test('gobierno en demostración: activo, evaluación, políticas y auditoría si
   await page.getByRole('button', { name: 'Activar' }).first().click();
   await page.getByRole('button', { name: 'Confirmar' }).click();
   await expect(page.getByText('Indica el motivo del cambio')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+
+  const fila = page.getByRole('listitem').filter({ hasText: 'Retención de pedidos' });
+  await fila.getByRole('button', { name: 'Ver detalle' }).click();
+  await fila.getByRole('button', { name: 'Agregar regla' }).click();
+  await fila.getByLabel('Tipo de regla').click();
+  await page.getByRole('option', { name: 'Exige un responsable' }).click();
+  await fila.getByLabel('Motivo del cambio').fill('Toda retención necesita un responsable');
+  await fila.getByRole('button', { name: 'Guardar regla' }).click();
+  await expect(fila.getByRole('list', { name: 'Reglas de la política' }).getByText('Exige un responsable')).toBeVisible();
+  await expect(page.getByText('Regla agregada')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Auditoría' }).click();
   await expect(page.getByRole('table', { name: 'Eventos de auditoría del proyecto' })).toBeVisible();

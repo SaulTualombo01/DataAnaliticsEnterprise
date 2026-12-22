@@ -14,6 +14,8 @@ export const DEMO = {
   actor: '00000000-0000-4000-8000-000000000001',
 } as const;
 
+const PARTICIPANTES: readonly string[] = [DEMO.responsable, DEMO.actor];
+const CATALOGO: readonly string[] = [DEMO.activo, DEMO.origen, DEMO.destino];
 const T0 = Date.parse('2026-12-01T15:00:00Z');
 const hace = (minutos: number) => new Date(T0 - minutos * 60_000).toISOString();
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -95,6 +97,24 @@ export function createGobiernoDemo(): GobiernoClient {
     eventos.unshift({ ...evento(eventos.length + 20, 0, action, 'SUCCESS', resource_type), id: crypto.randomUUID(), occurred_at: new Date().toISOString() });
   }
 
+  function vigente(project: string, actual: Politica) {
+    exigirProyecto(project);
+    const p = politicas.find(x => x.id === actual.id);
+    if (!p) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+    if (p.revision !== actual.revision) throw new ApiError(412, 'PRECONDITION_FAILED');
+    return p;
+  }
+  function editable(project: string, actual: Politica) {
+    const p = vigente(project, actual);
+    if (p.status === 'RETIRED') throw new ApiError(409, 'CONFLICT');
+    return p;
+  }
+  function guardarPolitica(p: Politica, cambio: Partial<Politica>, action: string) {
+    const nueva: Politica = { ...p, ...cambio, revision: p.revision + 1, current_version_id: crypto.randomUUID(), updated_at: new Date().toISOString() };
+    politicas = politicas.map(x => x.id === nueva.id ? nueva : x); registrar(action, 'gobierno.politica');
+    return nueva;
+  }
+
   const grafo = (): Grafo => ({
     asset_id: DEMO.activo, direction: 'AMBOS', depth: 1, truncated: false, relations: relaciones,
     nodes: [{ asset_id: DEMO.origen, distance: -1 }, { asset_id: DEMO.activo, distance: 0 }, { asset_id: DEMO.destino, distance: 1 }],
@@ -123,7 +143,7 @@ export function createGobiernoDemo(): GobiernoClient {
     async guardarFicha(project, asset, revision, datos) {
       await espera(); exigirActivo(project, asset);
       if ((ficha?.revision ?? null) !== revision) throw new ApiError(412, 'PRECONDITION_FAILED');
-      if (datos.owner_id && ![DEMO.responsable, DEMO.actor].includes(datos.owner_id as typeof DEMO.actor)) throw new ApiError(422, 'VALIDATION_ERROR');
+      if (datos.owner_id && !PARTICIPANTES.includes(datos.owner_id)) throw new ApiError(422, 'VALIDATION_ERROR');
       ficha = { project_id: project, asset_id: asset, owner_id: datos.owner_id, classification: datos.classification, revision: (ficha?.revision ?? -1) + 1, current_version_id: crypto.randomUUID(), updated_at: new Date().toISOString(), updated_by: DEMO.actor };
       registrar('m3.asset_profiles.update', 'gobierno.ficha_activo');
       return ficha;
@@ -142,13 +162,44 @@ export function createGobiernoDemo(): GobiernoClient {
       return creada;
     },
     async cambiarEstado(project, actual, status) {
-      await espera(); exigirProyecto(project);
-      const vigente = politicas.find(p => p.id === actual.id);
-      if (!vigente) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
-      if (vigente.revision !== actual.revision) throw new ApiError(412, 'PRECONDITION_FAILED');
-      const cambiada = { ...vigente, status, revision: vigente.revision + 1, updated_at: new Date().toISOString() };
-      politicas = politicas.map(p => p.id === cambiada.id ? cambiada : p); registrar('m3.policies.lifecycle', 'gobierno.politica');
-      return cambiada;
+      await espera();
+      const p = vigente(project, actual);
+      return p.status === status ? p : guardarPolitica(p, { status }, 'm3.policies.lifecycle');
+    },
+    async editarPolitica(project, actual, cambios) {
+      await espera();
+      const p = editable(project, actual);
+      const name = cambios.name?.trim() ?? p.name;
+      if (name.toLowerCase() !== p.name.toLowerCase() && politicas.some(o => o.id !== p.id && o.status !== 'RETIRED' && o.name.toLowerCase() === name.toLowerCase())) throw new ApiError(409, 'CONFLICT');
+      if (cambios.owner_id !== undefined && cambios.owner_id !== p.owner_id && !PARTICIPANTES.includes(cambios.owner_id)) throw new ApiError(422, 'VALIDATION_ERROR');
+      const nueva = { name, description: cambios.description === undefined ? p.description : cambios.description ?? '', category: cambios.category ?? p.category, owner_id: cambios.owner_id ?? p.owner_id };
+      const igual = nueva.name === p.name && nueva.description === p.description && nueva.category === p.category && nueva.owner_id === p.owner_id;
+      return igual ? p : guardarPolitica(p, nueva, 'm3.policies.update');
+    },
+    async agregarRegla(project, actual, regla) {
+      await espera();
+      const p = editable(project, actual);
+      if ((regla.type === 'CLASIFICACION_MINIMA') !== (regla.parameter !== null)) throw new ApiError(422, 'VALIDATION_ERROR');
+      if (p.rules.some(r => r.type === regla.type && r.parameter === regla.parameter)) return p;
+      return guardarPolitica(p, { rules: [...p.rules, { id: crypto.randomUUID(), type: regla.type, parameter: regla.parameter }] }, 'm3.policies.rules.add');
+    },
+    async quitarRegla(project, actual, ruleId) {
+      await espera();
+      const p = editable(project, actual);
+      if (!p.rules.some(r => r.id === ruleId)) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      return guardarPolitica(p, { rules: p.rules.filter(r => r.id !== ruleId) }, 'm3.policies.rules.remove');
+    },
+    async asociarActivo(project, actual, asset) {
+      await espera();
+      const p = editable(project, actual);
+      if (p.asset_ids.includes(asset)) return p;
+      if (!CATALOGO.includes(asset)) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      return guardarPolitica(p, { asset_ids: [...p.asset_ids, asset] }, 'm3.policies.assets.add');
+    },
+    async retirarActivo(project, actual, asset) {
+      await espera();
+      const p = editable(project, actual);
+      return p.asset_ids.includes(asset) ? guardarPolitica(p, { asset_ids: p.asset_ids.filter(a => a !== asset) }, 'm3.policies.assets.remove') : p;
     },
     async auditoria(project, filtro, page, signal) {
       await espera(signal); exigirProyecto(project);

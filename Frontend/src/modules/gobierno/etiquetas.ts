@@ -1,4 +1,4 @@
-import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, ResultadoEvento } from './tipos';
+import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, ResultadoEvento, TipoRegla } from './tipos';
 
 export type Tono = 'exito' | 'alerta' | 'peligro' | 'neutro' | 'info';
 
@@ -25,6 +25,12 @@ export const CATEGORIA: Record<Categoria, string> = {
 export const CLASIFICACION: Record<Clasificacion, string> = {
   PUBLICA: 'Pública', INTERNA: 'Interna', CONFIDENCIAL: 'Confidencial', RESTRINGIDA: 'Restringida',
 };
+export const REGLA: Record<TipoRegla, { texto: string; ayuda: string }> = {
+  REQUIERE_RESPONSABLE: { texto: 'Exige un responsable', ayuda: 'El activo debe tener un responsable en su ficha.' },
+  REQUIERE_CLASIFICACION: { texto: 'Exige una clasificación', ayuda: 'El activo debe tener cualquier clasificación.' },
+  CLASIFICACION_MINIMA: { texto: 'Clasificación mínima', ayuda: 'El activo debe tener al menos el nivel elegido.' },
+  CALIDAD_APROBADA: { texto: 'Calidad aprobada', ayuda: 'M2 debe haber aprobado la calidad del activo.' },
+};
 export const MOTIVO: Record<string, string> = {
   CUMPLE: 'Cumple la regla', SIN_FICHA: 'El activo no tiene ficha de gobierno', FALTA_RESPONSABLE: 'Falta el responsable',
   FALTA_CLASIFICACION: 'Falta la clasificación', CLASIFICACION_INSUFICIENTE: 'La clasificación es menor que la exigida',
@@ -34,7 +40,8 @@ export const MOTIVO: Record<string, string> = {
 /** Etiquetas legibles de las acciones más frecuentes; el resto se muestra con su código. */
 export const ACCIONES: Record<string, string> = {
   'm3.policies.create': 'Política creada', 'm3.policies.update': 'Política modificada', 'm3.policies.lifecycle': 'Estado de política cambiado',
-  'm3.policies.assets.manage': 'Activos de una política cambiados', 'm3.policies.rules.manage': 'Reglas de una política cambiadas',
+  'm3.policies.assets.add': 'Activo asociado a una política', 'm3.policies.assets.remove': 'Activo retirado de una política',
+  'm3.policies.rules.add': 'Regla agregada a una política', 'm3.policies.rules.remove': 'Regla quitada de una política',
   'm3.asset_profiles.update': 'Ficha de gobierno actualizada', 'm3.compliance.evaluate': 'Cumplimiento evaluado',
   'm3.lineage.create': 'Relación de linaje registrada', 'm3.lineage.retire': 'Relación de linaje retirada',
   'm1.assets.register': 'Activo registrado en el catálogo', 'm1.discovery.complete': 'Descubrimiento del catálogo',

@@ -5,6 +5,7 @@ export const CLASIFICACIONES = ['PUBLICA', 'INTERNA', 'CONFIDENCIAL', 'RESTRINGI
 export const ESTADOS_CUMPLIMIENTO = ['COMPLIANT', 'NON_COMPLIANT', 'INDETERMINATE', 'NOT_APPLICABLE'] as const;
 export const RESULTADOS = ['SUCCESS', 'FAILURE', 'DENIED'] as const;
 export const SECCIONES = ['FICHA', 'POLITICAS', 'CUMPLIMIENTO', 'LINAJE'] as const;
+export const TIPOS_REGLA = ['REQUIERE_RESPONSABLE', 'REQUIERE_CLASIFICACION', 'CLASIFICACION_MINIMA', 'CALIDAD_APROBADA'] as const;
 
 export type Categoria = typeof CATEGORIAS[number];
 export type EstadoPolitica = typeof ESTADOS_POLITICA[number];
@@ -12,6 +13,7 @@ export type Clasificacion = typeof CLASIFICACIONES[number];
 export type EstadoCumplimiento = typeof ESTADOS_CUMPLIMIENTO[number];
 export type ResultadoEvento = typeof RESULTADOS[number];
 export type Seccion = typeof SECCIONES[number];
+export type TipoRegla = typeof TIPOS_REGLA[number];
 
 export type Regla = { id: string; type: string; parameter: string | null };
 export type Politica = {
@@ -56,6 +58,9 @@ export type Pagina<T> = { items: T[]; page: number; pageSize: number; hasNext: b
 export type FiltroPoliticas = { q?: string; status?: EstadoPolitica; category?: Categoria };
 export type FiltroAuditoria = { action?: string; outcome?: ResultadoEvento; from?: string; to?: string };
 export type NuevaPolitica = { name: string; description: string | null; category: Categoria; owner_id: string };
+/** JSON Merge Patch: un campo ausente no cambia; description null la deja vacía. */
+export type CambiosPolitica = { name?: string; description?: string | null; category?: Categoria; owner_id?: string; reason: string };
+export type NuevaRegla = { type: TipoRegla; parameter: Clasificacion | null; reason: string };
 export type DatosFicha = { owner_id: string | null; classification: Clasificacion | null; reason: string };
 
 /** Operaciones de M3 que usa la pantalla. La implementación real es HTTP; la de demostración, en memoria. */
@@ -67,6 +72,11 @@ export interface GobiernoClient {
   politicas(project: string, filtro: FiltroPoliticas, page: number, signal?: AbortSignal): Promise<Pagina<Politica>>;
   crearPolitica(project: string, nueva: NuevaPolitica): Promise<Politica>;
   cambiarEstado(project: string, politica: Politica, status: EstadoPolitica, reason: string): Promise<Politica>;
+  editarPolitica(project: string, politica: Politica, cambios: CambiosPolitica): Promise<Politica>;
+  agregarRegla(project: string, politica: Politica, regla: NuevaRegla): Promise<Politica>;
+  quitarRegla(project: string, politica: Politica, ruleId: string, reason: string): Promise<Politica>;
+  asociarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
+  retirarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
   auditoria(project: string, filtro: FiltroAuditoria, page: number, signal?: AbortSignal): Promise<Pagina<Evento>>;
 }
 
@@ -76,7 +86,10 @@ export const PERMISOS = {
   auditoria: 'm3.audit.read',
   politicasLeer: 'm3.policies.read',
   politicasCrear: 'm3.policies.create',
+  politicasEditar: 'm3.policies.update',
   politicasCicloVida: 'm3.policies.lifecycle',
+  politicasReglas: 'm3.policies.rules.manage',
+  politicasActivos: 'm3.policies.assets.manage',
   fichaActualizar: 'm3.asset_profiles.update',
   evaluar: 'm3.compliance.evaluate',
 } as const;

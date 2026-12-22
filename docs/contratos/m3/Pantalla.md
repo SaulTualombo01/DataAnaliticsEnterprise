@@ -11,10 +11,27 @@ comprobar el permiso en cada operación.
 | Pestaña | Permiso | Contenido |
 | --- | --- | --- |
 | Activo | `m3.history.read` | Abrir un activo por su UUID: cumplimiento, clasificación, responsable, políticas aplicables, resultado por política (`Evaluar ahora` con `m3.compliance.evaluate`), linaje directo, ficha de gobierno (edición con `m3.asset_profiles.update`) e historial del activo (además `m3.audit.read`) |
-| Políticas | `m3.policies.read` | Lista con búsqueda, estado y categoría; creación (`m3.policies.create`) y cambios de estado con motivo (`m3.policies.lifecycle`) |
+| Políticas | `m3.policies.read` | Lista con búsqueda, estado y categoría; creación (`m3.policies.create`) y cambios de estado con motivo (`m3.policies.lifecycle`). `Ver detalle` abre los datos, reglas y activos de la política; ver la sección siguiente |
 | Auditoría | `m3.audit.read` | Eventos del proyecto de todos los módulos, con filtros por acción, resultado y fechas, gráfico de eventos por día y tabla paginada |
 
 Las secciones que el resumen marca en `unauthorized_sections` muestran "Sin permiso" en lugar de datos.
+
+## Detalle de una política
+
+Cada fila de la pestaña Políticas abre un panel con tres secciones. Sin el permiso de una sección, o con la
+política `RETIRED`, la sección solo se consulta.
+
+| Sección | Permiso | Operación |
+| --- | --- | --- |
+| Datos | `m3.policies.update` | `PATCH` con `application/merge-patch+json`: envía solo los campos cambiados; si no cambia nada, no llama a la API |
+| Reglas | `m3.policies.rules.manage` | Agregar (`/rules`) y quitar (`/rule-removals`). La clasificación mínima pide el nivel |
+| Activos asociados | `m3.policies.assets.manage` | Asociar por UUID (`/assets`) y retirar (`/asset-removals`). No deja asociar dos veces el mismo activo |
+
+Todas piden motivo (1 a 500 caracteres) y envían la revisión leída en `If-Match`. Avisos de error:
+412, otra persona cambió la política; 409, nombre repetido o política retirada; 422, responsable sin función
+vigente; 404 al asociar, el activo no está en el catálogo de M1. Si el servidor responde sin cambios (regla
+o activo ya presentes), el aviso lo dice. Con el backend real, asociar activos depende del adaptador de M1:
+mientras M3 use `CatalogoSinModulo1`, el servidor responde 404 para cualquier activo.
 
 ## Estructura
 
@@ -25,6 +42,8 @@ Las secciones que el resumen marca en `unauthorized_sections` muestran "Sin perm
 | `demo.ts` | Cliente en memoria con datos sintéticos de la misma forma que las respuestas reales |
 | `Gobierno.tsx` | Pestañas según permisos, raíz `.m3-root` y avisos (toasts) |
 | `ActivoTab.tsx`, `PoliticasTab.tsx`, `AuditoriaTab.tsx` | Cada pestaña |
+| `DetallePolitica.tsx` | Panel de una política: datos, reglas y activos |
+| `esquemas.ts` | Validación zod de los formularios de políticas, con los límites del backend |
 | `comunes.tsx`, `etiquetas.ts`, `useCarga.ts` | Componentes compartidos, textos en español y carga cancelable |
 | `GobiernoDemo.tsx` | Vista del modo demostración (registrada en `modules/registry.ts`) |
 | `GobiernoPlataforma.tsx` | Vista real dentro del espacio de trabajo, con el proyecto y los permisos seleccionados |
@@ -47,11 +66,13 @@ Abrir `http://127.0.0.1:5173/` y elegir **M3 Gobierno**. El activo de ejemplo ya
 
 ## Pruebas
 
-- `tests/gobierno.test.tsx` (14): cliente HTTP (CSRF, `If-Match`, filtros, validación de contexto, errores
-  sin detalle del servidor, identificadores inválidos) y pantalla (pestañas por permiso, activo, validación
-  de la ficha y del activo, creación de política, auditoría) y montaje en el espacio de trabajo real
-  (con proyecto y permisos de la sesión, y sin proyecto seleccionado).
-- `e2e/gobierno.spec.ts`: recorrido completo en el navegador en modo demostración, sin llamadas a la API.
+- `tests/gobierno.test.tsx` (21): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
+  activos, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
+  pantalla (pestañas por permiso, activo, validación de la ficha y del activo, creación de política, detalle
+  de política: reglas, activos, edición y modo solo consulta, auditoría) y montaje en el espacio de trabajo
+  real (con proyecto y permisos de la sesión, y sin proyecto seleccionado).
+- `e2e/gobierno.spec.ts`: recorrido completo en el navegador en modo demostración, sin llamadas a la API,
+  incluido agregar una regla desde el detalle de una política.
 - `e2e/shell.spec.ts` usaba Gobierno como ejemplo de módulo sin integrar; ahora usa Calidad (M2).
 
 ## Integración en la plataforma

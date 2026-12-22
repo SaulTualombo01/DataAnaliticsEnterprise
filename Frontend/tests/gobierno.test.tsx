@@ -63,6 +63,38 @@ describe('cliente HTTP de gobierno', () => {
     expect(error.message).not.toContain('owner_id interno');
   });
 
+  it('edita la política con JSON Merge Patch e If-Match', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(politica({ name: 'PII clientes', revision: 4 })));
+    const p = await createGobiernoClient(fetcher).editarPolitica(DEMO.proyecto, politica(), { name: 'PII clientes', reason: 'Nombre más claro' });
+    expect(p.name).toBe('PII clientes');
+    const [ruta, init] = fetcher.mock.calls[1];
+    expect(ruta).toBe(`/api/v1/projects/${DEMO.proyecto}/governance-policies/${politica().id}`);
+    expect(init).toMatchObject({ method: 'PATCH', headers: { 'Content-Type': 'application/merge-patch+json', 'If-Match': '"3"' } });
+    expect(JSON.parse(String(init!.body))).toEqual({ name: 'PII clientes', reason: 'Nombre más claro' });
+  });
+
+  it('agrega reglas y asocia activos en sus rutas, y rechaza la respuesta de otra política', async () => {
+    const otra = politica({ id: '00000000-0000-4000-8000-000000000102' });
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(politica({ revision: 4 })))
+      .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(otra));
+    const client = createGobiernoClient(fetcher);
+    await client.agregarRegla(DEMO.proyecto, politica(), { type: 'CLASIFICACION_MINIMA', parameter: 'CONFIDENCIAL', reason: 'Ventas' });
+    expect(fetcher.mock.calls[1][0]).toMatch(/\/rules$/);
+    expect(JSON.parse(String(fetcher.mock.calls[1][1]!.body))).toEqual({ type: 'CLASIFICACION_MINIMA', parameter: 'CONFIDENCIAL', reason: 'Ventas' });
+    await expect(client.asociarActivo(DEMO.proyecto, politica(), DEMO.activo, 'Pedidos')).rejects.toMatchObject({ status: 502 });
+    expect(fetcher.mock.calls[3][0]).toMatch(/\/assets$/);
+    expect(JSON.parse(String(fetcher.mock.calls[3][1]!.body))).toEqual({ asset_id: DEMO.activo, reason: 'Pedidos' });
+  });
+
+  it('no quita reglas ni retira activos con identificadores inválidos', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const client = createGobiernoClient(fetcher);
+    await expect(client.quitarRegla(DEMO.proyecto, politica(), 'regla-1', 'x')).rejects.toMatchObject({ status: 422 });
+    await expect(client.retirarActivo(DEMO.proyecto, politica(), '../activo', 'x')).rejects.toMatchObject({ status: 422 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('no construye rutas con identificadores inválidos', async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(createGobiernoClient(fetcher).resumen('../otro', DEMO.activo)).rejects.toMatchObject({ status: 422 });
@@ -156,6 +188,77 @@ describe('pantalla de gobierno', () => {
     await waitFor(() => expect(screen.getByText('Acceso a facturación')).toBeTruthy());
     const fila = screen.getByText('Acceso a facturación').closest('li')!;
     expect(within(fila).getByText('Borrador')).toBeTruthy();
+  });
+
+  const abrirDetalle = async (user: ReturnType<typeof userEvent.setup>, nombre: string) => {
+    await user.click(screen.getByRole('tab', { name: 'Políticas' }));
+    const fila = (await screen.findByText(nombre)).closest('li')!;
+    await user.click(within(fila).getByRole('button', { name: 'Ver detalle' }));
+    return fila;
+  };
+
+  it('agrega una regla de clasificación mínima y exige el nivel y el motivo', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo());
+    const fila = await abrirDetalle(user, 'Retención de pedidos');
+    expect(within(fila).getByText('Sin reglas: al evaluarla, la política no aplica.')).toBeTruthy();
+    await user.click(within(fila).getByRole('button', { name: 'Agregar regla' }));
+    await user.click(within(fila).getByLabelText('Tipo de regla'));
+    await user.click(await screen.findByRole('option', { name: 'Clasificación mínima' }));
+    await user.click(within(fila).getByRole('button', { name: 'Guardar regla' }));
+    expect(await within(fila).findByText('Elige la clasificación mínima')).toBeTruthy();
+    expect(within(fila).getByText('Indica el motivo del cambio')).toBeTruthy();
+    await user.click(within(fila).getByLabelText('Clasificación mínima'));
+    await user.click(await screen.findByRole('option', { name: 'Confidencial' }));
+    await user.type(within(fila).getByLabelText('Motivo del cambio'), 'Pedidos con datos de clientes');
+    await user.click(within(fila).getByRole('button', { name: 'Guardar regla' }));
+    expect(await within(fila).findByText('Clasificación mínima: Confidencial', {}, { timeout: 3000 })).toBeTruthy();
+    expect(within(fila).getByText(/1 regla ·/)).toBeTruthy();
+  });
+
+  it('asocia un activo del catálogo, rechaza uno ya asociado y retira con motivo', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo());
+    const fila = await abrirDetalle(user, 'Retención de pedidos');
+    await user.click(within(fila).getByRole('button', { name: 'Asociar activo' }));
+    const activo = within(fila).getByLabelText('Activo (UUID)');
+    await user.type(activo, 'abc');
+    expect(await within(fila).findByText('Introduce el UUID de un activo del catálogo')).toBeTruthy();
+    await user.clear(activo); await user.type(activo, DEMO.activo);
+    await user.type(within(fila).getByLabelText('Motivo del cambio'), 'Pedidos');
+    await user.click(within(fila).getByRole('button', { name: 'Guardar asociación' }));
+    expect(await within(fila).findByText('Ese activo ya está asociado a la política')).toBeTruthy();
+    await user.clear(activo); await user.type(activo, DEMO.origen);
+    await user.click(within(fila).getByRole('button', { name: 'Guardar asociación' }));
+    expect(await within(fila).findByText(DEMO.origen, {}, { timeout: 3000 })).toBeTruthy();
+    await user.click(within(fila).getByRole('button', { name: `Retirar el activo ${DEMO.origen}` }));
+    await user.click(within(fila).getByRole('button', { name: 'Retirar activo' }));
+    expect(within(fila).getByText('Indica el motivo del cambio')).toBeTruthy();
+    await user.type(within(fila).getByLabelText('Motivo para retirar el activo'), 'Asociado por error');
+    await user.click(within(fila).getByRole('button', { name: 'Retirar activo' }));
+    await waitFor(() => expect(within(fila).queryByText(DEMO.origen)).toBeNull(), { timeout: 3000 });
+  });
+
+  it('edita los datos solo si algo cambió', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo());
+    const fila = await abrirDetalle(user, 'Retención de pedidos');
+    await user.click(within(fila).getByRole('button', { name: 'Editar datos' }));
+    await user.type(within(fila).getByLabelText('Motivo del cambio'), 'Revisión anual');
+    await user.click(within(fila).getByRole('button', { name: 'Guardar cambios' }));
+    expect(await within(fila).findByText('No cambiaste ningún dato.')).toBeTruthy();
+    const nombre = within(fila).getByLabelText('Nombre');
+    await user.clear(nombre); await user.type(nombre, 'Retención de pedidos 5 años');
+    await user.click(within(fila).getByRole('button', { name: 'Guardar cambios' }));
+    expect(await within(fila).findByText('Retención de pedidos 5 años', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByText('Política actualizada')).toBeTruthy();
+  });
+
+  it('sin permisos de edición muestra el detalle solo para consultar', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo(), [PERMISOS.politicasLeer]);
+    const fila = await abrirDetalle(user, 'Clasificación mínima de ventas');
+    expect(within(fila).getByText('Clasificación mínima: Confidencial')).toBeTruthy();
+    expect(within(fila).getByText(DEMO.activo)).toBeTruthy();
+    for (const boton of ['Editar datos', 'Agregar regla', 'Asociar activo', 'Quitar', 'Retirar']) {
+      expect(within(fila).queryByRole('button', { name: new RegExp(boton) })).toBeNull();
+    }
   });
 
   it('lista la auditoría con gráfico y valida el código de acción', async () => {

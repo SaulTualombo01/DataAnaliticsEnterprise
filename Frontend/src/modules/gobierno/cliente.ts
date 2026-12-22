@@ -1,7 +1,7 @@
 import { aborted, ApiError, UUID } from '@/shared/errors';
 import type {
-  DatosFicha, EntradaCronologia, EstadoPolitica, Evaluacion, Evento, Ficha, FiltroAuditoria, FiltroPoliticas, GobiernoClient,
-  NuevaPolitica, Pagina, Politica, Resumen,
+  CambiosPolitica, DatosFicha, EntradaCronologia, EstadoPolitica, Evaluacion, Evento, Ficha, FiltroAuditoria, FiltroPoliticas,
+  GobiernoClient, NuevaPolitica, NuevaRegla, Pagina, Politica, Resumen,
 } from './tipos';
 import { CATEGORIAS, CLASIFICACIONES, ESTADOS_CUMPLIMIENTO, ESTADOS_POLITICA, RESULTADOS, SECCIONES } from './tipos';
 
@@ -14,7 +14,9 @@ const uuidONulo = (valor: unknown) => valor === null || (typeof valor === 'strin
 
 function politica(p: Politica, project: string) {
   valido(UUID.test(p?.id ?? '') && p.project_id === project && typeof p.name === 'string' && CATEGORIAS.includes(p.category)
-    && ESTADOS_POLITICA.includes(p.status) && Number.isSafeInteger(p.revision) && Array.isArray(p.asset_ids) && Array.isArray(p.rules));
+    && ESTADOS_POLITICA.includes(p.status) && Number.isSafeInteger(p.revision)
+    && Array.isArray(p.asset_ids) && p.asset_ids.every(a => UUID.test(a))
+    && Array.isArray(p.rules) && p.rules.every(r => UUID.test(r?.id ?? '') && typeof r.type === 'string'));
 }
 function ficha(f: Ficha, project: string, asset: string) {
   valido(f?.project_id === project && f.asset_id === asset && uuidONulo(f.owner_id) && Number.isSafeInteger(f.revision)
@@ -48,9 +50,9 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
     if (cuerpo.data.header_name !== 'X-CSRF-TOKEN' || typeof cuerpo.data.token !== 'string' || !cuerpo.data.token) throw new ApiError(502, 'INVALID_RESPONSE');
     return { 'X-CSRF-TOKEN': cuerpo.data.token };
   }
-  async function escribir<T>(metodo: 'POST' | 'PUT', ruta: string, datos?: unknown, revision?: number | null): Promise<T> {
+  async function escribir<T>(metodo: 'POST' | 'PUT' | 'PATCH', ruta: string, datos?: unknown, revision?: number | null): Promise<T> {
     const cabeceras: Record<string, string> = { ...(await csrf()) };
-    if (datos !== undefined) cabeceras['Content-Type'] = 'application/json';
+    if (datos !== undefined) cabeceras['Content-Type'] = metodo === 'PATCH' ? 'application/merge-patch+json' : 'application/json';
     if (revision !== undefined && revision !== null) cabeceras['If-Match'] = `"${revision}"`;
     const cuerpo = await pedir<T>(ruta, { method: metodo, headers: cabeceras, body: datos === undefined ? undefined : JSON.stringify(datos) });
     return cuerpo.data;
@@ -67,6 +69,10 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
   }
   const base = (project: string) => `/api/v1/projects/${id(project)}`;
   const activo = (project: string, asset: string) => `${base(project)}/assets/${id(asset)}`;
+  async function cambiarPolitica(metodo: 'POST' | 'PATCH', project: string, actual: Politica, sufijo: string, datos: unknown) {
+    const p = await escribir<Politica>(metodo, `${base(project)}/governance-policies/${id(actual.id)}${sufijo}`, datos, actual.revision);
+    politica(p, project); valido(p.id === actual.id); return p;
+  }
 
   return {
     async resumen(project, asset, signal) {
@@ -100,10 +106,12 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
       const p = await escribir<Politica>('POST', `${base(project)}/governance-policies`, nueva);
       politica(p, project); return p;
     },
-    async cambiarEstado(project, actual: Politica, status: EstadoPolitica, reason: string) {
-      const p = await escribir<Politica>('POST', `${base(project)}/governance-policies/${id(actual.id)}/status-changes`, { status, reason }, actual.revision);
-      politica(p, project); return p;
-    },
+    cambiarEstado: async (project, actual, status: EstadoPolitica, reason) => cambiarPolitica('POST', project, actual, '/status-changes', { status, reason }),
+    editarPolitica: async (project, actual, cambios: CambiosPolitica) => cambiarPolitica('PATCH', project, actual, '', cambios),
+    agregarRegla: async (project, actual, regla: NuevaRegla) => cambiarPolitica('POST', project, actual, '/rules', regla),
+    quitarRegla: async (project, actual, ruleId, reason) => cambiarPolitica('POST', project, actual, '/rule-removals', { rule_id: id(ruleId), reason }),
+    asociarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/assets', { asset_id: id(asset), reason }),
+    retirarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/asset-removals', { asset_id: id(asset), reason }),
     auditoria(project, filtro: FiltroAuditoria, page, signal) {
       const consulta = new URLSearchParams();
       if (filtro.action?.trim()) consulta.set('action', filtro.action.trim());
