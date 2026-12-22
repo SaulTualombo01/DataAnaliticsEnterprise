@@ -10,7 +10,7 @@ comprobar el permiso en cada operación.
 
 | Pestaña | Permiso | Contenido |
 | --- | --- | --- |
-| Activo | `m3.history.read` | Abrir un activo por su UUID: cumplimiento, clasificación, responsable, políticas aplicables, resultado por política (`Evaluar ahora` con `m3.compliance.evaluate`), linaje directo, ficha de gobierno (edición con `m3.asset_profiles.update`) e historial del activo (además `m3.audit.read`) |
+| Activo | `m3.history.read` | Abrir un activo por su UUID: cumplimiento, clasificación, responsable, políticas aplicables, resultado por política (`Evaluar ahora` con `m3.compliance.evaluate`), linaje (registro y retiro con `m3.lineage.manage`), ficha de gobierno (edición con `m3.asset_profiles.update`) e historial del activo (además `m3.audit.read`) |
 | Políticas | `m3.policies.read` | Lista con búsqueda, estado y categoría; creación (`m3.policies.create`) y cambios de estado con motivo (`m3.policies.lifecycle`). `Ver detalle` abre los datos, reglas y activos de la política; ver la sección siguiente |
 | Auditoría | `m3.audit.read` | Eventos del proyecto de todos los módulos, con filtros por acción, resultado y fechas, gráfico de eventos por día y tabla paginada |
 
@@ -32,6 +32,25 @@ Todas piden motivo (1 a 500 caracteres) y envían la revisión leída en `If-Mat
 vigente; 404 al asociar, el activo no está en el catálogo de M1. Si el servidor responde sin cambios (regla
 o activo ya presentes), el aviso lo dice. Con el backend real, asociar activos depende del adaptador de M1:
 mientras M3 use `CatalogoSinModulo1`, el servidor responde 404 para cualquier activo.
+
+## Linaje
+
+En la pestaña Activo, la tarjeta **Linaje** muestra un gráfico por niveles: orígenes a la izquierda, el
+activo abierto al centro y destinos a la derecha, con el tipo de relación sobre cada flecha.
+
+- **Mostrar** (orígenes y destinos, solo orígenes o solo destinos) y **Profundidad** (1 a 5 niveles) piden
+  `GET /assets/{asset_id}/lineage?direction=…&depth=…`. La vista inicial (ambos sentidos, 1 nivel) usa el
+  linaje directo del resumen y no hace otra llamada. Si el servidor marca `truncated`, se avisa.
+- Debajo, la lista de relaciones vigentes es la alternativa en texto del gráfico. En celular, el gráfico se
+  desplaza en horizontal y se abre centrado en el activo.
+- Con `m3.lineage.manage`: **Registrar relación** (sentido respecto del activo abierto, UUID del otro activo,
+  tipo, descripción opcional y motivo) y **Retirar** con motivo. Los errores se explican: 404 si el otro
+  activo no está en el catálogo, 409 si la relación crearía un ciclo. Registrar una relación vigente igual
+  no la duplica. Tras cada cambio se recargan el gráfico y el historial del activo.
+- El gráfico se dibuja en SVG con Motion: Recharts no ofrece grafos dirigidos de nodos y flechas.
+- Mientras M3 use `CatalogoSinModulo1`, el servidor real responde 404 al registrar cualquier relación. En
+  modo demostración el catálogo tiene cinco activos; `b8e1f3a6-2d4c-4e7b-a9f0-6c5d3b2a1e97` sirve para
+  registrar una relación nueva y `7c2e1f40-0b8a-4c55-9a1e-3f6d2b8c9e01` como destino provoca un ciclo.
 
 ## Versiones
 
@@ -55,8 +74,10 @@ Con `m3.history.read`, el detalle de una política (`gobierno.politica`) y la fi
 | `Gobierno.tsx` | Pestañas según permisos, raíz `.m3-root` y avisos (toasts) |
 | `ActivoTab.tsx`, `PoliticasTab.tsx`, `AuditoriaTab.tsx` | Cada pestaña |
 | `DetallePolitica.tsx` | Panel de una política: datos, reglas y activos |
+| `Linaje.tsx` | Gráfico de linaje, relaciones vigentes, registro y retiro |
+| `formularios.tsx` | Campos y formularios compartidos por el detalle de política y el linaje |
 | `Versiones.tsx` | Historial, contenido y comparación de versiones de una política o una ficha |
-| `esquemas.ts` | Validación zod de los formularios de políticas, con los límites del backend |
+| `esquemas.ts` | Validación zod de los formularios de políticas y de linaje, con los límites del backend |
 | `comunes.tsx`, `etiquetas.ts`, `useCarga.ts` | Componentes compartidos, textos en español y carga cancelable |
 | `GobiernoDemo.tsx` | Vista del modo demostración (registrada en `modules/registry.ts`) |
 | `GobiernoPlataforma.tsx` | Vista real dentro del espacio de trabajo, con el proyecto y los permisos seleccionados |
@@ -79,14 +100,15 @@ Abrir `http://127.0.0.1:5173/` y elegir **M3 Gobierno**. El activo de ejemplo ya
 
 ## Pruebas
 
-- `tests/gobierno.test.tsx` (26): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
-  activos, versiones y comparación, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
+- `tests/gobierno.test.tsx` (30): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
+  activos, linaje, versiones y comparación, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
   pantalla (pestañas por permiso, activo, validación de la ficha y del activo, creación de política, detalle
-  de política: reglas, activos, edición y modo solo consulta, versiones de la ficha y de una política,
+  de política: reglas, activos, edición y modo solo consulta, linaje con profundidad, registro, ciclo y retiro,
+  versiones de la ficha y de una política,
   auditoría) y montaje en el espacio de trabajo
   real (con proyecto y permisos de la sesión, y sin proyecto seleccionado).
 - `e2e/gobierno.spec.ts`: recorrido completo en el navegador en modo demostración, sin llamadas a la API,
-  incluidos comparar las versiones de la ficha y agregar una regla desde el detalle de una política.
+  incluidos ver el linaje a dos niveles, comparar las versiones de la ficha y agregar una regla desde el detalle de una política.
 - `e2e/shell.spec.ts` usaba Gobierno como ejemplo de módulo sin integrar; ahora usa Calidad (M2).
 
 ## Integración en la plataforma

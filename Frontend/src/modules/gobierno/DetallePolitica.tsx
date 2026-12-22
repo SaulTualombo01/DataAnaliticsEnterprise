@@ -1,26 +1,23 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Controller, useForm, useWatch, type Control, type FieldValues, type Path } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import type { z } from 'zod';
 import { Pencil, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
 import { ApiError, message } from '@/shared/errors';
 import { Aparecer } from './comunes';
-import { esquemaActivo, esquemaEdicion, esquemaRegla, motivo } from './esquemas';
+import { esquemaActivo, esquemaEdicion, esquemaRegla } from './esquemas';
 import { CATEGORIA, CLASIFICACION, REGLA, textoRegla } from './etiquetas';
 import type { CambiosPolitica, GobiernoClient, Politica } from './tipos';
 import { CATEGORIAS, CLASIFICACIONES, PERMISOS, TIPOS_REGLA } from './tipos';
+import { CampoLista, CampoTexto, ConMotivo, Formulario } from './formularios';
 import { Versiones } from './Versiones';
 
 type Textos = { exito: string; sinCambio: string; fallo: string };
 type Aplicar = (operacion: () => Promise<Politica>, textos: Textos, errores?: Partial<Record<number, string>>) => Promise<boolean>;
 type Seccion = { politica: Politica; client: GobiernoClient; proyecto: string; puede: boolean; aplicar: Aplicar };
-type Opcion = { value: string; label: string };
 
 const CONFLICTO = 'Otra persona cambió la política. Actualiza la lista y vuelve a intentarlo.';
 const RETIRADA = 'La política está retirada y ya no admite cambios.';
@@ -206,82 +203,5 @@ function FormActivo({ politica, client, proyecto, aplicar, cerrar }: Omit<Seccio
       <CampoTexto control={form.control} name="asset_id" etiqueta="Activo (UUID)" ayuda="Debe estar registrado en el catálogo de M1 del proyecto." />
       <CampoTexto control={form.control} name="reason" etiqueta="Motivo del cambio" />
     </Formulario>
-  );
-}
-
-function Formulario({ enviar, enviando, accion, cerrar, error, children }: {
-  enviar(e?: React.BaseSyntheticEvent): Promise<void>; enviando: boolean; accion: string; cerrar(): void; error?: string; children: React.ReactNode;
-}) {
-  return (
-    <Aparecer>
-      <form onSubmit={enviar} noValidate className="rounded-md border bg-background p-3">
-        <FieldGroup className="gap-3">
-          {children}
-          {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-          <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={enviando}>{enviando ? 'Guardando…' : accion}</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={cerrar}>Cancelar</Button>
-          </div>
-        </FieldGroup>
-      </form>
-    </Aparecer>
-  );
-}
-
-function CampoTexto<T extends FieldValues>({ control, name, etiqueta, ayuda }: { control: Control<T>; name: Path<T>; etiqueta: string; ayuda?: string }) {
-  const id = useId();
-  return (
-    <Controller name={name} control={control} render={({ field, fieldState }) => (
-      <Field data-invalid={fieldState.invalid || undefined}>
-        <FieldLabel htmlFor={id}>{etiqueta}</FieldLabel>
-        <Input {...field} value={field.value ?? ''} id={id} spellCheck={false} aria-invalid={fieldState.invalid || undefined} />
-        {ayuda ? <FieldDescription>{ayuda}</FieldDescription> : null}
-        {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-      </Field>)} />
-  );
-}
-
-function CampoLista<T extends FieldValues>({ control, name, etiqueta, opciones, ayuda }: {
-  control: Control<T>; name: Path<T>; etiqueta: string; opciones: Opcion[]; ayuda?: string;
-}) {
-  const id = useId();
-  return (
-    <Controller name={name} control={control} render={({ field, fieldState }) => (
-      <Field data-invalid={fieldState.invalid || undefined}>
-        <FieldLabel htmlFor={id}>{etiqueta}</FieldLabel>
-        <Select items={opciones} value={field.value ?? null} onValueChange={field.onChange}>
-          <SelectTrigger id={id} className="w-60" aria-invalid={fieldState.invalid || undefined}><SelectValue placeholder="Elige una opción" /></SelectTrigger>
-          <SelectContent>{opciones.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-        </Select>
-        {ayuda ? <FieldDescription>{ayuda}</FieldDescription> : null}
-        {fieldState.error ? <FieldError>{fieldState.error.message}</FieldError> : null}
-      </Field>)} />
-  );
-}
-
-function ConMotivo({ etiqueta, accion, ejecutar, cerrar }: { etiqueta: string; accion: string; ejecutar(motivo: string): Promise<boolean>; cerrar(): void }) {
-  const id = useId();
-  const [valor, setValor] = useState('');
-  const [error, setError] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  async function confirmar(e: FormEvent) {
-    e.preventDefault();
-    const r = motivo.safeParse(valor);
-    if (!r.success) { setError(r.error.issues[0].message); return; }
-    setEnviando(true);
-    const ok = await ejecutar(r.data);
-    setEnviando(false);
-    if (ok) cerrar();
-  }
-  return (
-    <form className="flex flex-wrap items-end gap-2" onSubmit={e => void confirmar(e)} noValidate>
-      <Field className="min-w-56 flex-1" data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor={id}>{etiqueta}</FieldLabel>
-        <Input id={id} value={valor} maxLength={500} autoFocus aria-invalid={error ? true : undefined} onChange={e => { setValor(e.target.value); setError(''); }} />
-        {error ? <FieldError>{error}</FieldError> : null}
-      </Field>
-      <Button type="submit" size="sm" variant="destructive" disabled={enviando}>{enviando ? 'Guardando…' : accion}</Button>
-      <Button type="button" size="sm" variant="ghost" onClick={cerrar}>Cancelar</Button>
-    </form>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createGobiernoClient } from '../src/modules/gobierno/cliente';
 import { DEMO, createGobiernoDemo } from '../src/modules/gobierno/demo';
@@ -126,6 +126,42 @@ describe('cliente HTTP de gobierno', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  const relacion = (cambios: object = {}) => ({
+    id: '00000000-0000-4000-8000-000000000801', project_id: DEMO.proyecto, origin_asset_id: DEMO.activo, target_asset_id: DEMO.destino,
+    type: 'ALIMENTA', description: '', status: 'ACTIVE', current_version_id: '00000000-0000-4000-8000-000000000802',
+    created_at: '2026-12-01T10:00:00Z', created_by: DEMO.actor, retired_at: null, retired_by: null, ...cambios,
+  });
+
+  it('consulta el linaje con dirección y profundidad, y rechaza relaciones retiradas en el grafo', async () => {
+    const grafo = (estado: string) => ({ asset_id: DEMO.activo, direction: 'DESTINOS', depth: 2, truncated: false,
+      nodes: [{ asset_id: DEMO.activo, distance: 0 }, { asset_id: DEMO.destino, distance: 1 }], relations: [relacion({ status: estado })] });
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(respuesta(grafo('ACTIVE'))).mockResolvedValueOnce(respuesta(grafo('RETIRED')));
+    const client = createGobiernoClient(fetcher);
+    expect((await client.linaje(DEMO.proyecto, DEMO.activo, 'DESTINOS', 2)).relations).toHaveLength(1);
+    expect(String(fetcher.mock.calls[0][0])).toBe(`/api/v1/projects/${DEMO.proyecto}/assets/${DEMO.activo}/lineage?direction=DESTINOS&depth=2`);
+    await expect(client.linaje(DEMO.proyecto, DEMO.activo, 'DESTINOS', 2)).rejects.toMatchObject({ status: 502 });
+    await expect(client.linaje(DEMO.proyecto, DEMO.activo, 'DESTINOS', 6)).rejects.toMatchObject({ status: 422 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('registra y retira relaciones con CSRF y valida la respuesta', async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(relacion(), {}, 201))
+      .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(relacion({ status: 'RETIRED', retired_at: '2026-12-02T10:00:00Z', retired_by: DEMO.actor })))
+      .mockResolvedValueOnce(csrf()).mockResolvedValueOnce(respuesta(relacion({ target_asset_id: DEMO.origen }), {}, 201));
+    const client = createGobiernoClient(fetcher);
+    const nueva = { origin_asset_id: DEMO.activo, target_asset_id: DEMO.destino, type: 'ALIMENTA' as const, description: null, reason: 'Nuevo KPI' };
+    await client.registrarRelacion(DEMO.proyecto, nueva);
+    const [ruta, init] = fetcher.mock.calls[1];
+    expect(String(ruta)).toBe(`/api/v1/projects/${DEMO.proyecto}/lineage-relations`);
+    expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('token-m3');
+    expect(JSON.parse(String(init?.body))).toEqual(nueva);
+    expect((await client.retirarRelacion(DEMO.proyecto, relacion().id, 'Ya no se usa')).status).toBe('RETIRED');
+    expect(String(fetcher.mock.calls[3][0])).toMatch(/\/lineage-relations\/0{8}-0000-4000-8000-000000000801\/retirements$/);
+    expect(JSON.parse(String(fetcher.mock.calls[3][1]?.body))).toEqual({ reason: 'Ya no se usa' });
+    await expect(client.registrarRelacion(DEMO.proyecto, nueva)).rejects.toMatchObject({ status: 502 });
+  });
+
   it('no construye rutas con identificadores inválidos', async () => {
     const fetcher = vi.fn<typeof fetch>();
     await expect(createGobiernoClient(fetcher).resumen('../otro', DEMO.activo)).rejects.toMatchObject({ status: 422 });
@@ -179,7 +215,7 @@ describe('pantalla de gobierno', () => {
     pantalla(createGobiernoDemo(), todos, DEMO.activo);
     expect(await screen.findByText('Resultado por política')).toBeTruthy();
     expect(screen.getAllByText('Datos personales protegidos').length).toBeGreaterThan(0);
-    expect(screen.getByLabelText('Linaje directo del activo')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Gráfico de linaje del activo' })).toBeTruthy();
     expect(screen.getByText('Ficha de gobierno')).toBeTruthy();
     expect(await screen.findByText('Activo registrado en el catálogo')).toBeTruthy();
   });
@@ -290,6 +326,52 @@ describe('pantalla de gobierno', () => {
     for (const boton of ['Editar datos', 'Agregar regla', 'Asociar activo', 'Quitar', 'Retirar']) {
       expect(within(fila).queryByRole('button', { name: new RegExp(boton) })).toBeNull();
     }
+  });
+
+  it('muestra el linaje con más profundidad y registra una relación nueva', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo(), todos, DEMO.activo);
+    const grafico = await screen.findByRole('img', { name: 'Gráfico de linaje del activo' });
+    expect(within(grafico).queryByText(DEMO.tablero.slice(0, 8))).toBeNull();
+    await user.click(screen.getByLabelText('Profundidad'));
+    await user.click(await screen.findByRole('option', { name: '2 niveles' }));
+    const profundo = await screen.findByRole('img', { name: 'Gráfico de linaje del activo' }, { timeout: 3000 });
+    await waitFor(() => expect(within(profundo).getByText(DEMO.tablero.slice(0, 8))).toBeTruthy(), { timeout: 3000 });
+    expect(within(profundo).getByText(DEMO.fuente.slice(0, 8))).toBeTruthy();
+    expect(within(profundo).getByText('Origen · nivel 2')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Registrar relación' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar relación' }));
+    expect(await screen.findByText('Elige el tipo de relación')).toBeTruthy();
+    await user.type(screen.getByLabelText('Otro activo (UUID)'), DEMO.origen);
+    await user.click(screen.getByLabelText('Tipo de relación'));
+    await user.click(await screen.findByRole('option', { name: 'Copia' }));
+    await user.type(screen.getByLabelText('Motivo del cambio'), 'Prueba de ciclo');
+    await user.click(screen.getByRole('button', { name: 'Guardar relación' }));
+    expect(await screen.findByText(/crearía un ciclo/, {}, { timeout: 3000 })).toBeTruthy();
+    await user.clear(screen.getByLabelText('Otro activo (UUID)'));
+    await user.type(screen.getByLabelText('Otro activo (UUID)'), DEMO.tablero);
+    await user.click(screen.getByRole('button', { name: 'Guardar relación' }));
+    expect(await screen.findByText('Relación registrada', {}, { timeout: 3000 })).toBeTruthy();
+    const lista = await screen.findByRole('list', { name: 'Relaciones de linaje vigentes' }, { timeout: 3000 });
+    await waitFor(() => expect(within(lista).getAllByRole('listitem')).toHaveLength(5), { timeout: 3000 });
+  });
+
+  it('retira una relación con motivo y sin permiso de gestión no ofrece cambios', async () => {
+    const user = userEvent.setup(); pantalla(createGobiernoDemo(), todos, DEMO.activo);
+    const lista = await screen.findByRole('list', { name: 'Relaciones de linaje vigentes' });
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(2);
+    await user.click(within(lista).getByRole('button', { name: `Retirar la relación Este activo hacia ${DEMO.destino.slice(0, 8)}` }));
+    await user.click(screen.getByRole('button', { name: 'Retirar relación' }));
+    expect(screen.getByText('Indica el motivo del cambio')).toBeTruthy();
+    await user.type(screen.getByLabelText('Motivo del retiro'), 'El KPI se dejó de calcular');
+    await user.click(screen.getByRole('button', { name: 'Retirar relación' }));
+    expect(await screen.findByText('Relación retirada', {}, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Relaciones de linaje vigentes' })).getAllByRole('listitem')).toHaveLength(1), { timeout: 3000 });
+    cleanup();
+    pantalla(createGobiernoDemo(), todos.filter(p => p !== PERMISOS.linajeAdministrar), DEMO.activo);
+    await screen.findByRole('list', { name: 'Relaciones de linaje vigentes' });
+    expect(screen.queryByRole('button', { name: 'Registrar relación' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Retirar la relación/ })).toBeNull();
   });
 
   it('compara las versiones de la ficha del activo', async () => {

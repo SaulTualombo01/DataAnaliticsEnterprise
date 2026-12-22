@@ -5,6 +5,8 @@ export const CLASIFICACIONES = ['PUBLICA', 'INTERNA', 'CONFIDENCIAL', 'RESTRINGI
 export const ESTADOS_CUMPLIMIENTO = ['COMPLIANT', 'NON_COMPLIANT', 'INDETERMINATE', 'NOT_APPLICABLE'] as const;
 export const RESULTADOS = ['SUCCESS', 'FAILURE', 'DENIED'] as const;
 export const SECCIONES = ['FICHA', 'POLITICAS', 'CUMPLIMIENTO', 'LINAJE'] as const;
+export const TIPOS_RELACION = ['COPIA', 'TRANSFORMA', 'AGREGA', 'ALIMENTA'] as const;
+export const DIRECCIONES = ['AMBOS', 'ORIGENES', 'DESTINOS'] as const;
 export const TIPOS_CAMBIO = ['AGREGADO', 'ELIMINADO', 'MODIFICADO'] as const;
 export const TIPOS_REGLA = ['REQUIERE_RESPONSABLE', 'REQUIERE_CLASIFICACION', 'CLASIFICACION_MINIMA', 'CALIDAD_APROBADA'] as const;
 
@@ -16,6 +18,8 @@ export type ResultadoEvento = typeof RESULTADOS[number];
 export type Seccion = typeof SECCIONES[number];
 export type TipoRegla = typeof TIPOS_REGLA[number];
 export type TipoCambio = typeof TIPOS_CAMBIO[number];
+export type TipoRelacion = typeof TIPOS_RELACION[number];
+export type Direccion = typeof DIRECCIONES[number];
 /** Recursos de M3 con versiones que muestra la pantalla; el servidor solo publica tipos gobierno.*. */
 export type TipoVersionable = 'gobierno.politica' | 'gobierno.ficha_activo';
 
@@ -40,13 +44,14 @@ export type Evaluacion = {
   profile_version_id: string | null; audit_event_id: string; policies: ResultadoPolitica[];
 };
 export type Relacion = {
-  id: string; project_id: string; origin_asset_id: string; target_asset_id: string; type: string; description: string | null;
-  status: string; current_version_id: string; created_at: string; created_by: string; retired_at: string | null; retired_by: string | null;
+  id: string; project_id: string; origin_asset_id: string; target_asset_id: string; type: TipoRelacion; description: string;
+  status: 'ACTIVE' | 'RETIRED'; current_version_id: string; created_at: string; created_by: string; retired_at: string | null; retired_by: string | null;
 };
 export type Grafo = {
-  asset_id: string; direction: string; depth: number; nodes: { asset_id: string; distance: number }[];
+  asset_id: string; direction: Direccion; depth: number; nodes: { asset_id: string; distance: number }[];
   relations: Relacion[]; truncated: boolean;
 };
+export type NuevaRelacion = { origin_asset_id: string; target_asset_id: string; type: TipoRelacion; description: string | null; reason: string };
 export type Resumen = {
   project_id: string; asset_id: string; governance_profile: Ficha | null; policies: PoliticaAplicable[];
   latest_compliance: Evaluacion | null; direct_lineage: Grafo | null; unauthorized_sections: Seccion[];
@@ -89,6 +94,9 @@ export interface GobiernoClient {
   quitarRegla(project: string, politica: Politica, ruleId: string, reason: string): Promise<Politica>;
   asociarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
   retirarActivo(project: string, politica: Politica, asset: string, reason: string): Promise<Politica>;
+  linaje(project: string, asset: string, direccion: Direccion, profundidad: number, signal?: AbortSignal): Promise<Grafo>;
+  registrarRelacion(project: string, nueva: NuevaRelacion): Promise<Relacion>;
+  retirarRelacion(project: string, relacion: string, reason: string): Promise<Relacion>;
   versiones(project: string, tipo: TipoVersionable, recurso: string, page: number, signal?: AbortSignal): Promise<Pagina<Version>>;
   compararVersiones(project: string, tipo: TipoVersionable, recurso: string, desde: string, hasta: string, signal?: AbortSignal): Promise<Comparacion>;
   auditoria(project: string, filtro: FiltroAuditoria, page: number, signal?: AbortSignal): Promise<Pagina<Evento>>;
@@ -106,4 +114,5 @@ export const PERMISOS = {
   politicasActivos: 'm3.policies.assets.manage',
   fichaActualizar: 'm3.asset_profiles.update',
   evaluar: 'm3.compliance.evaluate',
+  linajeAdministrar: 'm3.lineage.manage',
 } as const;

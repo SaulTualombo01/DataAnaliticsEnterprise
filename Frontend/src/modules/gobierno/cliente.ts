@@ -1,9 +1,9 @@
 import { aborted, ApiError, UUID } from '@/shared/errors';
 import type {
   CambiosPolitica, DatosFicha, EntradaCronologia, EstadoPolitica, Evaluacion, Evento, Ficha, FiltroAuditoria, FiltroPoliticas,
-  Comparacion, GobiernoClient, NuevaPolitica, NuevaRegla, Pagina, Politica, Resumen, TipoVersionable, Version,
+  Comparacion, GobiernoClient, Grafo, NuevaRelacion, Relacion, NuevaPolitica, NuevaRegla, Pagina, Politica, Resumen, TipoVersionable, Version,
 } from './tipos';
-import { CATEGORIAS, CLASIFICACIONES, ESTADOS_CUMPLIMIENTO, ESTADOS_POLITICA, RESULTADOS, SECCIONES, TIPOS_CAMBIO } from './tipos';
+import { CATEGORIAS, CLASIFICACIONES, ESTADOS_CUMPLIMIENTO, ESTADOS_POLITICA, RESULTADOS, SECCIONES, TIPOS_CAMBIO, TIPOS_RELACION, DIRECCIONES } from './tipos';
 
 type Respuesta<T> = { data: T; meta: { request_id: string; page_info?: { page: number; page_size: number; returned_count: number; has_next: boolean } } };
 
@@ -24,6 +24,16 @@ function ficha(f: Ficha, project: string, asset: string) {
 }
 function evaluacion(e: Evaluacion, project: string, asset: string) {
   valido(UUID.test(e?.id ?? '') && e.project_id === project && e.asset_id === asset && ESTADOS_CUMPLIMIENTO.includes(e.status) && Array.isArray(e.policies));
+}
+function relacion(r: Relacion, project: string) {
+  valido(UUID.test(r?.id ?? '') && r.project_id === project && UUID.test(r.origin_asset_id ?? '') && UUID.test(r.target_asset_id ?? '')
+    && r.origin_asset_id !== r.target_asset_id && TIPOS_RELACION.includes(r.type) && (r.status === 'ACTIVE' || r.status === 'RETIRED'));
+}
+function grafo(g: Grafo, project: string, asset: string) {
+  valido(g?.asset_id === asset && DIRECCIONES.includes(g.direction) && Number.isSafeInteger(g.depth) && Array.isArray(g.nodes)
+    && Array.isArray(g.relations) && typeof g.truncated === 'boolean'
+    && g.nodes.every(n => UUID.test(n?.asset_id ?? '') && Number.isSafeInteger(n.distance)));
+  g.relations.forEach(r => { relacion(r, project); valido(r.status === 'ACTIVE'); });
 }
 function version(v: Version, project: string, tipo: string, recurso: string) {
   valido(UUID.test(v?.id ?? '') && v.project_id === project && v.resource_type === tipo && v.resource_id === recurso
@@ -92,6 +102,7 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
       if (r.governance_profile) ficha(r.governance_profile, project, asset);
       if (r.latest_compliance) evaluacion(r.latest_compliance, project, asset);
       r.policies.forEach(p => politica(p.policy, project));
+      if (r.direct_lineage) grafo(r.direct_lineage, project, asset);
       return r;
     },
     historial: (project, asset, page, signal) => lista<EntradaCronologia>(`${activo(project, asset)}/governance-history`,
@@ -121,6 +132,25 @@ export function createGobiernoClient(fetcher: typeof fetch = fetch): GobiernoCli
     quitarRegla: async (project, actual, ruleId, reason) => cambiarPolitica('POST', project, actual, '/rule-removals', { rule_id: id(ruleId), reason }),
     asociarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/assets', { asset_id: id(asset), reason }),
     retirarActivo: async (project, actual, asset, reason) => cambiarPolitica('POST', project, actual, '/asset-removals', { asset_id: id(asset), reason }),
+    async linaje(project, asset, direccion, profundidad, signal) {
+      if (!DIRECCIONES.includes(direccion) || !Number.isSafeInteger(profundidad) || profundidad < 1 || profundidad > 5) throw new ApiError(422, 'INVALID_IDENTIFIER');
+      const consulta = new URLSearchParams({ direction: direccion, depth: String(profundidad) });
+      const g = (await pedir<Grafo>(`${activo(project, asset)}/lineage?${consulta}`, { signal })).data;
+      grafo(g, project, asset); valido(g.direction === direccion && g.depth === profundidad);
+      return g;
+    },
+    async registrarRelacion(project, nueva: NuevaRelacion) {
+      const cuerpo = { ...nueva, origin_asset_id: id(nueva.origin_asset_id), target_asset_id: id(nueva.target_asset_id) };
+      const r = await escribir<Relacion>('POST', `${base(project)}/lineage-relations`, cuerpo);
+      relacion(r, project);
+      valido(r.origin_asset_id === cuerpo.origin_asset_id && r.target_asset_id === cuerpo.target_asset_id && r.type === nueva.type);
+      return r;
+    },
+    async retirarRelacion(project, idRelacion, reason) {
+      const r = await escribir<Relacion>('POST', `${base(project)}/lineage-relations/${id(idRelacion)}/retirements`, { reason });
+      relacion(r, project); valido(r.id === idRelacion && r.status === 'RETIRED');
+      return r;
+    },
     versiones: async (project, tipo, recurso, page, signal) =>
       lista<Version>(versionesDe(project, tipo, recurso), new URLSearchParams(), page, v => version(v, project, tipo, recurso), signal),
     async compararVersiones(project, tipo, recurso, desde, hasta, signal) {

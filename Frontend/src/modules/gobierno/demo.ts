@@ -1,6 +1,6 @@
 import { ApiError } from '@/shared/errors';
 import type {
-  CambioVersion, EntradaCronologia, Evaluacion, Evento, Ficha, GobiernoClient, Grafo, Pagina, Politica, Relacion, ResultadoPolitica,
+  CambioVersion, Direccion, EntradaCronologia, Evaluacion, Evento, Ficha, GobiernoClient, Grafo, Pagina, Politica, Relacion, ResultadoPolitica,
   Version,
 } from './tipos';
 
@@ -11,12 +11,14 @@ export const DEMO = {
   activo: 'f5671a70-c3d1-58ad-b14d-5ec5501146bc',
   origen: '7c2e1f40-0b8a-4c55-9a1e-3f6d2b8c9e01',
   destino: '9a4d6c21-5e7f-4b3a-8c2d-1e0f9a8b7c62',
+  fuente: '3d9b7e52-6a1c-4f08-9b3e-5c7d2a1f8e40',
+  tablero: 'b8e1f3a6-2d4c-4e7b-a9f0-6c5d3b2a1e97',
   responsable: '4b2a91e7-3c6d-4f8e-a1b2-c3d4e5f60718',
   actor: '00000000-0000-4000-8000-000000000001',
 } as const;
 
 const PARTICIPANTES: readonly string[] = [DEMO.responsable, DEMO.actor];
-const CATALOGO: readonly string[] = [DEMO.activo, DEMO.origen, DEMO.destino];
+const CATALOGO: readonly string[] = [DEMO.activo, DEMO.origen, DEMO.destino, DEMO.fuente, DEMO.tablero];
 const T0 = Date.parse('2026-12-01T15:00:00Z');
 const hace = (minutos: number) => new Date(T0 - minutos * 60_000).toISOString();
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -79,7 +81,13 @@ export function createGobiernoDemo(): GobiernoClient {
     evento(7, 3100, 'm1.assets.register', 'SUCCESS', 'catalogo.activo'),
     evento(8, 4400, 'm3.policies.create', 'SUCCESS'),
   ];
-  const relaciones: Relacion[] = [
+  const relacion = (n: number, origen: string, destino: string, type: Relacion['type'], description: string, minutos: number): Relacion => ({
+    id: uuid(600 + n), project_id: DEMO.proyecto, origin_asset_id: origen, target_asset_id: destino, type, description, status: 'ACTIVE',
+    current_version_id: uuid(700 + n), created_at: hace(minutos), created_by: DEMO.actor, retired_at: null, retired_by: null,
+  });
+  let relaciones: Relacion[] = [
+    relacion(3, DEMO.fuente, DEMO.origen, 'COPIA', 'Réplica diaria del sistema de ventas', 1700),
+    relacion(4, DEMO.destino, DEMO.tablero, 'AGREGA', 'Tablero mensual de ventas', 1500),
     { id: uuid(601), project_id: DEMO.proyecto, origin_asset_id: DEMO.origen, target_asset_id: DEMO.activo, type: 'TRANSFORMA', description: 'Limpieza de pedidos', status: 'ACTIVE', current_version_id: uuid(701), created_at: hace(1600), created_by: DEMO.actor, retired_at: null, retired_by: null },
     { id: uuid(602), project_id: DEMO.proyecto, origin_asset_id: DEMO.activo, target_asset_id: DEMO.destino, type: 'ALIMENTA', description: 'KPI de ticket promedio', status: 'ACTIVE', current_version_id: uuid(702), created_at: hace(1550), created_by: DEMO.actor, retired_at: null, retired_by: null },
   ];
@@ -156,10 +164,30 @@ export function createGobiernoDemo(): GobiernoClient {
     return v;
   }
 
-  const grafo = (): Grafo => ({
-    asset_id: DEMO.activo, direction: 'AMBOS', depth: 1, truncated: false, relations: relaciones,
-    nodes: [{ asset_id: DEMO.origen, distance: -1 }, { asset_id: DEMO.activo, distance: 0 }, { asset_id: DEMO.destino, distance: 1 }],
-  });
+  /** Recorrido por anchura sobre relaciones vigentes, como RecorridoLinaje. */
+  function grafo(asset: string, direction: Direccion, depth: number): Grafo {
+    const vigentes = relaciones.filter(x => x.status === 'ACTIVE');
+    const nodos = new Map<string, number>([[asset, 0]]);
+    const usadas = new Set<Relacion>();
+    const recorrer = (signo: 1 | -1) => {
+      let frontera = [asset];
+      for (let d = 1; d <= depth && frontera.length; d++) {
+        const siguiente: string[] = [];
+        for (const n of frontera) for (const x of vigentes) {
+          const [desde, hacia] = signo > 0 ? [x.origin_asset_id, x.target_asset_id] : [x.target_asset_id, x.origin_asset_id];
+          if (desde !== n) continue;
+          usadas.add(x);
+          if (!nodos.has(hacia)) { nodos.set(hacia, signo * d); siguiente.push(hacia); }
+        }
+        frontera = siguiente;
+      }
+    };
+    if (direction !== 'DESTINOS') recorrer(-1);
+    if (direction !== 'ORIGENES') recorrer(1);
+    return { asset_id: asset, direction, depth, truncated: false, nodes: [...nodos].map(([asset_id, distance]) => ({ asset_id, distance })), relations: [...usadas] };
+  }
+  const alcanza = (desde: string, hasta: string) => grafo(desde, 'DESTINOS', CATALOGO.length).nodes.some(n => n.asset_id === hasta);
+  const estadoRelacion = (x: Relacion) => ({ origin_asset_id: x.origin_asset_id, target_asset_id: x.target_asset_id, type: x.type, description: x.description, status: x.status });
 
   return {
     async resumen(project, asset, signal) {
@@ -167,7 +195,7 @@ export function createGobiernoDemo(): GobiernoClient {
       return {
         project_id: project, asset_id: asset, governance_profile: ficha,
         policies: politicas.filter(p => p.asset_ids.includes(asset)).map(p => ({ policy: p, applicable: p.status === 'ACTIVE' })),
-        latest_compliance: ultima, direct_lineage: grafo(), unauthorized_sections: [],
+        latest_compliance: ultima, direct_lineage: grafo(asset, 'AMBOS', 1), unauthorized_sections: [],
       };
     },
     async historial(project, asset, page, signal) {
@@ -243,6 +271,37 @@ export function createGobiernoDemo(): GobiernoClient {
       await espera();
       const p = editable(project, actual);
       return p.asset_ids.includes(asset) ? guardarPolitica(p, { asset_ids: p.asset_ids.filter(a => a !== asset) }, 'm3.policies.assets.remove', reason) : p;
+    },
+    async linaje(project, asset, direccion, profundidad, signal) {
+      await espera(signal); exigirProyecto(project);
+      return grafo(asset, direccion, profundidad);
+    },
+    async registrarRelacion(project, nueva) {
+      await espera(); exigirProyecto(project);
+      const [origen, destino] = [nueva.origin_asset_id.toLowerCase(), nueva.target_asset_id.toLowerCase()];
+      if (origen === destino) throw new ApiError(422, 'VALIDATION_ERROR');
+      if (!CATALOGO.includes(origen) || !CATALOGO.includes(destino)) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      const igual = relaciones.find(x => x.status === 'ACTIVE' && x.origin_asset_id === origen && x.target_asset_id === destino && x.type === nueva.type);
+      if (igual) return igual;
+      if (alcanza(destino, origen)) throw new ApiError(409, 'CONFLICT');
+      const creada: Relacion = {
+        id: crypto.randomUUID(), project_id: project, origin_asset_id: origen, target_asset_id: destino, type: nueva.type,
+        description: nueva.description?.trim() ?? '', status: 'ACTIVE', current_version_id: '', created_at: new Date().toISOString(),
+        created_by: DEMO.actor, retired_at: null, retired_by: null,
+      };
+      creada.current_version_id = versionar('gobierno.relacion_linaje', creada.id, estadoRelacion(creada), nueva.reason).id;
+      relaciones = [...relaciones, creada]; registrar('m3.lineage.create', 'gobierno.relacion_linaje');
+      return creada;
+    },
+    async retirarRelacion(project, idRelacion, reason) {
+      await espera(); exigirProyecto(project);
+      const actual = relaciones.find(x => x.id === idRelacion);
+      if (!actual) throw new ApiError(404, 'RESOURCE_NOT_FOUND');
+      if (actual.status === 'RETIRED') return actual;
+      const retirada: Relacion = { ...actual, status: 'RETIRED', retired_at: new Date().toISOString(), retired_by: DEMO.actor };
+      retirada.current_version_id = versionar('gobierno.relacion_linaje', actual.id, estadoRelacion(retirada), reason).id;
+      relaciones = relaciones.map(x => x.id === actual.id ? retirada : x); registrar('m3.lineage.retire', 'gobierno.relacion_linaje');
+      return retirada;
     },
     async versiones(project, tipo, recurso, page, signal) {
       await espera(signal); exigirProyecto(project);

@@ -1,4 +1,6 @@
-import type { Categoria, Clasificacion, EstadoCumplimiento, EstadoPolitica, Regla, ResultadoEvento, TipoCambio, TipoRegla } from './tipos';
+import type {
+  Categoria, Clasificacion, Direccion, EstadoCumplimiento, EstadoPolitica, Regla, ResultadoEvento, TipoCambio, TipoRegla, TipoRelacion,
+} from './tipos';
 
 export type Tono = 'exito' | 'alerta' | 'peligro' | 'neutro' | 'info';
 
@@ -37,6 +39,14 @@ export const textoRegla = (r: Pick<Regla, 'type' | 'parameter'>) => {
   const tipo = (REGLA as Partial<Record<string, { texto: string }>>)[r.type]?.texto ?? r.type;
   return r.parameter ? `${tipo}: ${textoDe(CLASIFICACION, r.parameter)}` : tipo;
 };
+
+export const RELACION: Record<TipoRelacion, { texto: string; ayuda: string }> = {
+  COPIA: { texto: 'Copia', ayuda: 'El destino es una copia del origen' },
+  TRANSFORMA: { texto: 'Transforma', ayuda: 'El destino resulta de transformar el origen' },
+  AGREGA: { texto: 'Agrega', ayuda: 'El destino resume o agrupa datos del origen' },
+  ALIMENTA: { texto: 'Alimenta', ayuda: 'El origen se usa para calcular el destino' },
+};
+export const DIRECCION: Record<Direccion, string> = { AMBOS: 'Orígenes y destinos', ORIGENES: 'Solo orígenes', DESTINOS: 'Solo destinos' };
 
 export const CAMBIO: Record<TipoCambio, { texto: string; tono: Tono }> = {
   AGREGADO: { texto: 'Agregado', tono: 'exito' }, ELIMINADO: { texto: 'Eliminado', tono: 'peligro' }, MODIFICADO: { texto: 'Modificado', tono: 'info' },

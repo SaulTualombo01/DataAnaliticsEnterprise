@@ -8,7 +8,10 @@ test('gobierno en demostración: activo, evaluación, políticas y auditoría si
 
   await expect(page.getByRole('tab', { name: 'Activo' })).toBeVisible();
   await expect(page.getByText('Resultado por política')).toBeVisible();
-  await expect(page.getByLabel('Linaje directo del activo')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Gráfico de linaje del activo' })).toBeVisible();
+  await page.getByLabel('Profundidad').click();
+  await page.getByRole('option', { name: '2 niveles' }).click();
+  await expect(page.getByText('Origen · nivel 2')).toBeVisible();
   await expect(page.getByText('Activo registrado en el catálogo')).toBeVisible();
 
   await page.getByRole('button', { name: 'Evaluar ahora' }).click();
