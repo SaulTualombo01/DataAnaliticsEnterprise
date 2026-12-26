@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
-import { Plus } from 'lucide-react';
+import type { z } from 'zod';
+import { ChevronDown, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,8 +10,11 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/components/ui/toast';
-import { ApiError, UUID, message } from '@/shared/errors';
+import { ApiError, message } from '@/shared/errors';
+import { cn } from '@/lib/utils';
 import { Aparecer, Cargando, Fallo, Insignia, Paginacion, Vacio } from './comunes';
+import { DetallePolitica } from './DetallePolitica';
+import { esquemaPolitica } from './esquemas';
 import { CATEGORIA, ESTADO_POLITICA, formatoFecha } from './etiquetas';
 import { useCarga } from './useCarga';
 import type { Categoria, EstadoPolitica, FiltroPoliticas, GobiernoClient, Politica } from './tipos';
@@ -38,9 +41,7 @@ export function PoliticasTab({ client, proyecto, permisos, usuario, expirada }: 
   const clave = `politicas:${proyecto}:${pagina}:${filtro.q ?? ''}:${filtro.status ?? ''}:${filtro.category ?? ''}`;
   const { carga, recargar, setCarga } = useCarga(clave, s => client.politicas(proyecto, filtro, pagina, s), expirada);
   const filtrar = (cambio: FiltroPoliticas) => { setFiltro(f => ({ ...f, ...cambio })); setPagina(1); };
-  const reemplazar = (p: Politica) => {
-    if (carga.estado === 'listo') setCarga({ estado: 'listo', datos: { ...carga.datos, items: carga.datos.items.map(x => x.id === p.id ? p : x) } });
-  };
+  const reemplazar = (p: Politica) => setCarga(c => c.estado === 'listo' ? { estado: 'listo', datos: { ...c.datos, items: c.datos.items.map(x => x.id === p.id ? p : x) } } : c);
 
   return (
     <div className="flex flex-col gap-4">
@@ -75,7 +76,7 @@ export function PoliticasTab({ client, proyecto, permisos, usuario, expirada }: 
             : carga.datos.items.length === 0 ? <Vacio titulo="Sin políticas con estos filtros">Cambia los filtros o crea la primera política del proyecto.</Vacio>
             : <Aparecer>
                 <ul className="divide-y">{carga.datos.items.map(p => (
-                  <FilaPolitica key={p.id} politica={p} client={client} proyecto={proyecto} puedeCambiar={permisos.has(PERMISOS.politicasCicloVida)} cambiada={reemplazar} />))}
+                  <FilaPolitica key={p.id} politica={p} client={client} proyecto={proyecto} permisos={permisos} cambiada={reemplazar} expirada={expirada} />))}
                 </ul>
                 <Paginacion pagina={pagina} hayMas={carga.datos.hasNext} cambiar={setPagina} />
               </Aparecer>}
@@ -85,9 +86,12 @@ export function PoliticasTab({ client, proyecto, permisos, usuario, expirada }: 
   );
 }
 
-function FilaPolitica({ politica, client, proyecto, puedeCambiar, cambiada }: {
-  politica: Politica; client: GobiernoClient; proyecto: string; puedeCambiar: boolean; cambiada(p: Politica): void;
+function FilaPolitica({ politica, client, proyecto, permisos, cambiada, expirada }: {
+  politica: Politica; client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; cambiada(p: Politica): void; expirada(): void;
 }) {
+  const puedeCambiar = permisos.has(PERMISOS.politicasCicloVida);
+  const detalleId = useId();
+  const [abierta, setAbierta] = useState(false);
   const [destino, setDestino] = useState<EstadoPolitica | null>(null);
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
@@ -107,9 +111,12 @@ function FilaPolitica({ politica, client, proyecto, puedeCambiar, cambiada }: {
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex-1 font-medium">{politica.name}</span>
+        <span className="basis-full font-medium sm:flex-1 sm:basis-auto">{politica.name}</span>
         <Insignia tono="neutro">{CATEGORIA[politica.category]}</Insignia>
         <Insignia tono={ESTADO_POLITICA[politica.status].tono}>{ESTADO_POLITICA[politica.status].texto}</Insignia>
+        <Button size="xs" variant="ghost" className="ml-auto" aria-expanded={abierta} aria-controls={abierta ? detalleId : undefined} onClick={() => setAbierta(a => !a)}>
+          {abierta ? 'Ocultar detalle' : 'Ver detalle'}<ChevronDown aria-hidden="true" className={cn('transition-transform', abierta && 'rotate-180')} />
+        </Button>
       </div>
       <p className="text-xs text-muted-foreground">
         {politica.rules.length} {politica.rules.length === 1 ? 'regla' : 'reglas'} · {politica.asset_ids.length} {politica.asset_ids.length === 1 ? 'activo' : 'activos'} · actualizada {formatoFecha(politica.updated_at)}
@@ -129,16 +136,11 @@ function FilaPolitica({ politica, client, proyecto, puedeCambiar, cambiada }: {
             <Button size="sm" variant="ghost" onClick={() => { setDestino(null); setMotivo(''); setError(''); }}>Cancelar</Button>
           </div>
         : null}
+      {abierta ? <DetallePolitica id={detalleId} politica={politica} client={client} proyecto={proyecto} permisos={permisos} cambiada={cambiada} expirada={expirada} /> : null}
     </li>
   );
 }
 
-const esquemaPolitica = z.object({
-  name: z.string().trim().min(1, 'Escribe un nombre').max(200, 'El nombre admite hasta 200 caracteres'),
-  description: z.string().trim().max(2000, 'La descripción admite hasta 2000 caracteres'),
-  category: z.enum(CATEGORIAS, { error: 'Elige una categoría' }),
-  owner_id: z.string().trim().toLowerCase().refine(v => UUID.test(v), 'Introduce el UUID de un participante del proyecto'),
-});
 type FormPolitica = z.input<typeof esquemaPolitica>;
 
 function NuevaPoliticaCard({ client, proyecto, usuario, cerrar, creada }: { client: GobiernoClient; proyecto: string; usuario: string; cerrar(): void; creada(): void }) {
