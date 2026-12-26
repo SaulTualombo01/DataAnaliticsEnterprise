@@ -45,8 +45,9 @@ activo abierto al centro y destinos a la derecha, con el tipo de relación sobre
   desplaza en horizontal y se abre centrado en el activo.
 - Con `m3.lineage.manage`: **Registrar relación** (sentido respecto del activo abierto, UUID del otro activo,
   tipo, descripción opcional y motivo) y **Retirar** con motivo. Los errores se explican: 404 si el otro
-  activo no está en el catálogo, 409 si la relación crearía un ciclo. Registrar una relación vigente igual
-  no la duplica. Tras cada cambio se recargan el gráfico y el historial del activo.
+  activo no está en el catálogo, 409 si la relación crearía un ciclo. Antes de enviar, el formulario consulta
+  el linaje directo del activo en ese sentido y avisa si la relación ya está vigente; el servidor tampoco la
+  duplica. Tras cada cambio se recargan el gráfico y el historial del activo.
 - El gráfico se dibuja en SVG con Motion: Recharts no ofrece grafos dirigidos de nodos y flechas.
 - Mientras M3 use `CatalogoSinModulo1`, el servidor real responde 404 al registrar cualquier relación. En
   modo demostración el catálogo tiene cinco activos; `b8e1f3a6-2d4c-4e7b-a9f0-6c5d3b2a1e97` sirve para
@@ -100,16 +101,29 @@ Abrir `http://127.0.0.1:5173/` y elegir **M3 Gobierno**. El activo de ejemplo ya
 
 ## Pruebas
 
-- `tests/gobierno.test.tsx` (30): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
+- `tests/gobierno.test.tsx` (32): cliente HTTP (CSRF, `If-Match`, `PATCH` de edición, rutas de reglas y
   activos, linaje, versiones y comparación, filtros, validación de contexto, errores sin detalle del servidor, identificadores inválidos),
   pantalla (pestañas por permiso, activo, validación de la ficha y del activo, creación de política, detalle
-  de política: reglas, activos, edición y modo solo consulta, linaje con profundidad, registro, ciclo y retiro,
+  de política: reglas, activos, edición y modo solo consulta, linaje con profundidad, registro, ciclo, duplicado y retiro,
+  errores de red con reintento en versiones y linaje,
   versiones de la ficha y de una política,
   auditoría) y montaje en el espacio de trabajo
   real (con proyecto y permisos de la sesión, y sin proyecto seleccionado).
 - `e2e/gobierno.spec.ts`: recorrido completo en el navegador en modo demostración, sin llamadas a la API,
-  incluidos ver el linaje a dos niveles, comparar las versiones de la ficha y agregar una regla desde el detalle de una política.
+  incluidos ver el linaje a dos niveles, registrar y retirar una relación, comparar las versiones de la ficha y agregar una regla desde el detalle de una política.
 - `e2e/shell.spec.ts` usaba Gobierno como ejemplo de módulo sin integrar; ahora usa Calidad (M2).
+
+Las pruebas de pantalla esperan hasta 20 s por prueba y 3 s por búsqueda, porque el demo simula 450 ms
+de red en cada llamada.
+
+### Prueba con el backend real (25-12-2026)
+
+Backend local con PostgreSQL (base dedicada, migraciones V1–V63) y frontend con `npm run dev`. Un usuario
+invitado con la función `RESPONSABLE_GOBIERNO` (14 permisos M3) inicia sesión, elige el proyecto y, en
+Gobierno, crea, edita, agrega una regla y activa una política, compara sus 4 versiones y consulta la
+auditoría con su gráfico. Asociar un activo y abrir la pestaña Activo responden 404, como se espera
+mientras M3 use `CatalogoSinModulo1`: ficha, cumplimiento, linaje y versiones de la ficha solo se pueden
+probar en modo demostración hasta que entre M1.
 
 ## Integración en la plataforma
 

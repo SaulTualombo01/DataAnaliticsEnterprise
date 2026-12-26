@@ -86,6 +86,15 @@ export const ACCIONES: Record<string, string> = {
   'm3.lineage.create': 'Relación de linaje registrada', 'm3.lineage.retire': 'Relación de linaje retirada',
   'm1.assets.register': 'Activo registrado en el catálogo', 'm1.discovery.complete': 'Descubrimiento del catálogo',
   'auth.login': 'Inicio de sesión',
+  'tc.organization.create': 'Empresa creada', 'tc.company_administrator.assign': 'Administrador de empresa asignado',
+  'tc.company_administrator.revoke': 'Administrador de empresa revocado', 'tc.company_membership.revoke': 'Pertenencia a la empresa retirada',
+  'tc.company_membership.reactivate': 'Pertenencia a la empresa reactivada', 'tc.invitation.create': 'Invitación emitida',
+  'tc.invitation.accept': 'Invitación aceptada', 'tc.invitation.revoke': 'Invitación revocada',
+  'tc.project.create': 'Proyecto creado', 'tc.project.update': 'Proyecto modificado', 'tc.project.archive': 'Proyecto archivado',
+  'tc.project.reactivate': 'Proyecto reactivado', 'tc.project_membership.assign': 'Participante incorporado al proyecto',
+  'tc.project_membership.revoke': 'Participante retirado del proyecto', 'tc.project_membership.reactivate': 'Participante reactivado en el proyecto',
+  'tc.functional_role.assign': 'Función asignada en el proyecto', 'tc.functional_role.revoke': 'Función revocada en el proyecto',
+  'tc.user.update': 'Cuenta modificada', 'tc.user.deactivate': 'Cuenta desactivada',
 };
 
 const fechaHora = new Intl.DateTimeFormat('es-EC', { dateStyle: 'short', timeStyle: 'short' });

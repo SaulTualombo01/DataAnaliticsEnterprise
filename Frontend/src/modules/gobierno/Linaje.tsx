@@ -224,6 +224,11 @@ function FormRelacion({ client, proyecto, activo, cerrar, registrada }: {
     const [origen, destino] = v.sentido === 'DESTINO' ? [activo, v.otro] : [v.otro, activo];
     setError('');
     try {
+      const directo = await client.linaje(proyecto, activo, v.sentido === 'DESTINO' ? 'DESTINOS' : 'ORIGENES', 1);
+      if (directo.relations.some(r => r.origin_asset_id === origen && r.target_asset_id === destino && r.type === v.type)) {
+        setError('Esa relación ya está registrada y vigente.');
+        return;
+      }
       await client.registrarRelacion(proyecto, { origin_asset_id: origen, target_asset_id: destino, type: v.type, description: v.description || null, reason: v.reason });
       toast.add({ type: 'success', title: 'Relación registrada', description: `${RELACION[v.type].texto}: ${corto(origen)} → ${corto(destino)}` });
       registrada();

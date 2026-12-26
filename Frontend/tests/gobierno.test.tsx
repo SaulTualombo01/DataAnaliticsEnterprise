@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createGobiernoClient } from '../src/modules/gobierno/cliente';
 import { DEMO, createGobiernoDemo } from '../src/modules/gobierno/demo';
@@ -8,6 +8,10 @@ import { PERMISOS } from '../src/modules/gobierno/tipos';
 import type { GobiernoClient, Politica } from '../src/modules/gobierno/tipos';
 import { RealApp } from '../src/platform/Workspace';
 import type { PlatformClient } from '../src/platform/client';
+
+// El demo espera 450 ms por llamada para simular la red; los recorridos largos superan los 5 s por defecto.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 3000 });
 import type { Gateway } from '../src/shared/contracts';
 
 const rid = '00000000-0000-4000-8000-0000000000aa';
@@ -372,6 +376,36 @@ describe('pantalla de gobierno', () => {
     await screen.findByRole('list', { name: 'Relaciones de linaje vigentes' });
     expect(screen.queryByRole('button', { name: 'Registrar relación' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Retirar la relación/ })).toBeNull();
+  });
+
+  it('no registra una relación que ya está vigente', async () => {
+    const client = createGobiernoDemo();
+    const registrar = vi.spyOn(client, 'registrarRelacion');
+    const user = userEvent.setup(); pantalla(client, todos, DEMO.activo);
+    await user.click(await screen.findByRole('button', { name: 'Registrar relación' }));
+    await user.type(screen.getByLabelText('Otro activo (UUID)'), DEMO.destino);
+    await user.click(screen.getByLabelText('Tipo de relación'));
+    await user.click(await screen.findByRole('option', { name: 'Alimenta' }));
+    await user.type(screen.getByLabelText('Motivo del cambio'), 'Repetida');
+    await user.click(screen.getByRole('button', { name: 'Guardar relación' }));
+    expect(await screen.findByText('Esa relación ya está registrada y vigente.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('muestra el error de red al cargar versiones y linaje, y se recupera al reintentar', async () => {
+    const client = createGobiernoDemo();
+    const versiones = client.versiones.bind(client);
+    const linaje = client.linaje.bind(client);
+    vi.spyOn(client, 'versiones').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(versiones);
+    vi.spyOn(client, 'linaje').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(linaje);
+    const user = userEvent.setup(); pantalla(client, todos, DEMO.activo);
+    await user.click(await screen.findByRole('button', { name: 'Ver versiones' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver a intentar' }));
+    expect(await screen.findByRole('list', { name: 'Versiones registradas' }, { timeout: 3000 })).toBeTruthy();
+    await user.click(screen.getByLabelText('Profundidad'));
+    await user.click(await screen.findByRole('option', { name: '2 niveles' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver a intentar' }, { timeout: 3000 }));
+    await waitFor(() => expect(screen.getByText('Origen · nivel 2')).toBeTruthy(), { timeout: 3000 });
   });
 
   it('compara las versiones de la ficha del activo', async () => {
