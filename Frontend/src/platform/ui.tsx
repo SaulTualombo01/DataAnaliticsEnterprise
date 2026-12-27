@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent, InputHTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, FormEvent, InputHTMLAttributes, ReactNode } from 'react';
 import { aborted, ApiError, message } from '../shared/errors';
 import type { PageInfo } from './contracts';
 
@@ -75,7 +75,8 @@ export function Paginator({info,change}:{info:PageInfo;change(page:number):void}
   return <div className="pagination"><button type="button" className="secondary" disabled={info.page===1} onClick={()=>change(info.page-1)}>Anterior</button><span>Página {info.page}</span><button type="button" className="secondary" disabled={!info.has_next} onClick={()=>change(info.page+1)}>Siguiente</button></div>;
 }
 export function Table({caption,headings,children}:{caption:string;headings:string[];children:ReactNode}) {
-  return <div className="table-scroll" role="region" aria-label={caption} tabIndex={0}><table><caption className="sr-only">{caption}</caption><thead><tr>{headings.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+  const names=Object.fromEntries(headings.map((h,i)=>['--c'+(i+1),JSON.stringify(h)])) as CSSProperties;
+  return <div className="table-scroll" role="region" aria-label={caption} tabIndex={0}><table className="stack-table" style={names}><caption className="sr-only">{caption}</caption><thead><tr>{headings.map(h=><th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 export function Empty({title,children}:{title:string;children?:ReactNode}) { return <div className="empty" role="status"><h3>{title}</h3>{children?<p>{children}</p>:null}</div>; }
 const states:Record<string,string>={active:'Activo',inactive:'Inactivo',archived:'Archivado',pending:'Pendiente',expired:'Vencida',accepted:'Aceptada',revoked:'Revocada'};

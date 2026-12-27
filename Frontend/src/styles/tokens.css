@@ -1,0 +1,140 @@
+/*
+ * Diseño base del sistema: única fuente de colores, letra, esquinas y sombras para todos los módulos.
+ * Para cambiar un color en toda la aplicación, se cambia aquí. Los módulos no definen colores propios.
+ * Negro, blanco y gris cálido; el color queda reservado para los estados.
+ */
+:root {
+    color-scheme: light;
+    --font-body: "Urbanist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    --radius: 0.875rem;
+
+    /* Movimiento: salida rápida que frena suave, y rebote corto para lo que se abre */
+    --ease-suave: cubic-bezier(.22, 1, .36, 1);
+    --ease-rebote: cubic-bezier(.34, 1.45, .64, 1);
+
+    /* Profundidad: contorno casi invisible y sombra baja */
+    --shadow-card: inset 0 0 0 1px rgb(10 10 10 / 5%), 0 1px 1px rgb(10 10 10 / 3%), 0 16px 32px -22px rgb(10 10 10 / 28%);
+    --shadow-float: 0 2px 6px rgb(10 10 10 / 7%), 0 30px 60px -24px rgb(10 10 10 / 42%);
+    --shadow-thumb: 0 1px 2px rgb(10 10 10 / 14%);
+
+    /* Marca y acciones */
+    --brand: #0a0a0a;
+    --brand-foreground: #f4f4f2;
+    --marker: #c8c6c3;
+    --menu: #fcfcfb;
+    --menu-foreground: #3a3a38;
+    --menu-active: #0a0a0a;
+    --menu-active-foreground: #f4f4f2;
+    --primary: #0a0a0a;
+    --primary-foreground: #f4f4f2;
+    --action-hover: #2e2e2c;
+    --action-hover-foreground: #ffffff;
+    --destructive: #b3261e;
+    --destructive-foreground: #ffffff;
+    --destructive-hover: #8f1d17;
+
+    /* Superficies, de abajo arriba: fondo, tarjeta, elemento sobre la tarjeta */
+    --background: #e5e5e2;
+    --card: #f3f3f2;
+    --raised: #fcfcfb;
+    --foreground: #1c1c1b;
+    --card-foreground: var(--foreground);
+    --popover: var(--raised);
+    --popover-foreground: var(--foreground);
+    --muted: #e2e1de;
+    --track: #d9d8d5;
+    --thumb: #fcfcfb;
+    --backdrop: rgb(10 10 10 / 42%);
+    --muted-foreground: #575655;
+    --secondary: var(--accent);
+    --secondary-foreground: var(--foreground);
+    --accent: #e6e5e2;
+    --accent-foreground: var(--foreground);
+    --border: #dad9d6;
+    --input: #8b8a87;
+    --ring: #0a0a0a;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23575655' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    /* Estados: siempre acompañados de texto */
+    --success: #2a6642;
+    --success-soft: #dfebe2;
+    --warning: #7a4f00;
+    --warning-soft: #f5e9cf;
+    --danger: #a52d25;
+    --danger-soft: #f6e1de;
+    --info: #385478;
+    --info-soft: #e0e7ef;
+
+    /* Series de gráficos, en este orden */
+    --chart-1: #00909b;
+    --chart-2: #d9772b;
+    --chart-3: #4c63c2;
+    --chart-4: #c2487f;
+    --chart-5: #7a9a2e;
+}
+
+/*
+ * Superficies oscuras: las usan el modo oscuro completo y la tarjeta destacada en negro (.ink-card).
+ * La clase .dark la ponen public/tema.js y src/shared/tema.tsx.
+ */
+:root.dark, .ink-card {
+    color-scheme: dark;
+
+    --brand: #f2f2f0;
+    --brand-foreground: #0a0a0a;
+    --marker: #4c4b49;
+    --primary: #e6e6e4;
+    --primary-foreground: #0a0a0a;
+    --action-hover: #ffffff;
+    --action-hover-foreground: #0a0a0a;
+    --destructive: #c53a31;
+    --destructive-hover: #a92e26;
+
+    --card: #171717;
+    --raised: #232322;
+    --foreground: #dcdcda;
+    --card-foreground: #dcdcda;
+    --popover: #2c2c2b;
+    --popover-foreground: #dcdcda;
+    --muted: #2c2c2b;
+    --track: #1d1d1c;
+    --thumb: #3a3a39;
+    --muted-foreground: #a8a8a5;
+    --accent: #2c2c2b;
+    --accent-foreground: #dcdcda;
+    --secondary: #2c2c2b;
+    --secondary-foreground: #dcdcda;
+    --border: #343433;
+    --input: #747472;
+    --ring: #e6e6e4;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8a8a5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    --success: #7fc79b;
+    --success-soft: #1c3325;
+    --warning: #e0b05c;
+    --warning-soft: #392d15;
+    --danger: #f19a91;
+    --danger-soft: #42221f;
+    --info: #9db8de;
+    --info-soft: #222f41;
+
+    --chart-1: #1fa3ad;
+    --chart-3: #7085e0;
+    --chart-4: #d65d93;
+    --chart-5: #8aab3a;
+}
+
+:root.dark {
+    --background: #0d0d0d;
+    --menu: #1d1d1c;
+    --menu-foreground: #c9c9c6;
+    --menu-active: #e6e6e4;
+    --menu-active-foreground: #0a0a0a;
+    --backdrop: rgb(0 0 0 / 62%);
+    --shadow-card: inset 0 0 0 1px rgb(255 255 255 / 6%), 0 14px 30px -20px rgb(0 0 0 / 80%);
+    --shadow-float: inset 0 0 0 1px rgb(255 255 255 / 8%), 0 34px 70px -24px rgb(0 0 0 / 90%);
+    --shadow-thumb: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+.ink-card { --card: #0a0a0a; --raised: #1c1c1b; color: var(--foreground); }
+:root.dark .ink-card { --card: #050505; }

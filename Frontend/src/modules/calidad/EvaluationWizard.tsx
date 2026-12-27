@@ -51,14 +51,14 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
     return <Dialog title="Nueva evaluación" variant="evaluation" close={close} busy={pending}>
         <p className="dialog-intro">Define la entrada y las reglas. Revisa el alcance antes de iniciar el análisis.</p>
         <ol ref={stepsRef} className="wizard-steps grid grid-cols-3 gap-2 list-none mb-6" aria-label="Pasos de la evaluación">{['Archivo y alcance', 'Reglas', 'Revisión'].map((name, index) => <li key={name}>
-            <Button className="w-full h-full flex items-center gap-2 text-left" type="button" disabled={pending || index + 1 > step} aria-current={step === index + 1 ? 'step' : undefined} onClick={() => setStep(index + 1)}><span>{index + 1}</span>{name}</Button>
+            <Button variant={step === index + 1 ? 'secondary' : 'outline'} className="h-full w-full" type="button" disabled={pending || index + 1 > step} aria-current={step === index + 1 ? 'step' : undefined} onClick={() => setStep(index + 1)}><span>{index + 1}</span>{name}</Button>
         </li>)}</ol>
         {step === 1 ? <Form noValidate label="Continuar a reglas" cancel={close} submitDisabled={inputLoading || !input || input.input_availability !== 'AVAILABLE'} submit={async () => {
             if (!asset || inputLoading || !input) throw new Error('Espera a que se confirme la entrada o reintenta su consulta.');
             if (input.input_availability !== 'AVAILABLE') throw new Error('La entrada no está disponible. Sube un archivo vigente antes de evaluar.');
             setStep(2);
         }}>
-            <label className="field-label flex flex-col gap-2 mb-4">Activo autorizado<Select aria-label="Activo de la nueva evaluación" value={assetId} aria-describedby="wizard-asset-help" onChange={e => {setAsset(e.target.value); setSelected(new Map()); setRules([]); setPageInfo(undefined); setRulePage({page: 1, search: ''});}}>
+            <label className="field-label flex flex-col gap-2">Activo autorizado<Select aria-label="Activo de la nueva evaluación" value={assetId} aria-describedby="wizard-asset-help" onChange={e => {setAsset(e.target.value); setSelected(new Map()); setRules([]); setPageInfo(undefined); setRulePage({page: 1, search: ''});}}>
                 {assets.map(a => <option value={a.id} key={a.id}>{assetLabel(a)}</option>)}
             </Select></label><p id="wizard-asset-help" className="help">Solo aparecen archivos sobre los que tienes permiso para ejecutar evaluaciones.</p>
             <ErrorMessage error={inputError}/>{inputLoading ? <Loading/> : !input ? <Button type="button" onClick={() => setRefresh(v => v + 1)}>Reintentar entrada</Button> : <>
@@ -73,11 +73,11 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
         </Form> : step === 2 ? <>
             <div className="selection-summary flex flex-wrap items-center justify-between gap-2 my-4"><strong>{selected.size} de 20 reglas seleccionadas</strong><Button type="button" onClick={() => {setSelected(new Map()); setRefresh(v => v + 1);}}>Actualizar reglas y selección</Button></div>
             <Form noValidate variant="filters" label="Buscar reglas" submit={async data => setRulePage({page: 1, search: String(data.get('search')).trim()})}>
-                <label className="field-label flex flex-col gap-2 mb-4">Buscar regla por nombre<Input name="search" type="search" maxLength={160} defaultValue={rulePage.search}/></label></Form>
+                <label className="field-label flex flex-col gap-2">Buscar regla por nombre<Input name="search" type="search" maxLength={160} defaultValue={rulePage.search}/></label></Form>
             <ErrorMessage error={ruleError}/>{ruleLoading ? <Loading/> : <div className="rule-options">{rules.length ? rules.map(rule => <label className="rule-option" key={rule.id}>
                 <Input type="checkbox" checked={selected.has(rule.id)} onChange={e => choose(rule, e.target.checked)}/><span><strong>{rule.name}</strong><small>{ruleCondition(rule.current_version)}</small>
                     <span className="rule-option-meta"><span className="version-tag">v{rule.current_version?.version_number ?? '—'} · inmutable</span><span>{rule.current_version ? label(rule.current_version.dimension) : 'Sin versión'}</span><span>Umbral {rule.current_version?.threshold == null ? 'sin definir' : percentage(rule.current_version.threshold)}</span></span></span>
-            </label>) : <div className="empty flex flex-col justify-center items-center text-center gap-2 p-6">No hay reglas activas que coincidan. Configura las reglas de este archivo antes de evaluar.</div>}</div>}
+            </label>) : <div className="empty p-6">No hay reglas activas que coincidan. Configura las reglas de este archivo antes de evaluar.</div>}</div>}
             <Pagination info={ruleLoading ? undefined : pageInfo} onPage={page => setRulePage(v => ({...v, page}))}/>
             <Form noValidate label="Revisar evaluación" cancelLabel="Volver al archivo" cancel={() => setStep(1)} submit={async () => {
                 if (!selected.size) throw new Error('Selecciona al menos una regla.');
@@ -94,8 +94,8 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
             try {const result = await api<Evaluation>(`/projects/${project}/quality-evaluations`, {method: 'POST', headers: {'Idempotency-Key': retry.current.key}, body}); created(result.data);} finally {setPending(false);}
         }}>
             <div className="review-heading"><span className="eyebrow">Listo para solicitar el análisis</span><h3>{asset ? assetLabel(asset) : 'Archivo seleccionado'}</h3><p>Archivo completo · {input?.input_row_count?.toLocaleString('es-EC') ?? '—'} registros · {selected.size} {selected.size === 1 ? 'regla' : 'reglas'}</p></div>
-            <div className="table-scroll max-w-full overflow-x-auto"><Table><thead><tr><th>Regla y condición</th><th>Versión revisada</th><th>Umbral</th></tr></thead><tbody>{chosen.map(rule => <tr key={rule.id}>
-                <td><strong>{rule.name}</strong><small className="dimension-label">{ruleCondition(rule.current_version)}</small></td><td><span className="version-tag">v{rule.current_version!.version_number}</span></td><td>{rule.current_version!.threshold == null ? 'Sin calificación' : percentage(rule.current_version!.threshold)}</td>
+            <div className="table-scroll max-w-full overflow-x-auto"><Table className="data-table"><thead><tr><th>Regla y condición</th><th>Versión revisada</th><th>Umbral</th></tr></thead><tbody>{chosen.map(rule => <tr key={rule.id}>
+                <td data-label="Regla y condición"><strong>{rule.name}</strong><small className="dimension-label">{ruleCondition(rule.current_version)}</small></td><td data-label="Versión revisada"><span className="version-tag">v{rule.current_version!.version_number}</span></td><td data-label="Umbral">{rule.current_version!.threshold == null ? 'Sin calificación' : percentage(rule.current_version!.threshold)}</td>
             </tr>)}</tbody></Table></div>
             <div className="notice notice-warning my-4">Se analizará una copia identificada del archivo. No se corregirán ni eliminarán datos del origen. Si una regla cambia desde esta revisión, deberás actualizar la selección.</div>
             {chosen.some(r => ['ACCURACY', 'CONSISTENCY'].includes(r.current_version!.dimension) && ['REFERENCE_EQUALS', 'FOREIGN_KEY'].includes(String(r.current_version!.definition.kind))) ? <p className="help">Las comparaciones requieren una referencia confiable disponible. Si falta, la regla no podrá demostrar el cumplimiento y lo informará en la medición.</p> : null}

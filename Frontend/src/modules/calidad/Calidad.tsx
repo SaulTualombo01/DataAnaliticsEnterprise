@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState, type CSSProperties} from 'react';
 import {LazyMotion, domAnimation, MotionConfig} from 'motion/react';
 import type {Gateway, DemoScenario} from '../../shared/contracts';
 import {ApiError} from '../../shared/errors';
@@ -62,18 +62,18 @@ function QualityWorkspace({project, permissions, demo}: {project: string; permis
     const tabs = ['Panel', 'Evaluaciones', 'Reglas', ...(canIncidents ? ['Incidencias'] : [])];
     return <>
         {demo ? <p className="help">Modo de demostración: los archivos y cambios de Calidad permanecen solo en esta pestaña. Usa el modo real para guardarlos en PostgreSQL.</p> : null}
-        <div className="quality-toolbar surface-card flex flex-wrap items-end justify-between gap-4 p-4 mb-4">
-            <div className="min-w-0 grow"><label htmlFor="quality-asset">Archivo para analizar</label><Select id="quality-asset" value={asset?.id ?? ''} disabled={!assets.length || q.loading} onChange={event => {setAssetId(event.target.value);setSelected(undefined);setIncidentEvaluation(undefined);}}>
+        <div className="quality-toolbar surface-card flex flex-wrap items-end justify-between gap-3 p-6 mb-5">
+            <div className="min-w-0 grow basis-full lg:basis-64"><label className="mb-2 block" htmlFor="quality-asset">Archivo para analizar</label><Select id="quality-asset" value={asset?.id ?? ''} disabled={!assets.length || q.loading} onChange={event => {setAssetId(event.target.value);setSelected(undefined);setIncidentEvaluation(undefined);}}>
                 {!assets.length ? <option value="">Todavía no hay archivos subidos</option> : assets.map(item => <option key={item.id} value={item.id}>{assetLabel(item)}</option>)}
             </Select></div>
             <Button disabled={q.loading} onClick={refresh}>Actualizar archivos</Button>
             {canUpload ? <Button variant="primary" onClick={() => setUpload(true)}><PanelIcon name="upload"/>Subir CSV</Button> : null}
         </div>
-        <nav className="quality-tabs flex flex-wrap gap-2 mb-5" aria-label="Vistas de calidad">{tabs.map(name => <Button key={name} variant={tab === name ? 'primary' : 'outline'} aria-current={tab === name ? 'page' : undefined} onClick={() => {setTab(name);setNotice('');}}>{name}</Button>)}</nav>
+        <nav className="quality-tabs" aria-label="Vistas de calidad" style={{'--tab-count': tabs.length, '--tab-active': tabs.indexOf(tab)} as CSSProperties}>{tabs.map(name => <Button key={name} variant="segment" aria-current={tab === name ? 'page' : undefined} onClick={() => {setTab(name);setNotice('');}}>{name}</Button>)}</nav>
         {notice ? <div className="notice notice-success mb-4" role="status">{notice}</div> : null}
         <ErrorMessage error={q.error ?? input.error}/>
         {q.loading || (selectedAsset && input.loading) ? <Loading/> : q.error || input.error ? <Button onClick={refresh}>Reintentar</Button> : tab === 'Incidencias' && canIncidents ? <Incidents project={project} assets={assets} canEvidence={demo || permissions.includes('m2.evidence.read')} initialAssetId={incidentEvaluation ? asset?.id : undefined} evaluationId={incidentEvaluation} clearFilter={() => setIncidentEvaluation(undefined)}/> : !asset ?
-            <Card className="empty p-8"><PanelIcon name="upload"/><h2>Comienza con un archivo CSV</h2><p>Sube el archivo, define sus reglas y ejecuta una evaluación para localizar errores por campo y fila.</p>{canUpload ? <Button variant="primary" onClick={() => setUpload(true)}>Subir mi primer CSV</Button> : null}</Card> :
+            <Card className="empty px-6 py-14"><PanelIcon name="upload"/><h2>Comienza con un archivo CSV</h2><p>Sube el archivo, define sus reglas y ejecuta una evaluación para localizar errores por campo y fila.</p>{canUpload ? <Button variant="primary" className="mt-3" onClick={() => setUpload(true)}>Subir mi primer CSV</Button> : null}</Card> :
             tab === 'Reglas' ? <Rules key={asset.id} project={project} asset={asset} canManage={canRules}/> :
             tab === 'Evaluaciones' ? <Evaluations key={asset.id} project={project} asset={asset} canManage={canExecute} canIncidents={canIncidents} canDelete={demo || permissions.includes('m2.evaluations.delete')} onDeleted={() => {setSelected(undefined);refresh();setNotice('Análisis eliminado. Se conservaron el CSV y las reglas.');}} onCreate={() => setWizard(true)} initialSelectedId={selected} refreshKey={epoch} onIncidents={id => {setIncidentEvaluation(id);setTab('Incidencias');}}/> :
             <QualityOverview project={project} asset={asset} canManage={canExecute} canIncidents={canIncidents} refreshKey={epoch} onCreate={() => setWizard(true)} onHistory={history} onRules={() => setTab('Reglas')} onIncidents={() => {setIncidentEvaluation(undefined);setTab('Incidencias');}}/>}

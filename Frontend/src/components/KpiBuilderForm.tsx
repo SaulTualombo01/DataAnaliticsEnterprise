@@ -102,12 +102,12 @@ function KpiBuilderForm() {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <FieldGroup>
+      <FieldGroup className="grid items-start gap-x-5 gap-y-6 sm:grid-cols-2">
         <Controller
           name="name"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field className="sm:col-span-2" data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="kpi-name">Nombre del KPI</FieldLabel>
               <Input
                 {...field}
@@ -122,41 +122,13 @@ function KpiBuilderForm() {
         />
 
         <Controller
-          name="category"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="kpi-category">Categoría</FieldLabel>
-              <Select items={CATEGORIES} value={field.value ?? null} onValueChange={field.onChange}>
-                <SelectTrigger
-                  id="kpi-category"
-                  className="w-full"
-                  aria-invalid={fieldState.invalid}
-                  onBlur={field.onBlur}
-                >
-                  <SelectValue placeholder="Selecciona una categoría" />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map((category) => (
-                    <SelectItem key={category.value} value={category.value}>
-                      {category.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError errors={[fieldState.error]} />
-            </Field>
-          )}
-        />
-
-        <Controller
           name="dataSource"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field className="sm:col-span-2" data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor="kpi-data-source">Fuente de datos</FieldLabel>
               {catalog.status === 'loading' ? (
-                <Skeleton className="h-8 w-full" aria-busy="true" aria-label="Cargando fuentes de datos" />
+                <Skeleton className="h-11 w-full" aria-busy="true" aria-label="Cargando fuentes de datos" />
               ) : (
                 <Select
                   name={field.name}
@@ -193,6 +165,34 @@ function KpiBuilderForm() {
         />
 
         <Controller
+          name="category"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="kpi-category">Categoría</FieldLabel>
+              <Select items={CATEGORIES} value={field.value ?? null} onValueChange={field.onChange}>
+                <SelectTrigger
+                  id="kpi-category"
+                  className="w-full"
+                  aria-invalid={fieldState.invalid}
+                  onBlur={field.onBlur}
+                >
+                  <SelectValue placeholder="Selecciona una categoría" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((category) => (
+                    <SelectItem key={category.value} value={category.value}>
+                      {category.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+
+        <Controller
           name="alertThreshold"
           control={form.control}
           render={({ field, fieldState }) => (
@@ -212,7 +212,7 @@ function KpiBuilderForm() {
           )}
         />
 
-        <Button type="submit" className="self-start" disabled={form.formState.isSubmitting}>
+        <Button type="submit" className="w-full sm:col-span-2 sm:w-fit sm:justify-self-end" disabled={form.formState.isSubmitting}>
           Guardar KPI
         </Button>
       </FieldGroup>

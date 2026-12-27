@@ -105,7 +105,8 @@ Ninguno se ha cambiado en el código; se proponen para decidir en el equipo.
    auditoría, las versiones y todas las tablas de M3. El backend nunca lo ejecuta, pero una credencial
    filtrada o un error manual sí. Propuesta: un dueño de esquema distinto del usuario de ejecución
    (Flyway con uno, la aplicación con otro sin `TRUNCATE` ni `ALTER`), y mientras tanto triggers
-   `BEFORE TRUNCATE` por sentencia en una migración M3 (V36) para las tablas `gobierno.*`. Toca
+   `BEFORE TRUNCATE` por sentencia en una migración M3 para las tablas `gobierno.*`. Su número debe ser
+   posterior a `V67`, la última de `dev`, porque Flyway corre con `outOfOrder=false` (ver `IntegracionTroncoComun.md`). Toca
    `auditoria` y `versionado`: hay que acordarlo con el tronco común.
 2. **Página alta de políticas.** Las tres subconsultas de reglas se calculan también en las filas que
    descarta el `OFFSET` (5 000 veces en la página 200). Paginar los ids primero y unir las reglas

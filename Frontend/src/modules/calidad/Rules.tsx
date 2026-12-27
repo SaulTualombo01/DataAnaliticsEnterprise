@@ -85,7 +85,7 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
     }
 
     return <>
-        <div className="toolbar surface-card p-5 flex flex-row flex-wrap items-center justify-between gap-4 mb-4"><span>Reglas de {asset.name}</span>{canManage ? <Button variant="primary" disabled={saving} onClick={() => {
+        <div className="toolbar flex flex-row flex-wrap items-center justify-between gap-4 mb-2"><span>Reglas de {asset.name}</span>{canManage ? <Button variant="primary" disabled={saving} onClick={() => {
             setEditing(undefined);
             setKind('REQUIRED');
             setSelectedFields([]); setRangeMinimum('');
@@ -94,12 +94,12 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
         <p className="help">Cada conjunto conserva sus propias reglas. Para retirar una regla, desactívala: dejará de usarse en nuevas evaluaciones y conservará su historial.</p>
         <FilterPanel title="Filtrar reglas"><Form key={filterRevision} noValidate variant="filters" label="Buscar reglas" submit={async data => {
             setFilters({search: String(data.get('search')).trim(), enabled: String(data.get('enabled'))}); setPage(1);
-        }}><div className="rule-filters grid grid-cols-1 md:grid-cols-2 gap-4"><label className="field-label flex flex-col gap-2 mb-4">Buscar por nombre<Input name="search" type="search" maxLength={160} defaultValue={filters.search}/></label>
-            <label className="field-label flex flex-col gap-2 mb-4">Estado de la regla<Select name="enabled" aria-label="Estado de la regla" defaultValue={filters.enabled}><option value="">Todas las reglas</option><option value="true">Activas</option><option value="false">Inactivas</option></Select></label></div></Form>
-            <Button variant="link" className="text-xs p-0" onClick={() => {setFilters({search: '', enabled: ''});setFilterRevision(v => v + 1);setPage(1);}}>Limpiar filtros de reglas</Button></FilterPanel>
+        }}><div className="rule-filters grid grid-cols-1 md:grid-cols-2 gap-4"><label className="field-label flex flex-col gap-2">Buscar por nombre<Input name="search" type="search" maxLength={160} defaultValue={filters.search}/></label>
+            <label className="field-label flex flex-col gap-2">Estado de la regla<Select name="enabled" aria-label="Estado de la regla" defaultValue={filters.enabled}><option value="">Todas las reglas</option><option value="true">Activas</option><option value="false">Inactivas</option></Select></label></div></Form>
+            <Button variant="link" className="mt-2" onClick={() => {setFilters({search: '', enabled: ''});setFilterRevision(v => v + 1);setPage(1);}}>Limpiar filtros de reglas</Button></FilterPanel>
         {notice ? <div className="notice notice-info my-4" role="status">{notice}</div> : null}
         <ErrorMessage error={error ?? queryError}/>{loading ? <Loading/> : rows.length ? <div className="table-scroll max-w-full overflow-x-auto">
-            <Table className="rules-table">
+            <Table className="data-table rules-table">
                 <thead>
                 <tr>
                     <th>Regla</th>
@@ -111,12 +111,12 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                 </tr>
                 </thead>
                 <tbody>{rows.map(r => <tr key={r.id}>
-                    <td><strong>{r.name}</strong><small className="dimension-label mono">{r.id.slice(0, 8)} · revisión {r.revision}</small></td>
-                    <td>{ruleCondition(r.current_version)}<small className="dimension-label">{r.current_version ? label(r.current_version.dimension) : 'Sin dimensión'}</small></td>
-                    <td><span className="formula-text">{metricFormula(r.current_version?.dimension ?? '')}</span><small className="dimension-label">Umbral: {r.current_version?.threshold == null ? 'Sin calificación' : percentage(r.current_version.threshold)}</small></td>
-                    <td><span className="version-tag">v{r.current_version?.version_number ?? '—'} · inmutable</span><small className="dimension-label">{r.current_version?.formula_version ?? 'Sin fórmula informada'}</small></td>
-                    <td><Status value={r.enabled ? 'ACTIVE' : 'INACTIVE'}/></td>
-                    <td><div className="actions flex flex-wrap gap-2">
+                    <td data-label="Regla"><strong>{r.name}</strong><small className="dimension-label mono">{r.id.slice(0, 8)} · revisión {r.revision}</small></td>
+                    <td data-label="Condición">{ruleCondition(r.current_version)}<small className="dimension-label">{r.current_version ? label(r.current_version.dimension) : 'Sin dimensión'}</small></td>
+                    <td data-label="Fórmula"><span className="formula-text">{metricFormula(r.current_version?.dimension ?? '')}</span><small className="dimension-label">Umbral: {r.current_version?.threshold == null ? 'Sin calificación' : percentage(r.current_version.threshold)}</small></td>
+                    <td data-label="Versión vigente"><span className="version-tag">v{r.current_version?.version_number ?? '—'} · inmutable</span><small className="dimension-label">{r.current_version?.formula_version ?? 'Sin fórmula informada'}</small></td>
+                    <td data-label="Estado"><Status value={r.enabled ? 'ACTIVE' : 'INACTIVE'}/></td>
+                    <td data-label="Acciones"><div className="actions flex flex-wrap gap-2">
                         <Button onClick={() => void inspect(r)}>Ver versiones</Button>
                         {canManage ? <details className="row-actions" onKeyDown={e => {if(e.key === 'Escape'){e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus();}}}><summary>Gestionar regla</summary><div>
                             <Button disabled={saving}
@@ -127,10 +127,10 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                 </tr>)}</tbody>
             </Table>
         </div> :
-        <div className="empty flex flex-col justify-center items-center text-center gap-2 p-6">No hay reglas que coincidan con esta consulta. Define qué necesitas medir o limpia los filtros.</div>}<Pagination
+        <div className="empty p-6">No hay reglas que coincidan con esta consulta. Define qué necesitas medir o limpia los filtros.</div>}<Pagination
         info={info} onPage={setPage}/>
-        {detail ? <section className="result-panel surface-card p-5 mt-6">
-            <div className="toolbar surface-card p-5 flex flex-row flex-wrap items-center justify-between gap-4 mb-4"><h2>{detail.name}</h2>
+        {detail ? <section className="result-panel surface-card p-6 mt-6">
+            <div className="toolbar flex flex-row flex-wrap items-center justify-between gap-4 mb-4"><h2>{detail.name}</h2>
                 <Button onClick={() => setDetail(undefined)}>Cerrar detalle</Button>
             </div>
             <p>Las versiones se conservan para reproducir las mediciones anteriores.</p>{detail.versions?.map(v => <div
@@ -192,8 +192,8 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                       setDetail(undefined);
                       setNotice(editing ? `Nueva versión de «${name}» guardada. Las evaluaciones anteriores conservan su configuración.` : `Regla «${name}» guardada en «${asset.name}».`);
                   }}>
-                {!editing ? <label className="field-label flex flex-col gap-2 mb-4">Nombre de la regla<Input name="name" required maxLength={160}/></label> : null}
-                <label className="field-label flex flex-col gap-2 mb-4">Qué evaluar<Select value={kind}
+                {!editing ? <label className="field-label flex flex-col gap-2">Nombre de la regla<Input name="name" required maxLength={160}/></label> : null}
+                <label className="field-label flex flex-col gap-2">Qué evaluar<Select value={kind}
                                           onChange={e => {setKind(e.target.value as Kind);setSelectedFields([]);setRangeMinimum('');}}>{Object.entries(kinds).map(([key, value]) =>
                     <option key={key} value={key}>{value[1]}</option>)}</Select></label>
                 <fieldset className="choices">
@@ -214,27 +214,27 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                     <label className="check field-label flex flex-row items-center gap-2 my-2"><Input type="checkbox" name="blank" defaultChecked={definition?.blank_is_missing !== false}/>Considerar vacíos y
                         espacios como faltantes</label> : null}
                 {kind === 'NUMBER_RANGE' ?
-                    <div className="form-grid grid grid-cols-1 sm:grid-cols-2 gap-4"><label className="field-label flex flex-col gap-2 mb-4">Mínimo<Input name="minimum" type="number" step="any"
-                                                                   value={rangeMinimum} onChange={e=>setRangeMinimum(e.target.value)} required/></label><label className="field-label flex flex-col gap-2 mb-4">Máximo<Input name="maximum"
+                    <div className="form-grid grid grid-cols-1 sm:grid-cols-2 gap-4"><label className="field-label flex flex-col gap-2">Mínimo<Input name="minimum" type="number" step="any"
+                                                                   value={rangeMinimum} onChange={e=>setRangeMinimum(e.target.value)} required/></label><label className="field-label flex flex-col gap-2">Máximo<Input name="maximum"
                                                                                                          type="number"
                                                                                                          step="any"
                                                                                                          min={rangeMinimum === '' ? undefined : Number(rangeMinimum)}
                                                                                                          defaultValue={initial('maximum')} required/></label>
                     </div> : null}
-                {kind === 'ALLOWED_VALUES' ? <label className="field-label flex flex-col gap-2 mb-4">Valores permitidos, separados por coma<Input name="values" required
+                {kind === 'ALLOWED_VALUES' ? <label className="field-label flex flex-col gap-2">Valores permitidos, separados por coma<Input name="values" required
                                                                                                  defaultValue={Array.isArray(definition?.allowed_values) ? definition.allowed_values.join(', ') : ''} placeholder="activo, inactivo"/></label> : null}
-                {['REFERENCE_EQUALS', 'FOREIGN_KEY'].includes(kind) ? <><label className="field-label flex flex-col gap-2 mb-4">Referencia confiable<Input
-                    name="reference_id" required placeholder="Identificador de referencia configurada" defaultValue={initial('reference_id')}/></label><label className="field-label flex flex-col gap-2 mb-4">Versión de referencia<Input
-                    name="reference_version" required placeholder="UUID de metadatos del CSV de referencia" defaultValue={initial('reference_version')}/></label>{kind === 'REFERENCE_EQUALS' ? <label className="field-label flex flex-col gap-2 mb-4">Campo clave de la entrada<Select
-                    name="reference_key" defaultValue={initial('reference_key', asset.fields[0])}>{asset.fields.map(f => <option key={f}>{f}</option>)}</Select></label> : <p className="help">La clave local será el campo seleccionado. Debe tener el mismo tipo que la clave de referencia.</p>}<label className="field-label flex flex-col gap-2 mb-4">Campo
+                {['REFERENCE_EQUALS', 'FOREIGN_KEY'].includes(kind) ? <><label className="field-label flex flex-col gap-2">Referencia confiable<Input
+                    name="reference_id" required placeholder="Identificador de referencia configurada" defaultValue={initial('reference_id')}/></label><label className="field-label flex flex-col gap-2">Versión de referencia<Input
+                    name="reference_version" required placeholder="UUID de metadatos del CSV de referencia" defaultValue={initial('reference_version')}/></label>{kind === 'REFERENCE_EQUALS' ? <label className="field-label flex flex-col gap-2">Campo clave de la entrada<Select
+                    name="reference_key" defaultValue={initial('reference_key', asset.fields[0])}>{asset.fields.map(f => <option key={f}>{f}</option>)}</Select></label> : <p className="help">La clave local será el campo seleccionado. Debe tener el mismo tipo que la clave de referencia.</p>}<label className="field-label flex flex-col gap-2">Campo
                     de referencia<Input name="reference_field" required
-                                        defaultValue={initial('reference_field')}/></label>{kind === 'REFERENCE_EQUALS' && selectedFields.length === 1 && fieldType(selectedFields[0],ruleTypes(asset)) === 'NUMBER' ? <label className="field-label flex flex-col gap-2 mb-4">Tolerancia
+                                        defaultValue={initial('reference_field')}/></label>{kind === 'REFERENCE_EQUALS' && selectedFields.length === 1 && fieldType(selectedFields[0],ruleTypes(asset)) === 'NUMBER' ? <label className="field-label flex flex-col gap-2">Tolerancia
                     numérica<Input name="tolerance" type="number" min="0" step="any"
                                    defaultValue={initial('tolerance', '0')}/></label> : null}</> : null}
                 {kind === 'WITHIN_AGE' ?
-                    <label className="field-label flex flex-col gap-2 mb-4">Vigencia en segundos<Input name="age" type="number" min="1" max="315360000" required
+                    <label className="field-label flex flex-col gap-2">Vigencia en segundos<Input name="age" type="number" min="1" max="315360000" required
                                                       defaultValue={initial('max_age_seconds', '86400')}/></label> : null}
-                <label className="field-label flex flex-col gap-2 mb-4">Umbral mínimo (%)<Input name="threshold" type="number" min="0" max="100" step="0.01" aria-describedby="rule-threshold-help"
+                <label className="field-label flex flex-col gap-2">Umbral mínimo (%)<Input name="threshold" type="number" min="0" max="100" step="0.01" aria-describedby="rule-threshold-help"
                                                defaultValue={current?.threshold ?? ''} placeholder="Ej.: 98 para exigir 98 %"/></label><p className="help" id="rule-threshold-help">Escala de 0 a 100: 98 significa 98 %, mientras que 0,98 significa 0,98 %. Si lo dejas vacío, la medida no se calificará.</p><p className="help">El
                 piloto exige cobertura del 100 %. Un formato válido no demuestra exactitud.</p><label className="check field-label flex flex-row items-center gap-2 my-2"><Input
                 name="critical" type="checkbox" defaultChecked={current?.critical ?? false}/>Regla crítica</label>
@@ -250,7 +250,7 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                 setRenaming(undefined); setDetail(undefined); setRefresh(v => v + 1);
                 setFilters({search: '', enabled: ''});setFilterRevision(v => v + 1);
                 setNotice(`Nombre de regla actualizado a «${name}».`);
-            }}><label className="field-label flex flex-col gap-2 mb-4">Nombre de la regla<Input name="name" required maxLength={160} defaultValue={renaming.name}/></label></Form>
+            }}><label className="field-label flex flex-col gap-2">Nombre de la regla<Input name="name" required maxLength={160} defaultValue={renaming.name}/></label></Form>
         </Dialog> : null}
     </>;
 }

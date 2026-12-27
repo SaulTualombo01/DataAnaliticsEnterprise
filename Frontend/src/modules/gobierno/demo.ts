@@ -41,8 +41,8 @@ const estadoPolitica = (p: Politica) => ({
   rules: [...p.rules].sort((a, b) => a.type.localeCompare(b.type) || (a.parameter ?? '').localeCompare(b.parameter ?? '')),
 });
 const estadoFicha = (f: Ficha) => ({ owner_id: f.owner_id, classification: f.classification });
-const pagina = <T,>(todo: T[], page: number): Pagina<T> =>
-  ({ items: todo.slice((page - 1) * PAGINA, page * PAGINA), page, pageSize: PAGINA, hasNext: todo.length > page * PAGINA });
+const pagina = <T,>(todo: T[], page: number, tamano = PAGINA): Pagina<T> =>
+  ({ items: todo.slice((page - 1) * tamano, page * tamano), page, pageSize: tamano, hasNext: todo.length > page * tamano });
 
 function politica(n: number, name: string, category: Politica['category'], status: Politica['status'], rules: Politica['rules']): Politica {
   return {
@@ -57,6 +57,30 @@ function evento(n: number, minutos: number, action: string, outcome: Evento['out
     id: uuid(500 + n), actor_type: 'USER', actor_id: DEMO.actor, organization_id: uuid(1), project_id: DEMO.proyecto, resource_type,
     resource_id, action, occurred_at: hace(minutos), outcome, request_id: uuid(900 + n), safe_details: '{}',
   };
+}
+
+const RUTINA: [string, string][] = [
+  ['m3.compliance.evaluate', 'gobierno.evaluacion'], ['m1.assets.register', 'catalogo.activo'], ['m3.policies.update', 'gobierno.politica'],
+  ['m3.asset_profiles.update', 'gobierno.ficha_activo'], ['m3.lineage.create', 'gobierno.relacion_linaje'], ['m1.discovery.complete', 'catalogo.fuente'],
+];
+
+/** Actividad sintética de los seis meses anteriores, siempre con el mismo reparto, para otros activos del proyecto. */
+function actividadPrevia(): Evento[] {
+  const eventos: Evento[] = [];
+  const hoy = new Date();
+  for (let d = 1; d < 180; d++) {
+    const fecha = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - d, 17);
+    const ruido = (d * 7919 + 13) % 11;
+    const laborable = fecha.getDay() % 6 !== 0;
+    const cantidad = laborable ? Math.max(0, ruido - 4 - (d % 37 > 28 ? 3 : 0)) : Number(ruido === 10);
+    for (let i = 0; i < cantidad; i++) {
+      const n = d * 10 + i;
+      const [accion, tipo] = RUTINA[(n * 5 + d) % RUTINA.length];
+      const resultado = n % 23 === 0 ? 'FAILURE' : n % 17 === 0 ? 'DENIED' : 'SUCCESS';
+      eventos.push({ ...evento(2000 + n, 0, accion, resultado, tipo, uuid(3000 + (n % 9))), occurred_at: new Date(fecha.getTime() - i * 47 * 60_000).toISOString() });
+    }
+  }
+  return eventos;
 }
 
 /** Cliente en memoria para el modo demostración: aplica las mismas reglas visibles que el servidor. */
@@ -81,6 +105,7 @@ export function createGobiernoDemo(): GobiernoClient {
     evento(7, 3100, 'm1.assets.register', 'SUCCESS', 'catalogo.activo'),
     evento(8, 4400, 'm3.policies.create', 'SUCCESS'),
   ];
+  const previa = actividadPrevia();
   const relacion = (n: number, origen: string, destino: string, type: Relacion['type'], description: string, minutos: number): Relacion => ({
     id: uuid(600 + n), project_id: DEMO.proyecto, origin_asset_id: origen, target_asset_id: destino, type, description, status: 'ACTIVE',
     current_version_id: uuid(700 + n), created_at: hace(minutos), created_by: DEMO.actor, retired_at: null, retired_by: null,
@@ -325,11 +350,12 @@ export function createGobiernoDemo(): GobiernoClient {
       });
       return { from, to, changes };
     },
-    async auditoria(project, filtro, page, signal) {
+    async auditoria(project, filtro, page, signal, tamano) {
       await espera(signal); exigirProyecto(project);
       const accion = filtro.action?.trim();
-      return pagina(eventos.filter(e => (!filtro.outcome || e.outcome === filtro.outcome) && (!accion || e.action === accion)
-        && (!filtro.from || e.occurred_at >= filtro.from) && (!filtro.to || e.occurred_at < filtro.to)), page);
+      const todos = [...eventos, ...previa].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+      return pagina(todos.filter(e => (!filtro.outcome || e.outcome === filtro.outcome) && (!accion || e.action === accion)
+        && (!filtro.from || e.occurred_at >= filtro.from) && (!filtro.to || e.occurred_at < filtro.to)), page, tamano);
     },
   };
 }
