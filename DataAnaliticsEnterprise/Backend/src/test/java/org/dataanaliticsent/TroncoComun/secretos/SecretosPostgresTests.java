@@ -26,14 +26,16 @@ import static org.mockito.Mockito.when;
 class SecretosPostgresTests {
     @Autowired SecretosApi api;@Autowired ContextoApi contexto;@Autowired ParticipacionApi participacion;
     @Autowired JdbcClient jdbc;@Autowired Fuentes fuentes;@Autowired ObjectMapper json;
+    @Autowired org.ticfixtures.RecursosPersistidos recursos;
     @MockitoBean IdentidadActualApi identidad;
+    @MockitoBean(name="proveedorFuentesSecretosCatalogo") ProveedorFuentesSecretos propietarioM1;
     final ThreadLocal<UUID> actor=new ThreadLocal<>();
     @DynamicPropertySource static void keys(DynamicPropertyRegistry r){
         byte[] bytes=new byte[32];new java.security.SecureRandom().nextBytes(bytes);
         String key=Base64.getEncoder().encodeToString(bytes);Arrays.fill(bytes,(byte)0);
         r.add("tic.secrets.key-ids",()->"test");r.add("tic.secrets.active-key-id",()->"test");r.add("TIC_SECRETS_KEY_TEST",()->key);
     }
-    @BeforeEach void init(){when(identidad.usuarioId()).thenAnswer(a->actor.get());fuentes.rows.clear();}
+    @BeforeEach void init(){when(propietarioM1.consultar(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenReturn(Optional.empty());when(identidad.usuarioId()).thenAnswer(a->actor.get());fuentes.rows.clear();}
     record F(UUID root,UUID user,UUID org,UUID project,UUID member,UUID source,DestinoPostgres target){}
     UUID user(){
         UUID id=UUID.randomUUID();jdbc.sql("INSERT INTO identidad.usuario(id,email,display_name) VALUES(:id,:email,'Prueba TC11')")
@@ -49,6 +51,7 @@ class SecretosPostgresTests {
         UUID p=contexto.crearProyecto(org,"Proyecto","Prueba").id();var m=participacion.incorporar(org,p,u,"Alta");
         participacion.asignarRol(org,p,m.id(),"GESTOR_CATALOGO",List.of(new ParticipacionApi.Alcance(ParticipacionApi.TipoAlcance.PROJECT,null)),null,"Rol");
         UUID source=UUID.randomUUID();var d=new DestinoPostgres("db.example.test",5432,"empresa","verify-full");
+        recursos.fuente(p,source,root);
         fuentes.rows.put(source,new ProveedorFuentesSecretos.Fuente(p,source,d,true,false));actor.set(u);
         return new F(root,u,org,p,m.id(),source,d);
     }
@@ -160,6 +163,7 @@ class SecretosPostgresTests {
 
     @Test void alcanceSourceNoPermiteCredencialesDeOtraFuenteDelMismoProyecto(){
         F f=fixture();UUID other=UUID.randomUUID();
+        recursos.fuente(f.project(),other,f.root());
         fuentes.rows.put(other,new ProveedorFuentesSecretos.Fuente(f.project(),other,f.target(),true,false));
         actor.set(f.root());var current=participacion.consultarRol(f.org(),f.project(),f.member());
         participacion.asignarRol(f.org(),f.project(),f.member(),"GESTOR_CATALOGO",
@@ -167,11 +171,12 @@ class SecretosPostgresTests {
         actor.set(f.user());var r=alta(f);assertEquals(Integer.valueOf(1),usar(f,r,c->1));
         assertThrows(AccesoDenegadoException.class,()->api.registrar(f.project(),other,f.target(),material(),"Otra fuente"));
     }
-    @TestConfiguration static class Config{@Bean Fuentes fuentesTC11(){return new Fuentes();}}
-    static class Fuentes implements ProveedorFuentesSecretos,ProveedorRecursosAutorizacion{
+    @TestConfiguration static class Config{
+        @Bean Fuentes fuentesTC11(){return new Fuentes();}
+        @Bean org.ticfixtures.RecursosPersistidos recursosPersistidos(org.dataanaliticsent.Catalogo.internal.dominio.RepositorioCatalogo repo){return new org.ticfixtures.RecursosPersistidos(repo);}
+    }
+    static class Fuentes implements ProveedorFuentesSecretos{
         final Map<UUID,Fuente> rows=new ConcurrentHashMap<>();
         public Optional<Fuente> consultar(UUID p,UUID s){return Optional.ofNullable(rows.get(s)).filter(f->f.projectId().equals(p));}
-        public boolean soporta(SolicitudAcceso.TipoRecurso type){return type==SolicitudAcceso.TipoRecurso.SOURCE;}
-        public Optional<Jerarquia> resolver(SolicitudAcceso.Recurso r){return Optional.ofNullable(rows.get(r.id())).map(f->new Jerarquia(f.projectId(),f.sourceId(),null));}
     }
 }

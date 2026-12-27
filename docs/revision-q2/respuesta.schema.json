@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Respuesta de revisión Q2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "baseline_m1",
+    "module",
+    "reviewer",
+    "reviewed_at",
+    "decision",
+    "answers",
+    "criteria",
+    "blockers"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "1.0.0"
+    },
+    "baseline_m1": {
+      "const": "f0d48482d6306377fda21fb4acd0292ad6764421"
+    },
+    "module": {
+      "enum": [
+        "M2",
+        "M3",
+        "M4"
+      ]
+    },
+    "reviewer": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "reviewed_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "decision": {
+      "enum": [
+        "PENDIENTE",
+        "ACEPTO",
+        "ACEPTO_CON_OBSERVACIONES",
+        "REQUIERE_CAMBIOS"
+      ]
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question_id",
+          "answer"
+        ],
+        "properties": {
+          "question_id": {
+            "enum": [
+              "Q01",
+              "Q02",
+              "Q03",
+              "Q04",
+              "Q05",
+              "Q06",
+              "Q07",
+              "Q08",
+              "Q09",
+              "Q10",
+              "Q11"
+            ]
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion_id",
+          "decision",
+          "evidence_reference",
+          "observation"
+        ],
+        "properties": {
+          "criterion_id": {
+            "enum": [
+              "Q2-01",
+              "Q2-02",
+              "Q2-03",
+              "Q2-04",
+              "Q2-05",
+              "Q2-06",
+              "Q2-07",
+              "Q2-08",
+              "Q2-09",
+              "Q2-10",
+              "Q2-11",
+              "Q2-12",
+              "Q2-13",
+              "Q2-14",
+              "Q2-15",
+              "Q2-16",
+              "Q2-17",
+              "Q2-18",
+              "Q2-19"
+            ]
+          },
+          "decision": {
+            "enum": [
+              "PENDIENTE",
+              "ACEPTO",
+              "ACEPTO_CON_OBSERVACIONES",
+              "REQUIERE_CAMBIOS",
+              "NO_APLICA"
+            ]
+          },
+          "evidence_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "criterion_id",
+          "description",
+          "proposed_owner",
+          "proposed_due_date"
+        ],
+        "properties": {
+          "criterion_id": {
+            "enum": [
+              "Q2-01",
+              "Q2-02",
+              "Q2-03",
+              "Q2-04",
+              "Q2-05",
+              "Q2-06",
+              "Q2-07",
+              "Q2-08",
+              "Q2-09",
+              "Q2-10",
+              "Q2-11",
+              "Q2-12",
+              "Q2-13",
+              "Q2-14",
+              "Q2-15",
+              "Q2-16",
+              "Q2-17",
+              "Q2-18",
+              "Q2-19"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposed_owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposed_due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "not": {
+              "const": "PENDIENTE"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  ]
+}

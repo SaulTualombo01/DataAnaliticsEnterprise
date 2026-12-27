@@ -1,0 +1,41 @@
+{
+  "prepared_at": "2026-11-21",
+  "status": "VERIFICACION_LOCAL_PREVIA",
+  "source_run": "conciliacion-tc12/verification-final.json",
+  "m0": {
+    "backend_tests": 176,
+    "unit_subset": 46,
+    "frontend_tests": 27,
+    "real_browser_tests": 1,
+    "feature_enabled": false,
+    "schema_version": "8",
+    "permission_definitions": 78,
+    "jar_sql_resources": 12
+  },
+  "m1": {
+    "backend_tests": 360,
+    "unit_subset": 102,
+    "frontend_tests": 43,
+    "real_browser_tests": 3,
+    "feature_enabled": true,
+    "schema_version": "10",
+    "permission_definitions": 83,
+    "jar_sql_resources": 14
+  },
+  "commits": {
+    "pushed": false,
+    "merge_parent_includes_m0": true,
+    "m1_preparado": "b1f47038247e00ea91a54446f714fdad1dedc771",
+    "tested_tree_preserved": true,
+    "m1": "f0d48482d6306377fda21fb4acd0292ad6764421",
+    "m0": "f5093554ce088fc560d5ef5a8328b5018529e51e"
+  },
+  "contracts": {
+    "tc12_http_backend": 67,
+    "tc12_http_browser": 10,
+    "status": "PASS"
+  },
+  "mock_tests": 10,
+  "scope_note": "Se referencian ejecuciones del 21/11; este paquete no vuelve a ejecutar las suites ni acredita consumo de M2/M3/M4.",
+  "closure_status": "Q2_PENDIENTE_DE_REVISION_DEL_EQUIPO"
+}

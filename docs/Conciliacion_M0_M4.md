@@ -1,5 +1,11 @@
 # Conciliación de M0 con los cambios compartidos de M4
 
+> **Histórico (14/12/2026):** describe la integración en ramas separadas. En `integracion/m1-tc13` el catálogo y TC13 usan V64–V67 y la base Docker común 5434/`tic-data`; ya no existen la V2 ni la V9 de catálogo, la V10 ni `db/migration-lecturas`, y los recibos están en `lectura.recibo`. Ver [Integracion_M1_TC13_V64_V67.md](Integracion_M1_TC13_V64_V67.md).
+
+Alcance de esta guía: configuración de M0 en7f3080b. En la rama M1,
+consultar [Integracion_M0_M1.md](Integracion_M0_M1.md): usa base/volumen
+dedicados con V2 desde el inicio, proyecto tic-catalogo y puerto5435.
+
 Fecha: 20 de noviembre de 2026. Base M0: 49a91de; cambios compartidos:
 origin/main 6e63659, incluido 8692132. No incorpora el módulo de negocio M4.
 
