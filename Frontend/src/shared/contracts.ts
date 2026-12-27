@@ -1,5 +1,7 @@
 import type { PlatformClient } from '../platform/client';
 import type { QualityTransport } from '../modules/calidad/api';
+import type { SourcesClient } from '../modules/catalogo/sources-client';
+import type { ReadClient } from '../modules/lecturas/client';
 export type Profile = { id: string; email: string; display_name: string };
 export type Context = { organization_id: string; organization_name: string; project_id: string; project_name: string; role_label: string; asset_id?: string };
 export type Asset = {
@@ -20,6 +22,8 @@ export type DemoScenario = 'normal' | 'empty' | 'denied' | 'unavailable' | 'expi
 export interface Gateway {
   quality?: QualityTransport;
   platform?: PlatformClient;
+  sources?: SourcesClient;
+  reads?: ReadClient;
   profile(signal?: AbortSignal): Promise<Profile>;
   login(email: string, password: string): Promise<Profile>;
   logout(): Promise<void>;

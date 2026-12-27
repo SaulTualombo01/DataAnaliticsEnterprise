@@ -116,6 +116,21 @@ public class SeguridadWebConfig {
                     "/api/v1/projects/*/lineage-relations","/api/v1/projects/*/lineage-relations/*/retirements").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/projects/*/governance-policies/*").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/assets/*/governance-profile").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/assets/*","/api/v1/projects/*/assets/*/fields").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/sources","/api/v1/projects/*/sources/*").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources","/api/v1/projects/*/sources/*/activations",
+                    "/api/v1/projects/*/sources/*/deactivations","/api/v1/projects/*/sources/*/retirements").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/csv-files","/api/v1/projects/*/sources/*/csv-discoveries").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources/*/postgres-discoveries").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/reads").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/reads/*").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/organizations/*/projects/*/content-grants").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/organizations/*/projects/*/content-grants","/api/v1/organizations/*/projects/*/content-grants/*/revocations").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/projects/*/sources/*/credentials").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/projects/*/sources/*/credentials").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/projects/*/sources/*/credentials/deactivations",
+                    "/api/v1/projects/*/sources/*/credentials/retirements","/api/v1/projects/*/sources/*/connection-tests").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors->errors
                 .authenticationEntryPoint((req,res,error)->problemas.escribir(req,res,401,"AUTHENTICATION_REQUIRED","Inicia sesión para continuar"))

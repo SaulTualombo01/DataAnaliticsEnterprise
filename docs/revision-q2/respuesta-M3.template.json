@@ -1,0 +1,123 @@
+{
+  "format_version": "1.0.0",
+  "baseline_m1": "f0d48482d6306377fda21fb4acd0292ad6764421",
+  "module": "M3",
+  "reviewer": null,
+  "reviewed_at": null,
+  "decision": "PENDIENTE",
+  "answers": [
+    {
+      "question_id": "Q04",
+      "answer": null
+    },
+    {
+      "question_id": "Q05",
+      "answer": null
+    },
+    {
+      "question_id": "Q06",
+      "answer": null
+    },
+    {
+      "question_id": "Q10",
+      "answer": null
+    },
+    {
+      "question_id": "Q11",
+      "answer": null
+    }
+  ],
+  "criteria": [
+    {
+      "criterion_id": "Q2-01",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-02",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-03",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-04",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-05",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-06",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-08",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-10",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-11",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-12",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-13",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-14",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-15",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-17",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    },
+    {
+      "criterion_id": "Q2-19",
+      "decision": "PENDIENTE",
+      "evidence_reference": null,
+      "observation": null
+    }
+  ],
+  "blockers": []
+}

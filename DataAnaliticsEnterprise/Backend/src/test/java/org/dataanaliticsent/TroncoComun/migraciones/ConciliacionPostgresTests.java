@@ -52,6 +52,10 @@ class ConciliacionPostgresTests {
         assertEquals(0,f.info().pending().length);assertEquals(0,f.migrate().migrationsExecuted);
         assertTrue(f.validateWithResult().validationSuccessful);
         assertEquals("true",consulta(db,"SELECT bool_and(success)::text FROM flyway_schema_history WHERE version='9'"));
+        assertEquals("67",f.info().current().getVersion().getVersion());
+        assertEquals("true",consulta(db,"SELECT bool_and(success)::text FROM flyway_schema_history WHERE version IN ('64','65','66','67')"));
+        assertEquals("5",consulta(db,"SELECT count(*) FROM autorizacion.permiso WHERE code LIKE 'tc13.%'"));
+        assertEquals("0",consulta(db,"SELECT count(*) FROM autorizacion.rol_permiso rp JOIN autorizacion.permiso p ON p.id=rp.permission_id WHERE p.code LIKE 'tc13.%'"));
     }
     @Test void instalacionVaciaEligeM0() throws Exception {
         finalCorrecto(1);assertTrue(historial(1).startsWith("V4__administracion_de_empresa.sql:"));
@@ -102,4 +106,17 @@ class ConciliacionPostgresTests {
         var c=config(8).locations(COMUN,M0,M4);
         assertThrows(IllegalStateException.class,()->ConfiguracionMigraciones.preparar(c));
     }
+
+    /** Base de laboratorio con la numeración M1 anterior: se rechaza antes de migrar y sin tocar el historial. */
+    private void numeracionAnteriorSeRechaza(int db,String linea,String version) throws Exception {
+        anterior(db,linea,version).migrate();
+        ejecutar(db,"INSERT INTO flyway_schema_history(installed_rank,version,description,type,script,checksum,installed_by,execution_time,success)"
+            +" SELECT max(installed_rank)+1,'2','catalogo m1','SQL','V2__catalogo_m1.sql',0,current_user,0,true FROM flyway_schema_history");
+        String history=consulta(db,"SELECT string_agg(script,',' ORDER BY installed_rank) FROM flyway_schema_history");
+        assertThrows(IllegalStateException.class,()->nuevo(db));
+        assertEquals(history,consulta(db,"SELECT string_agg(script,',' ORDER BY installed_rank) FROM flyway_schema_history"));
+        assertEquals("ausente",consulta(db,"SELECT coalesce(to_regclass('catalogo.fuente')::text,'ausente')"));
+    }
+    @Test void baseM0ConV2AnteriorNoSeFuerza() throws Exception {numeracionAnteriorSeRechaza(9,M0,"8");}
+    @Test void baseM4ConV2AnteriorNoSeFuerza() throws Exception {numeracionAnteriorSeRechaza(10,M4,"4");}
 }

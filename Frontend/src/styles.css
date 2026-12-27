@@ -122,6 +122,34 @@ td { font-size: .9rem; }
 
 
 /* TC-10: continuar el sistema visual de la plataforma, con controles nativos. */
+.sources-section { margin-bottom:1.5rem; }
+.content-reader { margin:1.5rem; padding:1rem; border:1px solid #c9dae3; }
+.read-field-choices { display:flex; flex-wrap:wrap; gap:.7rem 1.5rem; margin:1rem 0; }
+.raw-cell { white-space:pre-wrap; overflow-wrap:anywhere; max-width:32rem; }
+.content-reader .resource-form { margin-top:1rem; }
+.eyebrow { color:#526676; font-size:.72rem; letter-spacing:.12em; margin:0 0 .4rem; font-weight:600; }
+.source-filters { display:flex; align-items:end; flex-wrap:wrap; gap:1rem; margin:1rem 0; }
+.source-filters .form-field { flex:1; min-width:180px; margin:0; }
+.source-filters > label { min-width:160px; }
+.source-detail { border-top:2px solid #08717b; margin-top:1rem; padding-top:1.25rem; }
+.source-summary { display:flex; justify-content:space-between; gap:1rem; }
+.source-summary h3 { font-size:1.5rem; margin-bottom:.5rem; overflow-wrap:anywhere; }
+.source-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:1rem; padding:1rem; background:#f5f9fb; }
+.source-actions { margin:1rem 0; }
+.source-card { border-top:1px solid #c9dae3; margin-top:1.25rem; padding-top:1rem; }
+.source-card h4 { font-size:1.05rem; margin:0 0 .75rem; }
+.source-enabled { background:#e1f2ed; color:#1d5e4b; }
+.source-disabled { background:#e7eef8; color:#294f7c; }
+.source-retired { background:#f4e6e8; color:#872b3c; }
+.form-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:.5rem 1rem; align-items:end; }
+.form-grid .form-field { margin:.6rem 0; }
+.csv-upload { margin-top:1rem; border:1px solid #c9dae3; padding:1rem; background:#f7fafc; }
+.csv-upload input[type=file] { margin:.5rem 0; max-width:100%; }
+.discovery-form { margin:1rem 0; }
+.discovery-result { background:#f0f8f5; padding:1rem; margin-top:1rem; border-left:3px solid #08717b; }
+.discovery-result ul { padding-left:1.25rem; }
+.discovery-result li { margin:.4rem 0; overflow-wrap:anywhere; }
+@media(max-width:600px) { .form-grid { grid-template-columns:minmax(0,1fr); } .source-filters > label { flex:1; } .source-summary { flex-wrap:wrap; } }
 .real-shell { min-height:100vh; }
 fieldset { min-width:0; border:0; padding:0; margin:0; }
 textarea { font:inherit; color:inherit; background:white; border:1px solid #8da6b7; border-radius:4px; padding:.65rem .75rem; width:100%; resize:vertical; }

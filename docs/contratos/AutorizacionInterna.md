@@ -60,10 +60,10 @@ autorizacion.exigir(actorVerificadoId,
 // Validar estado del activo, edición/versionado y ejecutar la escritura autorizada.
 ```
 
-Antes de usarlo con recursos reales, M1 debe registrar su proveedor y el caso de uso debe obtener esos IDs en servidor. Este ejemplo no añade un endpoint ni sustituye autorización por una identidad de servicio privilegiada.
+En la rama integrada, M1 registra su proveedor JDBC de jerarquías reales; el caso de uso debe obtener al actor desde IdentidadActualApi y validar los IDs/contexto en servidor. Este ejemplo no añade un endpoint ni sustituye autorización por una identidad de servicio privilegiada.
 
 ## Verificación
 
-Las pruebas unitarias cubren denegación por defecto, separación de ámbitos, titularidad, alcances, pertenencia de recurso, proveedores ausentes/ambiguos y errores de dependencias. Las pruebas PostgreSQL verifican los roles sembrados, el estado vigente de cuentas/membresías/contextos/asignaciones y el efecto de cambiar rol-permiso sin reiniciar. Los proveedores en memoria usados en esas pruebas son fixtures, no una implementación de catálogo en producción.
+Las pruebas unitarias cubren denegación por defecto, separación de ámbitos, titularidad, alcances, pertenencia de recurso, proveedores ausentes/ambiguos y errores de dependencias. Las pruebas PostgreSQL verifican los roles sembrados, el estado vigente de cuentas/membresías/contextos/asignaciones y el efecto de cambiar rol-permiso sin reiniciar. Las pruebas unitarias usan proveedores en memoria. Las pruebas integradas de M1 usan su proveedor JDBC y recursos persistidos; detalles en IntegracionCatalogoTroncoComun.md.
 
 Referencia de diseño: [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).

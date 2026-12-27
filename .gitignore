@@ -16,3 +16,12 @@ graphify-out/
 .venv*/
 __pycache__/
 *.pyc
+
+# Almacén local de archivos de origen. Configurar fuera del checkout.
+/.local-data/
+
+# Adicionales
+AGENTS.md
+output
+project_memory
+
