@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { ArrowRight, Pencil, ShieldCheck } from 'lucide-react';
+import { Pencil, ShieldCheck } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,6 +17,8 @@ import { ACCIONES, CLASIFICACION, CUMPLIMIENTO, MOTIVO, RESULTADO, corto, format
 import { useCarga } from './useCarga';
 import type { Clasificacion, Ficha, GobiernoClient, Resumen } from './tipos';
 import { CLASIFICACIONES, PERMISOS } from './tipos';
+import { Linaje } from './Linaje';
+import { Versiones } from './Versiones';
 
 type Props = { client: GobiernoClient; proyecto: string; permisos: ReadonlySet<string>; usuario: string; expirada(): void; activoInicial?: string };
 
@@ -57,6 +59,7 @@ function DetalleActivo({ client, proyecto, activo, permisos, usuario, expirada }
   const sinPermiso = (s: Resumen['unauthorized_sections'][number]) => r.unauthorized_sections.includes(s);
   const aplicables = r.policies.filter(p => p.applicable);
   const actualizar = (cambio: Partial<Resumen>) => { setCarga({ estado: 'listo', datos: { ...r, ...cambio } }); setHistorial(n => n + 1); };
+  const linajeCambiado = () => setHistorial(n => n + 1);
 
   async function evaluar() {
     setEvaluando(true);
@@ -83,37 +86,39 @@ function DetalleActivo({ client, proyecto, activo, permisos, usuario, expirada }
         <Indicador titulo="Políticas aplicables" bloqueado={sinPermiso('POLITICAS')}>{aplicables.length}</Indicador>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Resultado por política</CardTitle>
-            <CardDescription>{r.latest_compliance ? `Última evaluación: ${formatoFecha(r.latest_compliance.evaluated_at)}` : 'Aún no se evaluó este activo.'}</CardDescription>
-            {permisos.has(PERMISOS.evaluar) && !sinPermiso('CUMPLIMIENTO')
-              ? <CardAction><Button size="sm" variant="outline" onClick={() => void evaluar()} disabled={evaluando}><ShieldCheck aria-hidden="true" />{evaluando ? 'Evaluando…' : 'Evaluar ahora'}</Button></CardAction>
-              : null}
-          </CardHeader>
-          <CardContent>
-            {sinPermiso('CUMPLIMIENTO') ? <SinAcceso />
-              : !r.latest_compliance?.policies.length ? <p className="text-sm text-muted-foreground">No hay políticas activas asociadas a este activo.</p>
-              : <ul className="divide-y text-sm">{r.latest_compliance.policies.map(p => (
-                  <li key={p.policy_id} className="flex items-start justify-between gap-3 py-2">
-                    <span><span className="font-medium">{p.policy_name}</span>
-                      {p.rules.filter(x => x.status !== 'COMPLIANT').map(x => <span key={x.rule_id} className="block text-xs text-muted-foreground">{MOTIVO[x.reason ?? ''] ?? x.reason}</span>)}
-                    </span>
-                    <Insignia tono={CUMPLIMIENTO[p.status].tono}>{CUMPLIMIENTO[p.status].texto}</Insignia>
-                  </li>))}
-                </ul>}
-          </CardContent>
-        </Card>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>Resultado por política</CardTitle>
+          <CardDescription>{r.latest_compliance ? `Última evaluación: ${formatoFecha(r.latest_compliance.evaluated_at)}` : 'Aún no se evaluó este activo.'}</CardDescription>
+          {permisos.has(PERMISOS.evaluar) && !sinPermiso('CUMPLIMIENTO')
+            ? <CardAction><Button size="sm" variant="outline" onClick={() => void evaluar()} disabled={evaluando}><ShieldCheck aria-hidden="true" />{evaluando ? 'Evaluando…' : 'Evaluar ahora'}</Button></CardAction>
+            : null}
+        </CardHeader>
+        <CardContent>
+          {sinPermiso('CUMPLIMIENTO') ? <SinAcceso />
+            : !r.latest_compliance?.policies.length ? <p className="text-sm text-muted-foreground">No hay políticas activas asociadas a este activo.</p>
+            : <ul className="divide-y text-sm">{r.latest_compliance.policies.map(p => (
+                <li key={p.policy_id} className="flex items-start justify-between gap-3 py-2">
+                  <span><span className="font-medium">{p.policy_name}</span>
+                    {p.rules.filter(x => x.status !== 'COMPLIANT').map(x => <span key={x.rule_id} className="block text-xs text-muted-foreground">{MOTIVO[x.reason ?? ''] ?? x.reason}</span>)}
+                  </span>
+                  <Insignia tono={CUMPLIMIENTO[p.status].tono}>{CUMPLIMIENTO[p.status].texto}</Insignia>
+                </li>))}
+              </ul>}
+        </CardContent>
+      </Card>
 
-        <Card size="sm">
-          <CardHeader><CardTitle>Linaje directo</CardTitle><CardDescription>De dónde viene el activo y a qué alimenta.</CardDescription></CardHeader>
-          <CardContent>{sinPermiso('LINAJE') ? <SinAcceso /> : <Linaje resumen={r} />}</CardContent>
-        </Card>
-      </div>
+      <Card size="sm">
+        <CardHeader><CardTitle>Linaje</CardTitle><CardDescription>De dónde viene el activo y a qué alimenta.</CardDescription></CardHeader>
+        <CardContent>
+          {sinPermiso('LINAJE') ? <SinAcceso />
+            : <Linaje client={client} proyecto={proyecto} activo={activo} inicial={r.direct_lineage}
+                puede={permisos.has(PERMISOS.linajeAdministrar)} expirada={expirada} cambiado={linajeCambiado} />}
+        </CardContent>
+      </Card>
 
       <FichaCard client={client} proyecto={proyecto} activo={activo} ficha={r.governance_profile} bloqueada={sinPermiso('FICHA')}
-        editable={permisos.has(PERMISOS.fichaActualizar)} usuario={usuario} guardada={f => actualizar({ governance_profile: f })} />
+        editable={permisos.has(PERMISOS.fichaActualizar)} usuario={usuario} guardada={f => actualizar({ governance_profile: f })} expirada={expirada} />
 
       {permisos.has(PERMISOS.resumen) && permisos.has(PERMISOS.auditoria)
         ? <Historial key={historial} client={client} proyecto={proyecto} activo={activo} expirada={expirada} />
@@ -135,25 +140,6 @@ function SinAcceso() {
   return <p className="text-sm text-muted-foreground">Tu función en este proyecto no permite ver esta sección.</p>;
 }
 
-function Linaje({ resumen }: { resumen: Resumen }) {
-  const g = resumen.direct_lineage;
-  if (!g || g.relations.length === 0) return <p className="text-sm text-muted-foreground">No hay relaciones de linaje registradas.</p>;
-  const origenes = g.relations.filter(x => x.target_asset_id === resumen.asset_id);
-  const destinos = g.relations.filter(x => x.origin_asset_id === resumen.asset_id);
-  const Nodo = ({ id, principal }: { id: string; principal?: boolean }) => (
-    <span className={principal ? 'rounded-md border-2 border-primary px-2 py-1 font-mono text-xs' : 'rounded-md border px-2 py-1 font-mono text-xs'} title={id}>{corto(id)}</span>
-  );
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Linaje directo del activo">
-      <div className="flex flex-col gap-1">{origenes.length ? origenes.map(x => <Nodo key={x.id} id={x.origin_asset_id} />) : <span className="text-xs text-muted-foreground">Sin orígenes</span>}</div>
-      <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
-      <Nodo id={resumen.asset_id} principal />
-      <ArrowRight className="size-4 text-muted-foreground" aria-hidden="true" />
-      <div className="flex flex-col gap-1">{destinos.length ? destinos.map(x => <Nodo key={x.id} id={x.target_asset_id} />) : <span className="text-xs text-muted-foreground">Sin destinos</span>}</div>
-    </div>
-  );
-}
-
 const esquemaFicha = z.object({
   owner_id: z.string().trim().toLowerCase().refine(v => v === '' || UUID.test(v), 'Introduce el UUID del responsable o déjalo vacío'),
   classification: z.enum([...CLASIFICACIONES, 'NINGUNA']),
@@ -162,8 +148,9 @@ const esquemaFicha = z.object({
 type FormFicha = z.input<typeof esquemaFicha>;
 const OPCIONES_CLASIFICACION = [{ value: 'NINGUNA', label: 'Sin definir' }, ...CLASIFICACIONES.map(c => ({ value: c, label: CLASIFICACION[c] }))];
 
-function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuario, guardada }: {
-  client: GobiernoClient; proyecto: string; activo: string; ficha: Ficha | null; bloqueada: boolean; editable: boolean; usuario: string; guardada(f: Ficha): void;
+function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuario, guardada, expirada }: {
+  client: GobiernoClient; proyecto: string; activo: string; ficha: Ficha | null; bloqueada: boolean; editable: boolean; usuario: string;
+  guardada(f: Ficha): void; expirada(): void;
 }) {
   const [editando, setEditando] = useState(false);
   const form = useForm<FormFicha>({
@@ -231,6 +218,9 @@ function FichaCard({ client, proyecto, activo, ficha, bloqueada, editable, usuar
                 </div>
               </FieldGroup>
             </form>)}
+        {ficha && !bloqueada && !editando
+          ? <div className="mt-4 border-t pt-3"><Versiones client={client} proyecto={proyecto} tipo="gobierno.ficha_activo" recurso={activo} vigente={ficha.current_version_id} expirada={expirada} /></div>
+          : null}
       </CardContent>
     </Card>
   );
