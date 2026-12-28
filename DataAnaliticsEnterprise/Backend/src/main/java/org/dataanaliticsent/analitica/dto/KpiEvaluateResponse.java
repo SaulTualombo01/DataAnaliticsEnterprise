@@ -6,11 +6,12 @@ import java.util.UUID;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
-/** {@code readId} es null mientras TC13 no esté integrado y los valores sean sintéticos. */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record KpiEvaluateResponse(
         UUID evaluationId,
         UUID readId,
+        UUID sourceId,
+        UUID metadataVersionId,
         UUID assetId,
         ExecutionState executionState,
         Scope scope,

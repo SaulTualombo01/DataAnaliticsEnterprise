@@ -3,8 +3,12 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "M4 Analítica — API HTTP",
-    "version": "0.2.0",
-    "description": "Contrato candidato para revisión. Éxito: envoltura {data, meta} del tronco común. Errores: application/problem+json con code y request_id. Esquemas en analitica-http.schema.json; ejemplos sintéticos en analitica.examples.json."
+    "version": "0.3.0",
+    "description": "Contrato candidato para revisión. Éxito: envoltura {data, meta} del tronco común. Errores: application/problem+json con code y request_id. data.read_id, source_id y metadata_version_id se rellenan cuando TC13 está integrado. data.scope.complete=false significa estado diagnóstico parcial (sin valor numérico).",
+    "license": {
+      "name": "Proprietary",
+      "identifier": "PROPRIETARY"
+    }
   },
   "servers": [
     {
@@ -47,7 +51,7 @@
       "post": {
         "operationId": "evaluarKpis",
         "summary": "Evaluar KPIs sobre un activo",
-        "description": "Calcula los KPIs solicitados, incluido TICKET_PROMEDIO (categoría comercial). Revisar data.execution_state y data.scope.complete: un resultado parcial no es una evaluación final. data.read_id es null mientras TC13 no esté integrado.",
+        "description": "Calcula los KPIs solicitados sobre el activo del proyecto, incluido TICKET_PROMEDIO (categoría comercial, primero implementado). Revisar data.execution_state y data.scope.complete: un resultado parcial (partial) es un estado diagnóstico sin valor numérico. data.read_id, source_id y metadata_version_id se rellenan cuando TC13 está integrado. HTTP 201 se usa para aceptar la solicitud de evaluación; el cuerpo indica si el resultado es completo, parcial o vacío.",
         "security": [
           {
             "sessionCookie": [],
@@ -70,8 +74,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Evaluación (completa, parcial o vacía).",
+          "201": {
+            "description": "Evaluación aceptada (completa, parcial o vacía).",
             "content": {
               "application/json": {
                 "schema": {
@@ -89,6 +93,9 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/AssetNotFound"
+          },
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
@@ -100,6 +107,11 @@
         "operationId": "resumenDashboards",
         "summary": "Resumen de dashboards y serie temporal de KPIs del proyecto",
         "description": "data.latest_kpis es una serie temporal: varias entradas por kpi_code ordenadas por evaluated_at ascendente.",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
         "parameters": [
           {
             "$ref": "#/components/parameters/ProjectId"
@@ -220,8 +232,18 @@
           }
         }
       },
+      "AssetNotFound": {
+        "description": "El activo solicitado no existe o no pertenece al proyecto (code ASSET_NOT_FOUND). No revela si el activo existe en otro proyecto.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "analitica-http.schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
       "Unavailable": {
-        "description": "Analítica o su fuente de datos no disponible (code ANALYTICS_UNAVAILABLE).",
+        "description": "Analítica o su fuente de datos no disponible (code ANALYTICS_UNAVAILABLE). Fuente deshabilitada, tercera lectura concurrente (BUSY) o dependencia caída. Sin reintento automático ni cola en Q2.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -245,5 +267,50 @@
         "description": "Obtener con GET /api/v1/auth/csrf. Requerido en peticiones que modifican estado."
       }
     }
+  },
+  "tags": [
+    {
+      "name": "analitica",
+      "description": "Evaluación de KPIs del módulo M4, resumen de dashboards y generación de reportes."
+    }
+  ],
+  "x-limits": {
+    "kpi_codes": {
+      "min": 1,
+      "max": 9,
+      "note": "Primer caso implementado: TICKET_PROMEDIO. Los 8 códigos restantes devuelven not_evaluable (KPI_NOT_IMPLEMENTED)."
+    },
+    "ticket_promedio": {
+      "campos_proyectados": "3 (order_id, order_date, total_amount)",
+      "max_rows": 10000,
+      "max_bytes": 10485760,
+      "timeout_ms": 60000,
+      "objetivo_negocio_p95_ms": 5000,
+      "nota": "Topes alineados a TC13; no son SLA declarados."
+    }
+  },
+  "x-permissions": {
+    "m4.kpis.evaluate": {
+      "scope": "PROJECT",
+      "description": "Permiso propio de M4 para evaluar KPIs en un proyecto."
+    },
+    "tc13.reads.create": {
+      "scope": "ASSET",
+      "description": "Concesión TC13 sobre el activo para crear la lectura acotada."
+    },
+    "tc13.content.read": {
+      "scope": "ASSET",
+      "description": "Concesión TC13 sobre el activo para recibir el contenido empresarial de la lectura."
+    },
+    "tc13.reads.receipts.read": {
+      "scope": "PROJECT",
+      "description": "Concesión TC13 para consultar recibos sin contenido empresarial."
+    }
+  },
+  "x-error-mapping": {
+    "ACCESS_DENIED": "Falta permiso M4 (m4.kpis.evaluate) o permiso TC13 sobre el activo (tc13.reads.create / tc13.content.read). HTTP 403.",
+    "ASSET_NOT_FOUND": "El activo no existe o no pertenece al proyecto. HTTP 404.",
+    "ANALYTICS_UNAVAILABLE": "Fuente deshabilitada (SOURCE_DISABLED), tercera lectura concurrente (BUSY), dependencia caída (UNAVAILABLE/CAPTURE_UNAVAILABLE). HTTP 503. Sin reintento automático ni cola en Q2.",
+    "INVALID_REQUEST": "Cuerpo o parámetros inválidos (INVALID, FORMAT, STALE_METADATA, TOO_LARGE). HTTP 400 o 409 según corresponda."
   }
 }

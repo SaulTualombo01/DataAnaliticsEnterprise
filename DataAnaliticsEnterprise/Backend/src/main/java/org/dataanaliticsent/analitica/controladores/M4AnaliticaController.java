@@ -43,7 +43,10 @@ public class M4AnaliticaController {
             @RequestBody(required = false) String cuerpo,
             HttpServletRequest request,
             HttpServletResponse response) throws IOException {
+        // Zero-Trust: sesión (401) y CSRF ya validados por Spring Security; permiso del proyecto
+        // (403) se exige ANTES de deserializar el cuerpo.
         kpiService.exigirPermisoEvaluacion(projectId);
+        response.setStatus(201); // contrato 0.3.0: evaluación aceptada
         salida.datos(request, response, kpiService.evaluar(projectId, leerSolicitud(cuerpo)));
     }
 

@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "descripcion": "Ejemplos SINTÉTICOS para M4. No representan datos empresariales reales. Los identificadores son ficticios.",
-    "contrato": "urn:tic:m4:analitica-http:0.2.0",
+    "descripcion": "Ejemplos SINTÉTICOS para M4 0.3.0. No representan datos empresariales reales. Los identificadores son ficticios.",
+    "contrato": "urn:tic:m4:analitica-http:0.3.0",
     "estructura": "<operacion>.<escenario> = { status, content_type?, body }. Éxito: body = {data, meta}. Error: body = problem+json; el mock rellena instance con la ruta."
   },
   "ping": {
@@ -31,57 +31,27 @@
     }
   },
   "kpis_evaluate": {
-    "normal": {
-      "status": 200,
+    "completed": {
+      "status": 201,
       "body": {
         "data": {
           "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c01",
           "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a02",
+          "source_id": "e3f4a1b2-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+          "metadata_version_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
           "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
           "execution_state": "completed",
           "scope": {
             "complete": true,
             "rows_evaluated": 3,
-            "reason": null
+            "reason": null,
+            "rows_excluded": 0,
+            "exclusion_reasons": [],
+            "expected_rows": 3,
+            "coverage_ratio": 1.0
           },
           "evaluated_at": "2026-11-12T10:00:00Z",
           "results": [
-            {
-              "kpi_code": "DQ_VALIDEZ",
-              "category": "calidad",
-              "value": 1.0,
-              "unit": "ratio",
-              "status": "ok",
-              "threshold_warning": 0.98,
-              "threshold_critical": 0.9
-            },
-            {
-              "kpi_code": "VOL_FILAS",
-              "category": "volumen",
-              "value": 3,
-              "unit": "filas",
-              "status": "ok",
-              "threshold_warning": null,
-              "threshold_critical": null
-            },
-            {
-              "kpi_code": "COMP_ACTIVO",
-              "category": "completitud",
-              "value": 0.97,
-              "unit": "ratio",
-              "status": "ok",
-              "threshold_warning": 0.95,
-              "threshold_critical": 0.85
-            },
-            {
-              "kpi_code": "PERF_LATENCIA_LECTURA",
-              "category": "rendimiento",
-              "value": 420,
-              "unit": "ms",
-              "status": "ok",
-              "threshold_warning": 5000,
-              "threshold_critical": 10000
-            },
             {
               "kpi_code": "TICKET_PROMEDIO",
               "category": "comercial",
@@ -89,47 +59,94 @@
               "unit": "USD",
               "status": "ok",
               "threshold_warning": null,
-              "threshold_critical": null
-            }
-          ]
-        },
-        "meta": {
-          "request_id": "mock-kpis_evaluate-normal"
-        }
-      }
-    },
-    "empty": {
-      "status": 200,
-      "body": {
-        "data": {
-          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c03",
-          "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a04",
-          "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
-          "execution_state": "empty",
-          "scope": {
-            "complete": true,
-            "rows_evaluated": 0,
-            "reason": null
-          },
-          "evaluated_at": "2026-11-12T10:05:00Z",
-          "results": [
+              "threshold_critical": null,
+              "not_evaluable_reason": null
+            },
             {
               "kpi_code": "DQ_VALIDEZ",
               "category": "calidad",
               "value": null,
               "unit": "ratio",
               "status": "not_evaluable",
-              "threshold_warning": 0.98,
-              "threshold_critical": 0.9
-            },
+              "threshold_warning": null,
+              "threshold_critical": null,
+              "not_evaluable_reason": "KPI_NOT_IMPLEMENTED"
+            }
+          ]
+        },
+        "meta": {
+          "request_id": "mock-kpis_evaluate-completed"
+        }
+      }
+    },
+    "partial": {
+      "status": 201,
+      "body": {
+        "data": {
+          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c05",
+          "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a06",
+          "source_id": "e3f4a1b2-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+          "metadata_version_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+          "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
+          "execution_state": "partial",
+          "scope": {
+            "complete": false,
+            "rows_evaluated": 2,
+            "reason": "Lectura limitada por tamaño máximo; no es evaluación final.",
+            "rows_excluded": 0,
+            "exclusion_reasons": [],
+            "expected_rows": 5,
+            "coverage_ratio": 0.4
+          },
+          "evaluated_at": "2026-11-12T10:10:00Z",
+          "results": [
             {
-              "kpi_code": "VOL_FILAS",
-              "category": "volumen",
-              "value": 0,
-              "unit": "filas",
+              "kpi_code": "TICKET_PROMEDIO",
+              "category": "comercial",
+              "value": null,
+              "unit": "USD",
               "status": "not_evaluable",
               "threshold_warning": null,
-              "threshold_critical": null
+              "threshold_critical": null,
+              "not_evaluable_reason": "PARTIAL_INPUT"
+            }
+          ]
+        },
+        "meta": {
+          "request_id": "mock-kpis_evaluate-partial"
+        }
+      }
+    },
+    "empty": {
+      "status": 201,
+      "body": {
+        "data": {
+          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c03",
+          "read_id": null,
+          "source_id": null,
+          "metadata_version_id": null,
+          "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
+          "execution_state": "empty",
+          "scope": {
+            "complete": true,
+            "rows_evaluated": 0,
+            "reason": null,
+            "rows_excluded": 0,
+            "exclusion_reasons": [],
+            "expected_rows": null,
+            "coverage_ratio": null
+          },
+          "evaluated_at": "2026-11-12T10:05:00Z",
+          "results": [
+            {
+              "kpi_code": "TICKET_PROMEDIO",
+              "category": "comercial",
+              "value": null,
+              "unit": "USD",
+              "status": "not_evaluable",
+              "threshold_warning": null,
+              "threshold_critical": null,
+              "not_evaluable_reason": "EMPTY_INPUT"
             }
           ]
         },
@@ -138,43 +155,117 @@
         }
       }
     },
-    "partial": {
-      "status": 200,
+    "duplicate_key": {
+      "status": 201,
       "body": {
         "data": {
-          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c05",
-          "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a06",
+          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c07",
+          "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a08",
+          "source_id": "e3f4a1b2-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+          "metadata_version_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
           "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
-          "execution_state": "partial",
+          "execution_state": "completed",
           "scope": {
-            "complete": false,
-            "rows_evaluated": 2,
-            "reason": "Lectura limitada por tamaño máximo; no es evaluación final."
+            "complete": true,
+            "rows_evaluated": 0,
+            "reason": null,
+            "rows_excluded": 0,
+            "exclusion_reasons": [],
+            "expected_rows": 3,
+            "coverage_ratio": 1.0
           },
-          "evaluated_at": "2026-11-12T10:10:00Z",
+          "evaluated_at": "2026-11-12T10:15:00Z",
           "results": [
             {
-              "kpi_code": "DQ_VALIDEZ",
-              "category": "calidad",
-              "value": 0.96,
-              "unit": "ratio",
-              "status": "warning",
-              "threshold_warning": 0.98,
-              "threshold_critical": 0.9
-            },
-            {
-              "kpi_code": "COMP_ACTIVO",
-              "category": "completitud",
-              "value": 0.93,
-              "unit": "ratio",
-              "status": "warning",
-              "threshold_warning": 0.95,
-              "threshold_critical": 0.85
+              "kpi_code": "TICKET_PROMEDIO",
+              "category": "comercial",
+              "value": null,
+              "unit": "USD",
+              "status": "not_evaluable",
+              "threshold_warning": null,
+              "threshold_critical": null,
+              "not_evaluable_reason": "DUPLICATE_KEY"
             }
           ]
         },
         "meta": {
-          "request_id": "mock-kpis_evaluate-partial"
+          "request_id": "mock-kpis_evaluate-duplicate_key"
+        }
+      }
+    },
+    "rows_excluded": {
+      "status": 201,
+      "body": {
+        "data": {
+          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c09",
+          "read_id": "0a7e2b94-5d3c-5f10-9a21-7e8d9c0b1a10",
+          "source_id": "e3f4a1b2-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+          "metadata_version_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+          "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
+          "execution_state": "completed",
+          "scope": {
+            "complete": true,
+            "rows_evaluated": 0,
+            "reason": null,
+            "rows_excluded": 2,
+            "exclusion_reasons": ["ANOMALOUS_ROWS_EXCEED_TOLERANCE"],
+            "expected_rows": 3,
+            "coverage_ratio": 1.0
+          },
+          "evaluated_at": "2026-11-12T10:20:00Z",
+          "results": [
+            {
+              "kpi_code": "TICKET_PROMEDIO",
+              "category": "comercial",
+              "value": null,
+              "unit": "USD",
+              "status": "not_evaluable",
+              "threshold_warning": null,
+              "threshold_critical": null,
+              "not_evaluable_reason": "ANOMALOUS_ROWS_EXCEED_TOLERANCE"
+            }
+          ]
+        },
+        "meta": {
+          "request_id": "mock-kpis_evaluate-rows_excluded"
+        }
+      }
+    },
+    "missing_required_fields": {
+      "status": 201,
+      "body": {
+        "data": {
+          "evaluation_id": "9b1d6c1e-3f0a-5a52-8b6e-0c1f2a3b4c11",
+          "read_id": null,
+          "source_id": null,
+          "metadata_version_id": null,
+          "asset_id": "f5671a70-c3d1-58ad-b14d-5ec5501146bc",
+          "execution_state": "completed",
+          "scope": {
+            "complete": true,
+            "rows_evaluated": 0,
+            "reason": null,
+            "rows_excluded": 0,
+            "exclusion_reasons": [],
+            "expected_rows": null,
+            "coverage_ratio": null
+          },
+          "evaluated_at": "2026-11-12T10:25:00Z",
+          "results": [
+            {
+              "kpi_code": "TICKET_PROMEDIO",
+              "category": "comercial",
+              "value": null,
+              "unit": "USD",
+              "status": "not_evaluable",
+              "threshold_warning": null,
+              "threshold_critical": null,
+              "not_evaluable_reason": "MISSING_REQUIRED_FIELDS"
+            }
+          ]
+        },
+        "meta": {
+          "request_id": "mock-kpis_evaluate-missing_required_fields"
         }
       }
     },
@@ -188,6 +279,19 @@
         "instance": "",
         "code": "ACCESS_DENIED",
         "request_id": "mock-kpis_evaluate-denied"
+      },
+      "content_type": "application/problem+json"
+    },
+    "not_found": {
+      "status": 404,
+      "body": {
+        "type": "about:blank",
+        "title": "Activo no encontrado",
+        "status": 404,
+        "detail": "El activo no existe o no pertenece al proyecto.",
+        "instance": "",
+        "code": "ASSET_NOT_FOUND",
+        "request_id": "mock-kpis_evaluate-not_found"
       },
       "content_type": "application/problem+json"
     },
@@ -222,76 +326,12 @@
           ],
           "latest_kpis": [
             {
-              "kpi_code": "DQ_VALIDEZ",
-              "value": 1.0,
-              "unit": "ratio",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-12T10:00:00Z"
-            },
-            {
-              "kpi_code": "VOL_FILAS",
-              "value": 3,
-              "unit": "filas",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-12T10:00:00Z"
-            },
-            {
               "kpi_code": "TICKET_PROMEDIO",
-              "value": 42.5,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-10T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 44.1,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-11T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 39.8,
+              "value": 45.06,
               "unit": "USD",
               "status": "ok",
               "scope_complete": true,
               "evaluated_at": "2026-11-12T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 45.3,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-13T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 47.9,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-14T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 46.2,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-15T10:00:00Z"
-            },
-            {
-              "kpi_code": "TICKET_PROMEDIO",
-              "value": 49.6,
-              "unit": "USD",
-              "status": "ok",
-              "scope_complete": true,
-              "evaluated_at": "2026-11-16T10:00:00Z"
             }
           ]
         },
@@ -331,10 +371,10 @@
           ],
           "latest_kpis": [
             {
-              "kpi_code": "DQ_VALIDEZ",
-              "value": 0.96,
-              "unit": "ratio",
-              "status": "warning",
+              "kpi_code": "TICKET_PROMEDIO",
+              "value": null,
+              "unit": "USD",
+              "status": "not_evaluable",
               "scope_complete": false,
               "evaluated_at": "2026-11-12T10:10:00Z"
             }

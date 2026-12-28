@@ -3,14 +3,15 @@ import { expect, test } from '@playwright/test'
 // Id del activo sintético 'ventas_historicas' en src/services/catalogMock.ts.
 const VENTAS_HISTORICAS_ASSET_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
 
-// La vista de M4 vive dentro del shell compartido y solo se monta en modo demostración.
+// La vista de M4 Analítica se monta ahora como vista real (AnaliticaPlataforma) dentro del
+// shell compartido; el modo demostración (Analitica.tsx con indicadores sintéticos) se conserva.
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'M4 Analítica' }).click()
   await expect(page.getByRole('heading', { name: 'Analítica empresarial' })).toBeVisible()
 })
 
-test('en modo real la analítica sigue reservada y no muestra indicadores sintéticos', async ({ page }) => {
+test('en modo real la analítica sigue reservada y no muestra indicadores sintéticos sin backend', async ({ page }) => {
   await page.goto('http://127.0.0.1:4174')
   // Sin backend el shell muestra el acceso o un aviso de sesión, nunca la vista de M4.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
