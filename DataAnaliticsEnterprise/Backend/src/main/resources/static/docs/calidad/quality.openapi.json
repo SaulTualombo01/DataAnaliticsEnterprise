@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "M2 Calidad - CSV subidos",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "description": "Usa identidad/CSRF de TroncoComun. Referencias CSV locales de M2; no se presentan como recibos TC13. Retención de 30 días. Toda operación revalida permisos y proyecto. Los JSON de escritura admiten hasta 256 KB. Los CSV locales requieren alcance PROJECT; no se consideran activos de M1 ni recibos TC13."
   },
   "security": [
@@ -196,50 +196,14 @@
         }
       },
       "Evaluation": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "asset_id",
-          "metadata_version_id",
-          "rule_ids",
-          "expected_rule_versions"
-        ],
-        "properties": {
-          "asset_id": {
-            "type": "string",
-            "format": "uuid"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CsvEvaluation"
           },
-          "metadata_version_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "rule_ids": {
-            "type": "array",
-            "minItems": 1,
-            "maxItems": 20,
-            "uniqueItems": true,
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "expected_rule_versions": {
-            "type": "object",
-            "maxProperties": 20,
-            "additionalProperties": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "propertyNames": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "local_input_id": {
-            "type": "string",
-            "format": "uuid"
+          {
+            "$ref": "#/components/schemas/Tc13Evaluation"
           }
-        }
+        ]
       },
       "FollowUp": {
         "type": "object",
@@ -330,6 +294,116 @@
                 }
               }
             }
+          }
+        }
+      },
+      "CsvEvaluation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "metadata_version_id",
+          "rule_ids",
+          "expected_rule_versions"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metadata_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expected_rule_versions": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "local_input_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Tc13Evaluation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "asset_id",
+          "metadata_version_id",
+          "rule_ids",
+          "expected_rule_versions",
+          "input_kind"
+        ],
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metadata_version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expected_rule_versions": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "input_kind": {
+            "const": "TC13_LIVE"
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "default": 10000
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10485760,
+            "default": 10485760
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60000,
+            "default": 20000
           }
         }
       }
@@ -677,7 +751,7 @@
         "tags": [
           "Entradas CSV"
         ],
-        "description": "Requiere m2.results.read. scope.column_types conserva la declaración original; scope.rule_column_types ofrece los tipos resueltos para reglas. Los CSV previos a V62, sin confirmación registrada, se perfilan sobre el original conservado sin modificarlo; los tipos confirmados se respetan. Cada evaluación congela sus perfiles locales y de referencia. Un CSV caducado conserva los tipos originales y no puede evaluarse."
+        "description": "Requiere m2.results.read. scope.column_types conserva la declaración original; scope.rule_column_types ofrece los tipos resueltos para reglas. Los CSV previos a V62, sin confirmación registrada, se perfilan sobre el original conservado sin modificarlo; los tipos confirmados se respetan. Cada evaluación congela sus perfiles locales y de referencia. Un CSV caducado conserva los tipos originales y no puede evaluarse. Para activos M1 devuelve metadatos y campos de la version del catalogo a traves de CatalogoApi, sin leer contenido."
       }
     },
     "/api/v1/projects/{project}/assets/{asset}/quality-overview": {
@@ -1371,6 +1445,9 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "INPUT_PARTIAL: lectura incompleta; INPUT_CONTRACT_INVALID: recibo o celdas incompatibles; TC13_RULE_UNSUPPORTED: regla de referencia no soportada en live."
           }
         },
         "requestBody": {
@@ -1385,7 +1462,8 @@
         },
         "tags": [
           "Evaluaciones"
-        ]
+        ],
+        "description": "CSV local: cola existente. input_kind=TC13_LIVE: lectura live mediante LecturasApi, conversion raw_cells_v1 y evaluacion acotada en el hilo autenticado. Requiere permisos M2 y concesiones ASSET tc13.reads.create / tc13.content.read. Devuelve 202 con estado final; nunca conserva celdas live. Las reglas deben pertenecer al activo y sus versiones coincidir. INPUT_PARTIAL (422) conserva recibo y fallo, sin resultados ni incidencias. Idempotency-Key no crea otra lectura al repetirse."
       }
     },
     "/api/v1/projects/{project}/quality-evaluations/{id}": {

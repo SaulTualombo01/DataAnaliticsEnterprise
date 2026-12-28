@@ -11,6 +11,7 @@ import {EvaluationWizard} from './EvaluationWizard';
 import {QualityOverview} from './QualityOverview';
 import {Incidents} from './Incidents';
 import {CsvUpload} from './CsvUpload';
+import {CatalogAsset} from './CatalogAsset';
 import {createQualityDemo} from './demo';
 import '../../index.css';
 import './quality.css';
@@ -40,6 +41,8 @@ function QualityWorkspace({project, permissions, demo}: {project: string; permis
     const [assetId, setAssetId] = useState('');
     const [epoch, setEpoch] = useState(0);
     const [upload, setUpload] = useState(false);
+    const [catalogOpen, setCatalogOpen] = useState(false);
+    const [catalogAssets, setCatalogAssets] = useState<Asset[]>([]);
     const [wizard, setWizard] = useState(false);
     const [selected, setSelected] = useState<string>();
     const [incidentEvaluation, setIncidentEvaluation] = useState<string>();
@@ -50,12 +53,12 @@ function QualityWorkspace({project, permissions, demo}: {project: string; permis
     const canExecute = demo || permissions.includes('m2.evaluations.execute');
     const canIncidents = demo || permissions.includes('m2.incidents.manage');
     const q = useApiQuery<Asset[]>(canRead ? `/projects/${project}/quality-assets` : null, {refreshKey: epoch});
-    const assets = q.data ?? [];
+    const assets = [...(q.data ?? []), ...catalogAssets.filter(item => !q.data?.some(saved => saved.id === item.id))];
     const selectedAsset = assets.find(item => item.id === assetId) ?? assets[0];
     const input = useApiQuery<InputMetadata>(canRead && selectedAsset ? `/projects/${project}/assets/${selectedAsset.id}/input` : null, {refreshKey:epoch});
-    const asset = selectedAsset ? {...selectedAsset,...input.data} : undefined;
+    const asset = selectedAsset ? {...selectedAsset,...input.data, fields: input.data?.scope?.headers ?? selectedAsset.fields} : undefined;
     const refresh = useCallback(() => setEpoch(value => value + 1), []);
-    useEffect(() => { if (q.data && !q.data.some(item => item.id === assetId)) setAssetId(q.data[0]?.id ?? ''); }, [q.data, assetId]);
+    useEffect(() => { if (q.data && !q.data.some(item => item.id === assetId) && !catalogAssets.some(item => item.id === assetId)) setAssetId(q.data[0]?.id ?? ''); }, [q.data, assetId, catalogAssets]);
     function history(id?: string) { setSelected(id); setTab('Evaluaciones'); }
     function created(evaluation: Evaluation) { setWizard(false); setSelected(evaluation.id); setAssetId(evaluation.asset_id); setTab('Evaluaciones'); refresh(); setNotice('Evaluación solicitada. El estado se actualiza automáticamente.'); }
     if (!canRead) return <Card className="empty p-6"><h2>Sin acceso a Calidad en este proyecto</h2><p>Solicita el rol Analista de calidad o un permiso de consulta a tu administrador.</p></Card>;
@@ -67,6 +70,7 @@ function QualityWorkspace({project, permissions, demo}: {project: string; permis
                 {!assets.length ? <option value="">Todavía no hay archivos subidos</option> : assets.map(item => <option key={item.id} value={item.id}>{assetLabel(item)}</option>)}
             </Select></div>
             <Button disabled={q.loading} onClick={refresh}>Actualizar archivos</Button>
+            {!demo && canExecute ? <Button onClick={() => setCatalogOpen(true)}>Usar activo de M1</Button> : null}
             {canUpload ? <Button variant="primary" onClick={() => setUpload(true)}><PanelIcon name="upload"/>Subir CSV</Button> : null}
         </div>
         <nav className="quality-tabs" aria-label="Vistas de calidad" style={{'--tab-count': tabs.length, '--tab-active': tabs.indexOf(tab)} as CSSProperties}>{tabs.map(name => <Button key={name} variant="segment" aria-current={tab === name ? 'page' : undefined} onClick={() => {setTab(name);setNotice('');}}>{name}</Button>)}</nav>
@@ -79,5 +83,9 @@ function QualityWorkspace({project, permissions, demo}: {project: string; permis
             <QualityOverview project={project} asset={asset} canManage={canExecute} canIncidents={canIncidents} refreshKey={epoch} onCreate={() => setWizard(true)} onHistory={history} onRules={() => setTab('Reglas')} onIncidents={() => {setIncidentEvaluation(undefined);setTab('Incidencias');}}/>}
         {upload ? <CsvUpload project={project} close={() => setUpload(false)} imported={async item => {setUpload(false);setAssetId(item.id);setTab('Reglas');refresh();setNotice(item.import_reused ? 'Este CSV ya estaba registrado; se reutilizó su entrada.' : 'CSV guardado. Ahora puedes definir sus reglas.');}}/> : null}
         {wizard && asset ? <EvaluationWizard project={project} assets={assets} initialAssetId={asset.id} close={() => setWizard(false)} created={created}/> : null}
+        {catalogOpen ? <CatalogAsset project={project} close={() => setCatalogOpen(false)} selected={item => {
+            setCatalogAssets(previous => [...previous.filter(value => value.id !== item.id), item]);
+            setAssetId(item.id); setTab('Reglas'); setCatalogOpen(false);
+        }}/> : null}
     </>;
 }

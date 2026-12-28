@@ -24,15 +24,25 @@ public class QualityController {
     private final QualityEvaluationsService evaluations;
     private final QualityIncidentsService incidents;
     private final QualityStore store;
+    private final QualityInputCatalog inputs;
+    private final Tc13EvaluationsService tc13;
     public QualityController(IdentidadActualApi identity, CsvQualityService csv, QualityRulesService rules,
-                              QualityEvaluationsService evaluations, QualityIncidentsService incidents, QualityStore store) {
-        this.identity = identity; this.csv = csv; this.rules = rules; this.evaluations = evaluations; this.incidents = incidents; this.store = store;
+                              QualityEvaluationsService evaluations, QualityIncidentsService incidents, QualityStore store, QualityInputCatalog inputs, Tc13EvaluationsService tc13) {
+        this.identity = identity; this.csv = csv; this.rules = rules; this.evaluations = evaluations; this.incidents = incidents; this.store = store; this.inputs = inputs; this.tc13 = tc13;
     }
     @GetMapping("/quality-assets")
     public ResponseEntity<?> assets(@PathVariable UUID project, HttpServletRequest request) {
         csv.authorize(identity.usuarioId(), project, "m2.results.read");
         var rows = store.select("SELECT * FROM m2.csv_inputs WHERE project_id=:project ORDER BY acquired_at DESC,id LIMIT 1000", Map.of("project", project));
-        return response(rows.stream().map(csv::assetView).toList(), request, 200);
+        var assets = new java.util.ArrayList<>(rows.stream().map(csv::assetView).toList());
+        for (var row : store.select("SELECT DISTINCT ON (asset_id) asset_id,origin FROM m2.evaluations WHERE project_id=:project AND origin IS NOT NULL ORDER BY asset_id,submitted_at DESC,id DESC LIMIT 1000", Map.of("project", project))) {
+            var origin = store.object(row.get("origin")); var scope = object(origin.get("scope"));
+            var asset = new LinkedHashMap<String, Object>(origin);
+            asset.put("id", row.get("asset_id")); asset.put("name", scope.get("name"));
+            asset.put("fields", scope.get("headers")); asset.put("source_kind", "TC13");
+            assets.add(asset);
+        }
+        return response(assets, request, 200);
     }
     @PostMapping(value = "/csv-inputs/preview", consumes = "multipart/form-data")
     public ResponseEntity<?> preview(@PathVariable UUID project, @RequestParam MultipartFile file,
@@ -54,7 +64,7 @@ public class QualityController {
     @GetMapping("/assets/{asset}/input")
     public ResponseEntity<?> input(@PathVariable UUID project, @PathVariable UUID asset, HttpServletRequest request) {
         csv.authorize(identity.usuarioId(), project, "m2.results.read");
-        return response(csv.ruleMetadata(project, asset), request, 200);
+        return response(inputs.metadata(project, asset), request, 200);
     }
     @GetMapping("/assets/{asset}/quality-overview")
     public ResponseEntity<?> overview(@PathVariable UUID project, @PathVariable UUID asset, HttpServletRequest request) {
@@ -88,7 +98,9 @@ public class QualityController {
     @PostMapping("/quality-evaluations")
     public ResponseEntity<?> evaluate(@PathVariable UUID project, @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                        @RequestBody Map<String, Object> body, HttpServletRequest request) {
-        return response(evaluations.submit(identity.usuarioId(), project, uuid(key), body), request, 202);
+        return response("TC13_LIVE".equals(body.get("input_kind"))
+                ? tc13.submit(identity.usuarioId(), project, uuid(key), body)
+                : evaluations.submit(identity.usuarioId(), project, uuid(key), body), request, 202);
     }
     @GetMapping("/quality-evaluations")
     public ResponseEntity<?> history(@PathVariable UUID project, @RequestParam Map<String, String> query, HttpServletRequest request) {
@@ -136,7 +148,7 @@ public class QualityController {
     }
 
     private List<UUID> assets(UUID project) {
-        return store.select("SELECT id FROM m2.csv_inputs WHERE project_id=:project", Map.of("project", project)).stream().map(row -> (UUID) row.get("id")).toList();
+        return store.select("SELECT id FROM m2.csv_inputs WHERE project_id=:project UNION SELECT asset_id AS id FROM m2.evaluations WHERE project_id=:project AND origin IS NOT NULL", Map.of("project", project)).stream().map(row -> (UUID) row.get("id")).toList();
     }
     private record Page(int number, int size) { int offset() { return Math.multiplyExact(number - 1, size); } }
     private Page page(Map<String, String> query) {

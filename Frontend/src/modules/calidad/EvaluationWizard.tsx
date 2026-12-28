@@ -53,21 +53,21 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
         <ol ref={stepsRef} className="wizard-steps grid grid-cols-3 gap-2 list-none mb-6" aria-label="Pasos de la evaluación">{['Archivo y alcance', 'Reglas', 'Revisión'].map((name, index) => <li key={name}>
             <Button variant={step === index + 1 ? 'secondary' : 'outline'} className="h-full w-full" type="button" disabled={pending || index + 1 > step} aria-current={step === index + 1 ? 'step' : undefined} onClick={() => setStep(index + 1)}><span>{index + 1}</span>{name}</Button>
         </li>)}</ol>
-        {step === 1 ? <Form noValidate label="Continuar a reglas" cancel={close} submitDisabled={inputLoading || !input || input.input_availability !== 'AVAILABLE'} submit={async () => {
+        {step === 1 ? <Form noValidate label="Continuar a reglas" cancel={close} submitDisabled={inputLoading || !input || !['AVAILABLE', 'LIVE_ONLY'].includes(input.input_availability ?? '')} submit={async () => {
             if (!asset || inputLoading || !input) throw new Error('Espera a que se confirme la entrada o reintenta su consulta.');
-            if (input.input_availability !== 'AVAILABLE') throw new Error('La entrada no está disponible. Sube un archivo vigente antes de evaluar.');
+            if (!['AVAILABLE', 'LIVE_ONLY'].includes(input.input_availability ?? '')) throw new Error('La entrada no está disponible. Sube un archivo vigente antes de evaluar.');
             setStep(2);
         }}>
             <label className="field-label flex flex-col gap-2">Activo autorizado<Select aria-label="Activo de la nueva evaluación" value={assetId} aria-describedby="wizard-asset-help" onChange={e => {setAsset(e.target.value); setSelected(new Map()); setRules([]); setPageInfo(undefined); setRulePage({page: 1, search: ''});}}>
                 {assets.map(a => <option value={a.id} key={a.id}>{assetLabel(a)}</option>)}
             </Select></label><p id="wizard-asset-help" className="help">Solo aparecen archivos sobre los que tienes permiso para ejecutar evaluaciones.</p>
             <ErrorMessage error={inputError}/>{inputLoading ? <Loading/> : !input ? <Button type="button" onClick={() => setRefresh(v => v + 1)}>Reintentar entrada</Button> : <>
-                <fieldset className="input-choice"><legend>Entrada que se analizará</legend><label className="check field-label flex flex-row items-center gap-2 my-2"><Input type="radio" name="input" value={input.local_input_id} defaultChecked/>Copia conservada del CSV subido</label>
+                <fieldset className="input-choice"><legend>Entrada que se analizará</legend><label className="check field-label flex flex-row items-center gap-2 my-2"><Input type="radio" name="input" value={input.local_input_id ?? 'TC13_LIVE'} defaultChecked/>{input.input_kind === 'TC13_LIVE' ? 'Lectura live del activo mediante TC13' : 'Copia conservada del CSV subido'}</label>
                     <InputStatus value={input.input_availability}/><p className="help">La referencia fija el origen de esta evaluación; no modifica el CSV.</p></fieldset>
                 <dl className="context-grid grid grid-cols-1 sm:grid-cols-2 gap-4 my-4"><div><dt>Alcance</dt><dd>Archivo completo</dd></div><div><dt>Registros</dt><dd>{input.input_row_count?.toLocaleString('es-EC') ?? 'No informado'}</dd></div>
                     <div><dt>Columnas</dt><dd>{asset?.fields.length ?? 0}</dd></div><div><dt>Capturado</dt><dd>{input.input_acquired_at ? date(input.input_acquired_at) : 'No informado'}</dd></div></dl>
                 <details className="technical-details"><summary>Columnas, tipos y referencias de origen</summary><div className="column-tags flex flex-wrap gap-2 my-4">{asset?.fields.map(field => <span key={field}>{field}<small>{(input.scope?.rule_column_types ?? input.scope?.column_types)?.[field] ?? 'TEXT'}</small></span>)}</div>
-                    <p className="identifier">Metadatos: {input.metadata_version_id}</p><p className="identifier">{'Entrada CSV: ' + input.local_input_id}</p></details>
+                    <p className="identifier">Metadatos: {input.metadata_version_id}</p><p className="identifier">{input.input_kind === 'TC13_LIVE' ? 'Las filas solo se leen al iniciar. No se conservará una copia live.' : 'Entrada CSV: ' + input.local_input_id}</p></details>
                 {input.input_row_count === 0 ? <div className="notice notice-warning my-4">El archivo no tiene registros. La ejecución podrá completarse, pero sus métricas no serán evaluables.</div> : null}
             </>}
         </Form> : step === 2 ? <>
@@ -87,7 +87,7 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
         </> : <Form noValidate label="Iniciar evaluación" cancelLabel="Volver a reglas" cancel={() => setStep(2)} submit={async () => {
             if (!input || !asset || !selected.size) throw new Error('Vuelve a los pasos anteriores para revisar la entrada y las reglas.');
             const ordered = [...selected.values()].sort((a, b) => a.id.localeCompare(b.id));
-            const body = JSON.stringify({asset_id: asset.id, metadata_version_id: input.metadata_version_id, local_input_id: input.local_input_id,
+            const body = JSON.stringify({asset_id: asset.id, metadata_version_id: input.metadata_version_id, ...(input.input_kind === 'TC13_LIVE' ? {input_kind: 'TC13_LIVE'} : {local_input_id: input.local_input_id}),
                 rule_ids: ordered.map(r => r.id), expected_rule_versions: Object.fromEntries(ordered.map(r => [r.id, r.current_version!.id]))});
             if (retry.current.body !== body) retry.current = {body, key: crypto.randomUUID()};
             setPending(true);
@@ -97,7 +97,7 @@ export function EvaluationWizard({project, assets, initialAssetId, close, create
             <div className="table-scroll max-w-full overflow-x-auto"><Table className="data-table"><thead><tr><th>Regla y condición</th><th>Versión revisada</th><th>Umbral</th></tr></thead><tbody>{chosen.map(rule => <tr key={rule.id}>
                 <td data-label="Regla y condición"><strong>{rule.name}</strong><small className="dimension-label">{ruleCondition(rule.current_version)}</small></td><td data-label="Versión revisada"><span className="version-tag">v{rule.current_version!.version_number}</span></td><td data-label="Umbral">{rule.current_version!.threshold == null ? 'Sin calificación' : percentage(rule.current_version!.threshold)}</td>
             </tr>)}</tbody></Table></div>
-            <div className="notice notice-warning my-4">Se analizará una copia identificada del archivo. No se corregirán ni eliminarán datos del origen. Si una regla cambia desde esta revisión, deberás actualizar la selección.</div>
+            <div className="notice notice-warning my-4">{input?.input_kind === 'TC13_LIVE' ? 'TC13 debe entregar una lectura completa. Se guardará el recibo, sin conservar las celdas live.' : 'Se analizará una copia identificada del archivo.'} No se corregirán ni eliminarán datos del origen. Si una regla cambia desde esta revisión, deberás actualizar la selección.</div>
             {chosen.some(r => ['ACCURACY', 'CONSISTENCY'].includes(r.current_version!.dimension) && ['REFERENCE_EQUALS', 'FOREIGN_KEY'].includes(String(r.current_version!.definition.kind))) ? <p className="help">Las comparaciones requieren una referencia confiable disponible. Si falta, la regla no podrá demostrar el cumplimiento y lo informará en la medición.</p> : null}
             <p className="help">Una ejecución completada no implica que el activo cumpla los umbrales. Los resultados indicarán medida, cobertura y cumplimiento por separado.</p>
         </Form>}

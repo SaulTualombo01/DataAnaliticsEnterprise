@@ -34,6 +34,8 @@ export type Version = {
     version_number: number
 };
 export type InputMetadata = {
+    input_kind?: 'M2_CSV_UPLOAD' | 'TC13_LIVE';
+    row_reference_kind?: 'TC13_ROW_NUMBER';
     local_input_id?: string;
     asset_id?: string;
     metadata_version_id: string;
@@ -45,7 +47,7 @@ export type InputMetadata = {
     input_acquired_at?: string;
     input_expires_at?: string | null;
     input_complete?: boolean;
-    scope?: {kind?: string; filename?: string; headers?: string[]; separator?: string; column_types?: Record<string, string>; rule_column_types?: Record<string, string>; types_confirmed?: boolean};
+    scope?: {kind?: string; name?: string; filename?: string; headers?: string[]; separator?: string; column_types?: Record<string, string>; rule_column_types?: Record<string, string>; types_confirmed?: boolean};
 };
 export type Evaluation = Partial<InputMetadata> & {
     id: string;
@@ -97,6 +99,7 @@ export type Incident = {
     severity: string
 };
 export const labels: Record<string, string> = {
+    LIVE_ONLY: 'Lectura live sin copia',
     QUEUED: 'En cola',
     RUNNING: 'En ejecución',
     COMPLETED: 'Completada',
