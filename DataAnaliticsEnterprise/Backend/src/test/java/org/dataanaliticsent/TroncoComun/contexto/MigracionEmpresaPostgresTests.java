@@ -64,7 +64,7 @@ class MigracionEmpresaPostgresTests {
                 try(var rows=sql.executeQuery("SELECT count(*) FROM "+tabla)){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             }
             try(var rows=sql.executeQuery("SELECT count(*) FROM auditoria.evento WHERE id='"+event+"'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
-            // Base del equipo en V63 (main): M1 y TC13 llegan con V64–V67 sin reescribir lo anterior.
+            // Desde V63 se incorporan M1/TC13 (V64–V67) y la entrada TC13 de M2 (V68).
             var v63=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("63").load();
             v63.migrate();assertEquals("63",v63.info().current().getVersion().getVersion());
             var v64=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0").target("64").load();
@@ -75,9 +75,10 @@ class MigracionEmpresaPostgresTests {
             try(var rows=sql.executeQuery("SELECT row_to_json(f)::text FROM catalogo.fuente f WHERE id='"+sourceBefore+"'")){assertTrue(rows.next());sourceSnapshot=rows.getString(1);}
             var configuracionFinal=Flyway.configure().dataSource(url,user,password).locations("classpath:db/migration","classpath:db/migration-m0");
             ConfiguracionMigraciones.preparar(configuracionFinal);
-            var v67=configuracionFinal.load();
-            assertEquals(3,v67.migrate().migrationsExecuted);assertEquals("67",v67.info().current().getVersion().getVersion());assertEquals(0,v67.migrate().migrationsExecuted);
-            assertTrue(v67.validateWithResult().validationSuccessful);
+            var v68=configuracionFinal.load();
+            assertEquals(4,v68.migrate().migrationsExecuted);assertEquals("68",v68.info().current().getVersion().getVersion());assertEquals(0,v68.migrate().migrationsExecuted);
+            assertTrue(v68.validateWithResult().validationSuccessful);
+            try(var rows=sql.executeQuery("SELECT count(*) FROM information_schema.columns WHERE table_schema='m2' AND table_name='evaluations' AND column_name IN ('origin','read_id')")){assertTrue(rows.next());assertEquals(2,rows.getInt(1));}
             try(var rows=sql.executeQuery("SELECT count(*) FROM catalogo.archivo_csv")){assertTrue(rows.next());assertEquals(0,rows.getInt(1));}
             try(var rows=sql.executeQuery("SELECT to_regclass('lecturas.recibo') IS NULL")){assertTrue(rows.next());assertTrue(rows.getBoolean(1));}
             try(var rows=sql.executeQuery("SELECT count(*) FROM information_schema.columns WHERE table_schema='lectura' AND table_name='recibo' AND column_name='version_resource_type'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
