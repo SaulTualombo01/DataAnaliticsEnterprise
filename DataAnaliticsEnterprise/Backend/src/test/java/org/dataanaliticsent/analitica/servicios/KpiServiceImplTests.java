@@ -12,12 +12,10 @@ import org.dataanaliticsent.analitica.dto.KpiEvaluateRequest;
 import org.dataanaliticsent.analitica.dto.KpiEvaluateResponse;
 import org.dataanaliticsent.analitica.dto.KpiResult;
 import org.dataanaliticsent.analitica.dto.KpiStatus;
+import org.dataanaliticsent.analitica.dto.NotEvaluableReason;
 import org.dataanaliticsent.Catalogo.CatalogoApi;
-import org.dataanaliticsent.Catalogo.CatalogoApi.CampoCatalogo;
-import org.dataanaliticsent.Catalogo.CatalogoApi.DetalleActivo;
-import org.dataanaliticsent.Catalogo.CatalogoApi.EstadoCampo;
-import org.dataanaliticsent.Catalogo.CatalogoApi.TipoActivo;
-import org.dataanaliticsent.Catalogo.CatalogoApi.TipoLogico;
+import org.dataanaliticsent.analitica.servicios.MetadatosActivoPort.CampoActivo;
+import org.dataanaliticsent.analitica.servicios.MetadatosActivoPort.MetadatosActivo;
 import org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException;
 import org.dataanaliticsent.TroncoComun.autorizacion.AutorizacionApi;
 import org.dataanaliticsent.TroncoComun.autorizacion.DecisionAcceso.Motivo;
@@ -38,6 +36,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +47,8 @@ class KpiServiceImplTests {
     private static final UUID actorId = UUID.randomUUID();
     private static final UUID projectId = UUID.randomUUID();
     private static final UUID assetId = UUID.randomUUID();
+    private static final UUID sourceId = UUID.randomUUID();
+    private static final UUID metadataVersionId = UUID.randomUUID();
     private static final UUID fieldOrderId = UUID.randomUUID();
     private static final UUID fieldFecha = UUID.randomUUID();
     private static final UUID fieldMonto = UUID.randomUUID();
@@ -56,6 +57,7 @@ class KpiServiceImplTests {
     private IdentidadActualApi identidad;
     private ObjectProvider<CatalogoApi> catalogo;
     private ObjectProvider<LecturasApi> lecturas;
+    private MetadatosActivoPort metadatos;
     private KpiServiceImpl servicio;
 
     @BeforeEach
@@ -65,8 +67,9 @@ class KpiServiceImplTests {
         when(identidad.usuarioId()).thenReturn(actorId);
         catalogo = mock(ObjectProvider.class);
         lecturas = mock(ObjectProvider.class);
+        metadatos = mock(MetadatosActivoPort.class);
         servicio = new KpiServiceImpl(autorizacion, identidad,
-                Clock.fixed(AHORA, ZoneOffset.UTC), catalogo, lecturas);
+                Clock.fixed(AHORA, ZoneOffset.UTC), catalogo, lecturas, metadatos);
     }
 
     @Test
@@ -79,51 +82,54 @@ class KpiServiceImplTests {
 
         verifyNoInteractions(catalogo);
         verifyNoInteractions(lecturas);
+        verifyNoInteractions(metadatos);
     }
 
     @Test
-    void activoNoEncontradoLanzaExcepcionSinConsultarLectura() {
+    void activoNoEncontradoLanzaExcepcionSinConsultarMetadatosNiLectura() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.empty());
+        when(api.existeActivo(projectId, assetId)).thenReturn(false);
         when(catalogo.getIfAvailable()).thenReturn(api);
 
         assertThrows(AssetNoEncontradoException.class,
                 () -> servicio.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO)));
 
         verifyNoInteractions(lecturas);
+        verifyNoInteractions(metadatos);
     }
 
     @Test
     void camposFaltantesDevuelveTicketNoEvaluableSinLecturaTC13() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activo()));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(campo("order_id", fieldOrderId)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(new CampoActivo(fieldOrderId, "order_id", "ACTIVE"))));
 
         KpiEvaluateResponse respuesta = servicio.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO));
 
         assertEquals(ExecutionState.COMPLETED, respuesta.executionState());
         assertEquals(0, respuesta.scope().rowsEvaluated());
+        assertNull(respuesta.readId());
+        assertEquals(sourceId, respuesta.sourceId());
+        assertEquals(metadataVersionId, respuesta.metadataVersionId());
         KpiResult ticket = respuesta.results().getFirst();
         assertNull(ticket.value());
         assertEquals(KpiStatus.NOT_EVALUABLE, ticket.status());
-        assertEquals(org.dataanaliticsent.analitica.dto.NotEvaluableReason.MISSING_REQUIRED_FIELDS,
-                ticket.notEvaluableReason());
+        assertEquals(NotEvaluableReason.MISSING_REQUIRED_FIELDS, ticket.notEvaluableReason());
         verifyNoInteractions(lecturas);
     }
 
     @Test
-    void lecturaRealTC13CalculaTicketPromedio() {
-        DetalleActivo activoEsperado = activo();
+    void lecturaRealTC13CalculaTicketPromedioConConcesionesTc13() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activoEsperado));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(
-                        campo("order_id", fieldOrderId),
-                        campo("order_date", fieldFecha),
-                        campo("total_amount", fieldMonto)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
 
         LecturasApi apiLecturas = mock(LecturasApi.class);
         when(apiLecturas.leer(eq(projectId), any())).thenReturn(resultadoCompleto());
@@ -133,24 +139,30 @@ class KpiServiceImplTests {
 
         assertEquals(ExecutionState.COMPLETED, respuesta.executionState());
         assertEquals(3, respuesta.scope().rowsEvaluated());
+        assertNotNull(respuesta.readId());
+        assertEquals(sourceId, respuesta.sourceId());
+        assertEquals(metadataVersionId, respuesta.metadataVersionId());
         KpiResult ticket = respuesta.results().getFirst();
         assertEquals(new BigDecimal("42.13"), ticket.value());
         assertEquals(KpiStatus.OK, ticket.status());
-        assertNotNull(respuesta.readId());
-        assertEquals(activoEsperado.sourceId(), respuesta.sourceId());
-        assertEquals(activoEsperado.metadataVersionId(), respuesta.metadataVersionId());
+
+        verify(autorizacion).exigir(actorId,
+                SolicitudAcceso.recurso("tc13.reads.create", projectId, SolicitudAcceso.TipoRecurso.ASSET, assetId));
+        verify(autorizacion).exigir(actorId,
+                SolicitudAcceso.recurso("tc13.content.read", projectId, SolicitudAcceso.TipoRecurso.ASSET, assetId));
+        verify(apiLecturas).leer(eq(projectId), any());
     }
 
     @Test
     void lecturaFallbackDevuelvePartialSinValor() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activo()));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(
-                        campo("order_id", fieldOrderId),
-                        campo("order_date", fieldFecha),
-                        campo("total_amount", fieldMonto)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
 
         LecturasApi apiLecturas = mock(LecturasApi.class);
         when(apiLecturas.leer(eq(projectId), any())).thenReturn(resultadoFallido());
@@ -163,39 +175,76 @@ class KpiServiceImplTests {
         KpiResult ticket = respuesta.results().getFirst();
         assertNull(ticket.value());
         assertEquals(KpiStatus.NOT_EVALUABLE, ticket.status());
-        assertEquals(org.dataanaliticsent.analitica.dto.NotEvaluableReason.PARTIAL_INPUT,
-                ticket.notEvaluableReason());
+        assertEquals(NotEvaluableReason.PARTIAL_INPUT, ticket.notEvaluableReason());
     }
 
     @Test
-    void lecturaApiNoDisponibleEnPerfilM0LanzaExcepcion() {
+    void sinConcesionTc13NoConsultaCamposNiLectura() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activo()));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(
-                        campo("order_id", fieldOrderId),
-                        campo("order_date", fieldFecha),
-                        campo("total_amount", fieldMonto)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+
+        doThrow(new AccesoDenegadoException(Motivo.PERMISO_NO_CONCEDIDO))
+                .when(autorizacion).exigir(actorId,
+                        SolicitudAcceso.recurso("tc13.reads.create", projectId,
+                                SolicitudAcceso.TipoRecurso.ASSET, assetId));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> servicio.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO)));
+
+        verifyNoInteractions(metadatos);
+        verifyNoInteractions(lecturas);
+    }
+
+    @Test
+    void sinContrasennaContenidoNoLeeCamposNiLectura() {
+        CatalogoApi api = mock(CatalogoApi.class);
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
+        when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
+
+        doThrow(new AccesoDenegadoException(Motivo.PERMISO_NO_CONCEDIDO))
+                .when(autorizacion).exigir(actorId,
+                        SolicitudAcceso.recurso("tc13.content.read", projectId,
+                                SolicitudAcceso.TipoRecurso.ASSET, assetId));
+
+        assertThrows(AccesoDenegadoException.class,
+                () -> servicio.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO)));
+
+        verifyNoInteractions(metadatos);
+        verifyNoInteractions(lecturas);
+    }
+
+    @Test
+    void lecturasApiNoDisponibleEnPerfilM0LanzaExcepcion() {
+        CatalogoApi api = mock(CatalogoApi.class);
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
+        when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
         when(lecturas.getIfAvailable()).thenReturn(null);
 
-        KpiServiceImpl servicioSinLecturas = new KpiServiceImpl(autorizacion, identidad,
-                Clock.fixed(AHORA, ZoneOffset.UTC), catalogo, lecturas);
-
         assertThrows(LecturasApiNoDisponibleException.class,
-                () -> servicioSinLecturas.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO)));
+                () -> servicio.evaluar(projectId, solicitud(KpiCode.TICKET_PROMEDIO)));
     }
 
     @Test
     void lecturasExceptionBusySePropaga() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activo()));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(
-                        campo("order_id", fieldOrderId),
-                        campo("order_date", fieldFecha),
-                        campo("total_amount", fieldMonto)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
 
         LecturasApi apiLecturas = mock(LecturasApi.class);
         when(apiLecturas.leer(eq(projectId), any()))
@@ -209,13 +258,13 @@ class KpiServiceImplTests {
     @Test
     void codigosNoImplementadosNoSonEvaluables() {
         CatalogoApi api = mock(CatalogoApi.class);
-        when(api.consultarActivo(projectId, assetId)).thenReturn(java.util.Optional.of(activo()));
-        when(api.listarCampos(projectId, assetId))
-                .thenReturn(List.of(
-                        campo("order_id", fieldOrderId),
-                        campo("order_date", fieldFecha),
-                        campo("total_amount", fieldMonto)));
+        when(api.existeActivo(projectId, assetId)).thenReturn(true);
         when(catalogo.getIfAvailable()).thenReturn(api);
+        when(metadatos.obtener(projectId, assetId)).thenReturn(new MetadatosActivo(sourceId, metadataVersionId,
+                List.of(
+                        new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                        new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                        new CampoActivo(fieldMonto, "total_amount", "ACTIVE"))));
 
         LecturasApi apiLecturas = mock(LecturasApi.class);
         when(apiLecturas.leer(eq(projectId), any())).thenReturn(resultadoCompleto());
@@ -229,24 +278,17 @@ class KpiServiceImplTests {
         KpiResult dq = respuesta.results().stream()
                 .filter(r -> r.kpiCode() == KpiCode.DQ_VALIDEZ).findFirst().orElseThrow();
         assertEquals(KpiStatus.NOT_EVALUABLE, dq.status());
-        assertEquals(org.dataanaliticsent.analitica.dto.NotEvaluableReason.KPI_NOT_IMPLEMENTED,
-                dq.notEvaluableReason());
+        assertEquals(NotEvaluableReason.KPI_NOT_IMPLEMENTED, dq.notEvaluableReason());
         assertEquals(new BigDecimal("42.13"), ticket.value());
     }
 
     // ---------- helpers ----------
 
-    private static DetalleActivo activo() {
-        return new DetalleActivo(assetId, projectId, UUID.randomUUID(), "pedidos",
-                TipoActivo.CSV_DATASET, null, null,
-                org.dataanaliticsent.Catalogo.CatalogoApi.EstadoActivo.ACTIVE,
-                org.dataanaliticsent.Catalogo.CatalogoApi.OrigenEstructura.DECLARED, null, List.of(),
-                UUID.randomUUID(), AHORA, AHORA, 0, UUID.randomUUID(), List.of());
-    }
-
-    private static CampoCatalogo campo(String nombre, UUID id) {
-        return new CampoCatalogo(id, projectId, assetId, nombre, nombre, 1, null, TipoLogico.STRING,
-                false, null, List.of(), EstadoCampo.ACTIVE);
+    private static MetadatosActivo metadatosActivo() {
+        return new MetadatosActivo(sourceId, metadataVersionId, List.of(
+                new CampoActivo(fieldOrderId, "order_id", "ACTIVE"),
+                new CampoActivo(fieldFecha, "order_date", "ACTIVE"),
+                new CampoActivo(fieldMonto, "total_amount", "ACTIVE")));
     }
 
     private static KpiEvaluateRequest solicitud(KpiCode... codigos) {

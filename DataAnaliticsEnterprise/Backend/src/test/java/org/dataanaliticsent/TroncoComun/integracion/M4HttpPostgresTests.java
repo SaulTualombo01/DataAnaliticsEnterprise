@@ -59,7 +59,8 @@ class M4HttpPostgresTests {
     UUID sharedOrg;
     UUID sharedProject;
     UUID sharedAsset;
-    // Cuenta del analista (para reusar en los tests de evaluación).
+    // Cuentas del administrador y del analista (para reusar en los tests de evaluación).
+    String adminEmail;
     String analistaEmail;
     UUID analistaAssignment;
 
@@ -86,7 +87,7 @@ class M4HttpPostgresTests {
         // Tres cuentas con membresía en el mismo proyecto.
         UUID gestorUser = UUID.randomUUID(), adminUser = UUID.randomUUID(), analistaUser = UUID.randomUUID();
         String gestorEmail = gestorUser + "@example.test";
-        String adminEmail = adminUser + "@example.test";
+        adminEmail = adminUser + "@example.test";
         analistaEmail = analistaUser + "@example.test";
         for (Map.Entry<UUID, String> cuenta : List.of(
                 Map.entry(gestorUser, gestorEmail), Map.entry(adminUser, adminEmail),
@@ -227,21 +228,55 @@ class M4HttpPostgresTests {
     }
 
     @Test void sesionAnalistaUsaProyectoYRevocacionActuales() throws Exception {
+        // Usuario ANALISTA_NEGOCIO dedicado en el proyecto compartido, con concesión TC13 sobre sharedAsset.
+        String dedicEmail = UUID.randomUUID() + "@example.test";
+        UUID dedicUser = UUID.randomUUID();
+        jdbc.sql("INSERT INTO identidad.usuario(id, email, display_name) VALUES(:id, :email, 'Integracion M4')")
+            .param("id", dedicUser).param("email", dedicEmail).update();
+        jdbc.sql("INSERT INTO identidad.credencial_local(user_id, password_hash) VALUES(:id, :hash)")
+            .param("id", dedicUser).param("hash", encoder.encode(PASSWORD)).update();
+        UUID om = UUID.randomUUID(), pm = UUID.randomUUID(), assignment = UUID.randomUUID();
+        jdbc.sql("INSERT INTO contexto.membresia_organizacion(id, user_id, organization_id, assigned_by) VALUES(:id, :user, :org, :user)")
+            .param("id", om).param("user", dedicUser).param("org", sharedOrg).param("user", dedicUser).update();
+        jdbc.sql("INSERT INTO contexto.membresia_proyecto(id, organization_membership_id, user_id, organization_id, project_id, assigned_by) VALUES(:id, :om, :user, :org, :project, :user)")
+            .param("id", pm).param("om", om).param("user", dedicUser).param("org", sharedOrg).param("project", sharedProject)
+            .param("user", dedicUser).update();
+        jdbc.sql("""
+            INSERT INTO autorizacion.asignacion_rol(id, user_id, role_id, scope_type, project_membership_id, project_id, assigned_by)
+            SELECT :id, :user, id, 'PROJECT', :member, :project, :user FROM autorizacion.rol WHERE code=:role
+            """).param("id", assignment).param("user", dedicUser).param("member", pm).param("project", sharedProject)
+            .param("role", "ANALISTA_NEGOCIO").update();
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id, role_assignment_id, project_id, resource_scope) VALUES(:id, :assignment, :project, 'PROJECT')")
+            .param("id", UUID.randomUUID()).param("assignment", assignment).param("project", sharedProject).update();
+
+        // ADMIN_SISTEMA concede tc13.reads.create + tc13.content.read sobre sharedAsset a la asignación dedicada.
+        try (var admin = new Browser()) {
+            assertEquals(200, admin.login(adminEmail, PASSWORD).statusCode());
+            var t = admin.csrf();
+            var body = json.writeValueAsString(Map.of(
+                "assignment_id", assignment,
+                "resource_scope", "ASSET",
+                "resource_id", sharedAsset,
+                "permissions", List.of("tc13.reads.create", "tc13.content.read"),
+                "reason", "Concesión TC13 dedicada para prueba de revocación"));
+            var r = admin.request("POST", grants(sharedOrg, sharedProject), body, "application/json",
+                Map.of((String) t.get("header_name"), (String) t.get("token")));
+            assertEquals(201, r.statusCode(), r.body());
+        }
+
         try (var b = new Browser()) {
-            assertEquals(200, b.login(analistaEmail, PASSWORD).statusCode());
+            assertEquals(200, b.login(dedicEmail, PASSWORD).statusCode());
             assertEquals(200, b.get("/api/v1/analitica/ping").statusCode());
             var token = b.csrf();
             assertEquals(403, b.request("POST", ruta(sharedProject), "{}", "application/json", Map.of()).statusCode());
             // 201 inicial lee el CSV real ya descubierto en el proyecto compartido.
             assertEquals(201, b.postJson(ruta(sharedProject), valida(sharedAsset), token).statusCode());
             assertEquals(403, b.postJson(ruta(UUID.randomUUID()), "{}", token).statusCode());
+            // Revoca la asignación dedicada: no se reactiva.
             jdbc.sql("UPDATE autorizacion.asignacion_rol SET status='inactive', revoked_at=now() WHERE id=:id")
-                .param("id", analistaAssignment).update();
+                .param("id", assignment).update();
             assertEquals(403, b.postJson(ruta(sharedProject), "{}", token).statusCode());
         }
-        // Restaurar asignación para no afectar a otros tests.
-        jdbc.sql("UPDATE autorizacion.asignacion_rol SET status='active', revoked_at=null WHERE id=:id")
-            .param("id", analistaAssignment).update();
     }
 
     @Test void rolCatalogoNoEvaluaKpisNiSeAbrenRutasVecinas() throws Exception {
@@ -257,16 +292,46 @@ class M4HttpPostgresTests {
     }
 
     @Test void proyectoArchivadoNoPermiteEvaluacionM4() throws Exception {
+        // Proyecto aislado propio: no toca sharedProject.
+        Isolated iso = proyectoAisladoConAnalistaTC13();
         try (var b = new Browser()) {
-            assertEquals(200, b.login(analistaEmail, PASSWORD).statusCode());
+            assertEquals(200, b.login(iso.analistaEmail(), PASSWORD).statusCode());
             var token = b.csrf();
-            // 201 inicial lee el CSV real ya descubierto en el proyecto compartido.
-            assertEquals(201, b.postJson(ruta(sharedProject), valida(sharedAsset), token).statusCode());
-            jdbc.sql("UPDATE contexto.proyecto SET status='archived' WHERE id=:id").param("id", sharedProject).update();
-            assertEquals(403, b.postJson(ruta(sharedProject), "{}", token).statusCode());
+            // 201 inicial en el proyecto aislado.
+            assertEquals(201, b.postJson(ruta(iso.project()), valida(iso.asset()), token).statusCode());
+            jdbc.sql("UPDATE contexto.proyecto SET status='archived' WHERE id=:id").param("id", iso.project()).update();
+            assertEquals(403, b.postJson(ruta(iso.project()), "{}", token).statusCode());
         }
-        // Restaurar proyecto para no afectar a otros tests.
-        jdbc.sql("UPDATE contexto.proyecto SET status='active' WHERE id=:id").param("id", sharedProject).update();
+    }
+
+    @Test void analistaSinConcesionTc13Recibe403() throws Exception {
+        // ANALISTA_NEGOCIO en sharedProject SIN concesiones de contenido sobre sharedAsset.
+        String dedicEmail = UUID.randomUUID() + "@example.test";
+        UUID dedicUser = UUID.randomUUID();
+        jdbc.sql("INSERT INTO identidad.usuario(id, email, display_name) VALUES(:id, :email, 'Integracion M4')")
+            .param("id", dedicUser).param("email", dedicEmail).update();
+        jdbc.sql("INSERT INTO identidad.credencial_local(user_id, password_hash) VALUES(:id, :hash)")
+            .param("id", dedicUser).param("hash", encoder.encode(PASSWORD)).update();
+        UUID om = UUID.randomUUID(), pm = UUID.randomUUID(), assignment = UUID.randomUUID();
+        jdbc.sql("INSERT INTO contexto.membresia_organizacion(id, user_id, organization_id, assigned_by) VALUES(:id, :user, :org, :user)")
+            .param("id", om).param("user", dedicUser).param("org", sharedOrg).param("user", dedicUser).update();
+        jdbc.sql("INSERT INTO contexto.membresia_proyecto(id, organization_membership_id, user_id, organization_id, project_id, assigned_by) VALUES(:id, :om, :user, :org, :project, :user)")
+            .param("id", pm).param("om", om).param("user", dedicUser).param("org", sharedOrg).param("project", sharedProject)
+            .param("user", dedicUser).update();
+        jdbc.sql("""
+            INSERT INTO autorizacion.asignacion_rol(id, user_id, role_id, scope_type, project_membership_id, project_id, assigned_by)
+            SELECT :id, :user, id, 'PROJECT', :member, :project, :user FROM autorizacion.rol WHERE code=:role
+            """).param("id", assignment).param("user", dedicUser).param("member", pm).param("project", sharedProject)
+            .param("role", "ANALISTA_NEGOCIO").update();
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id, role_assignment_id, project_id, resource_scope) VALUES(:id, :assignment, :project, 'PROJECT')")
+            .param("id", UUID.randomUUID()).param("assignment", assignment).param("project", sharedProject).update();
+
+        try (var b = new Browser()) {
+            assertEquals(200, b.login(dedicEmail, PASSWORD).statusCode());
+            var token = b.csrf();
+            // Sin concesiones de contenido sobre sharedAsset: 403.
+            assertEquals(403, b.postJson(ruta(sharedProject), valida(sharedAsset), token).statusCode());
+        }
     }
 
     @Test void activoInexistenteDevuelve404SinRevelarExistencia() throws Exception {
@@ -300,6 +365,103 @@ class M4HttpPostgresTests {
             assertEquals(new java.math.BigDecimal("42.13"),
                 new java.math.BigDecimal(ticket.get("value").toString()));
         }
+    }
+
+    // ---------- creación de un proyecto aislado con analista y concesión TC13 ----------
+
+    private Isolated proyectoAisladoConAnalistaTC13() throws Exception {
+        UUID org = UUID.randomUUID(), project = UUID.randomUUID();
+        UUID gestorUser = UUID.randomUUID(), adminUser = UUID.randomUUID(), analistaUser = UUID.randomUUID();
+        String gestorEmail = gestorUser + "@example.test";
+        String adminEmailIso = adminUser + "@example.test";
+        String analistaEmail = analistaUser + "@example.test";
+        for (Map.Entry<UUID, String> cuenta : List.of(
+                Map.entry(gestorUser, gestorEmail), Map.entry(adminUser, adminEmailIso),
+                Map.entry(analistaUser, analistaEmail))) {
+            jdbc.sql("INSERT INTO identidad.usuario(id, email, display_name) VALUES(:id, :email, 'Integracion M4')")
+                .param("id", cuenta.getKey()).param("email", cuenta.getValue()).update();
+            jdbc.sql("INSERT INTO identidad.credencial_local(user_id, password_hash) VALUES(:id, :hash)")
+                .param("id", cuenta.getKey()).param("hash", encoder.encode(PASSWORD)).update();
+        }
+
+        jdbc.sql("INSERT INTO contexto.organizacion(id, name) VALUES(:id, 'M4 Aislado')").param("id", org).update();
+        jdbc.sql("INSERT INTO contexto.proyecto(id, organization_id, name) VALUES(:id, :org, 'M4 Aislado')")
+            .param("id", project).param("org", org).update();
+
+        UUID omGestor = UUID.randomUUID(), omAnalista = UUID.randomUUID(), omAdmin = UUID.randomUUID();
+        jdbc.sql("INSERT INTO contexto.membresia_organizacion(id, user_id, organization_id, assigned_by) VALUES(:id, :user, :org, :user)")
+            .param("id", omGestor).param("user", gestorUser).param("org", org).param("user", gestorUser).update();
+        jdbc.sql("INSERT INTO contexto.membresia_organizacion(id, user_id, organization_id, assigned_by) VALUES(:id, :user, :org, :user)")
+            .param("id", omAnalista).param("user", analistaUser).param("org", org).param("user", analistaUser).update();
+        jdbc.sql("INSERT INTO contexto.membresia_organizacion(id, user_id, organization_id, assigned_by) VALUES(:id, :user, :org, :user)")
+            .param("id", omAdmin).param("user", adminUser).param("org", org).param("user", adminUser).update();
+
+        UUID pmGestor = UUID.randomUUID(), pmAnalista = UUID.randomUUID();
+        jdbc.sql("""
+            INSERT INTO contexto.membresia_proyecto(id, organization_membership_id, user_id, organization_id, project_id, assigned_by)
+            VALUES(:id, :om, :user, :org, :project, :user)
+            """).param("id", pmGestor).param("om", omGestor).param("user", gestorUser).param("org", org)
+            .param("project", project).param("user", gestorUser).update();
+        jdbc.sql("""
+            INSERT INTO contexto.membresia_proyecto(id, organization_membership_id, user_id, organization_id, project_id, assigned_by)
+            VALUES(:id, :om, :user, :org, :project, :user)
+            """).param("id", pmAnalista).param("om", omAnalista).param("user", analistaUser).param("org", org)
+            .param("project", project).param("user", analistaUser).update();
+
+        UUID asgGestor = UUID.randomUUID(), asgAnalista = UUID.randomUUID();
+        jdbc.sql("""
+            INSERT INTO autorizacion.asignacion_rol(id, user_id, role_id, scope_type, project_membership_id, project_id, assigned_by)
+            SELECT :id, :user, id, 'PROJECT', :member, :project, :user FROM autorizacion.rol WHERE code=:role
+            """).param("id", asgGestor).param("user", gestorUser).param("member", pmGestor).param("project", project)
+            .param("role", "GESTOR_CATALOGO").update();
+        jdbc.sql("""
+            INSERT INTO autorizacion.asignacion_rol(id, user_id, role_id, scope_type, project_membership_id, project_id, assigned_by)
+            SELECT :id, :user, id, 'PROJECT', :member, :project, :user FROM autorizacion.rol WHERE code=:role
+            """).param("id", asgAnalista).param("user", analistaUser).param("member", pmAnalista).param("project", project)
+            .param("role", "ANALISTA_NEGOCIO").update();
+
+        // ADMIN_SISTEMA necesita asignación PLATFORM para poder conceder TC13 sobre activos.
+        jdbc.sql("""
+            INSERT INTO autorizacion.asignacion_rol(id, user_id, role_id, scope_type, assigned_by)
+            SELECT :id, :user, id, 'PLATFORM', :user FROM autorizacion.rol WHERE code='ADMIN_SISTEMA'
+            """).param("id", UUID.randomUUID()).param("user", adminUser).param("user", adminUser).update();
+
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id, role_assignment_id, project_id, resource_scope) VALUES(:id, :assignment, :project, 'PROJECT')")
+            .param("id", UUID.randomUUID()).param("assignment", asgGestor).param("project", project).update();
+        jdbc.sql("INSERT INTO autorizacion.alcance_asignacion(id, role_assignment_id, project_id, resource_scope) VALUES(:id, :assignment, :project, 'PROJECT')")
+            .param("id", UUID.randomUUID()).param("assignment", asgAnalista).param("project", project).update();
+
+        // Gestor sube CSV, crea fuente, activa y descubre -> asset.
+        UUID asset;
+        try (var b = new Browser()) {
+            assertEquals(200, b.login(gestorEmail, PASSWORD).statusCode());
+            UUID fileId = upload(b, project, CSV_TRES_PEDIDOS);
+            UUID sourceId = source(b, project, fileId);
+            enable(b, project, sourceId);
+            var t = b.csrf();
+            var r = b.request("POST", sources(project) + "/" + sourceId + "/csv-discoveries",
+                "{\"expected_revision\":" + 1 + "}", "application/json",
+                Map.of((String) t.get("header_name"), (String) t.get("token")));
+            assertEquals(201, r.statusCode(), r.body());
+            asset = UUID.fromString((String) data(r).get("asset_id"));
+        }
+
+        // Admin concede tc13.reads.create + tc13.content.read sobre el asset a la asignación del analista.
+        try (var admin = new Browser()) {
+            assertEquals(200, admin.login(adminEmailIso, PASSWORD).statusCode());
+            var t = admin.csrf();
+            var body = json.writeValueAsString(Map.of(
+                "assignment_id", asgAnalista,
+                "resource_scope", "ASSET",
+                "resource_id", asset,
+                "permissions", List.of("tc13.reads.create", "tc13.content.read"),
+                "reason", "Concesión TC13 proyecto aislado"));
+            var r = admin.request("POST", grants(org, project), body, "application/json",
+                Map.of((String) t.get("header_name"), (String) t.get("token")));
+            assertEquals(201, r.statusCode(), r.body());
+        }
+
+        return new Isolated(org, project, asset, analistaEmail);
     }
 
     // ---------- patrón real de subida/discover/lectura de CSV (M1) para fixtures independientes ----------
@@ -367,6 +529,9 @@ class M4HttpPostgresTests {
     }
 
     private record Fixture(String email, UUID org, UUID project, UUID assignment, UUID asset) {
+    }
+
+    private record Isolated(UUID org, UUID project, UUID asset, String analistaEmail) {
     }
 
     private Browser sesion(Fixture f) throws Exception {
