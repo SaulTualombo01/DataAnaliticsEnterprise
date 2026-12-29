@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react';
 import type { Gateway, Profile } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
-import { modules, CalidadView } from '../modules/registry';
+import { modules, CalidadView, AnaliticaPlataformaView } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
 import { Sources } from '../modules/catalogo/Sources';
@@ -70,6 +70,7 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
        view==='calidad'?data.selected?<Suspense fallback={<section className="notice" role="status">Cargando Calidad…</section>}><CalidadView key={profile.id+':'+data.selected.project_id} project={data.selected.project_id} gateway={gateway} permissions={data.grants.filter(grant=>grant.scopes.some(scope=>scope.resource_scope==='PROJECT')).map(grant=>grant.permission)} onExpired={expired}/></Suspense>:<Empty title="Selecciona un proyecto para evaluar su calidad"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} grants={data.grants} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
        view==='gobierno'?<Suspense fallback={<section className="notice" role="status"><p>Cargando gobierno…</p></section>}><GobiernoPlataforma proyecto={data.selected?.project_id??null} permisos={data.grants.map(g=>g.permission)} usuario={profile.id} expirada={expired} elegirProyecto={()=>setView('contexts')}/></Suspense>:
+       view==='analitica'?data.selected?<Suspense fallback={<section className="notice" role="status"><p>Cargando analítica…</p></section>}><AnaliticaPlataformaView proyecto={data.selected} permisos={data.grants.map(g=>g.permission)}/></Suspense>:<Empty title="Selecciona un proyecto"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module?.label.toLowerCase()}.</p><button className="secondary" onClick={()=>setView('contexts')}>Volver a mis proyectos</button></section>}
     </>}</Load>
     {view==='administration'&&adminData?<div className="retained-view" hidden={!ready}><Administration initial={adminData.access} refreshKey={epoch} api={api} expired={expired} notify={setNotice}/></div>:null}

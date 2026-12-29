@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:tic:m4:analitica-http:0.2.0",
-  "title": "M4 Analítica — esquemas HTTP (candidato 0.2.0)",
-  "description": "Esquemas de petición y respuesta de M4. Las respuestas de éxito usan la envoltura {data, meta} del tronco común y los errores application/problem+json. Datos de ejemplo sintéticos.",
+  "$id": "urn:tic:m4:analitica-http:0.3.0",
+  "title": "M4 Analítica — esquemas HTTP (candidato 0.3.0)",
+  "description": "Esquemas de petición y respuesta de M4. Las respuestas de éxito usan la envoltura {data, meta} del tronco común y los errores application/problem+json. Datos de ejemplo sintéticos en analitica.examples.json.",
   "$defs": {
     "Uuid": {
       "type": "string",
@@ -47,11 +47,23 @@
     },
     "ExecutionState": {
       "type": "string",
-      "description": "completed: lectura completa; partial: lectura incompleta, no es evaluación final; empty: sin filas.",
+      "description": "completed: lectura completa; partial: lectura incompleta, no es evaluación final (sin valor numérico); empty: sin filas.",
       "enum": [
         "completed",
         "partial",
         "empty"
+      ]
+    },
+    "NotEvaluableReason": {
+      "type": "string",
+      "enum": [
+        "PARTIAL_INPUT",
+        "EMPTY_INPUT",
+        "NO_ROWS_IN_WINDOW",
+        "DUPLICATE_KEY",
+        "ANOMALOUS_ROWS_EXCEED_TOLERANCE",
+        "MISSING_REQUIRED_FIELDS",
+        "KPI_NOT_IMPLEMENTED"
       ]
     },
     "Scope": {
@@ -75,6 +87,35 @@
             "null"
           ],
           "description": "Motivo cuando complete es false."
+        },
+        "rows_excluded": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Filas válidas excluidas por anomalías (NULL/MISSING/PARSE_ERROR/duplicados/…)."
+        },
+        "exclusion_reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Motivos de exclusión. Vacía cuando rows_excluded es 0."
+        },
+        "expected_rows": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Filas esperadas según el recibo TC13. Nunca se presenta como KPI ni calidad."
+        },
+        "coverage_ratio": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Ratio de cobertura del recibo. Nunca se presenta como KPI ni calidad."
         }
       }
     },
@@ -127,7 +168,8 @@
         "category",
         "value",
         "unit",
-        "status"
+        "status",
+        "not_evaluable_reason"
       ],
       "properties": {
         "kpi_code": {
@@ -159,6 +201,17 @@
             "number",
             "null"
           ]
+        },
+        "not_evaluable_reason": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/NotEvaluableReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Motivo cuando status es not_evaluable; null cuando status es ok/warning/critical."
         }
       }
     },
@@ -168,6 +221,8 @@
       "required": [
         "evaluation_id",
         "read_id",
+        "source_id",
+        "metadata_version_id",
         "asset_id",
         "execution_state",
         "scope",
@@ -185,6 +240,22 @@
           ],
           "format": "uuid",
           "description": "Recibo de la lectura TC13 de la que provienen los valores. null mientras TC13 no esté integrado y los valores sean sintéticos."
+        },
+        "source_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Identificador de la fuente de datos del activo (catalogo.fuente). null mientras TC13 no esté integrado."
+        },
+        "metadata_version_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "description": "Versión de metadatos del activo usada en la lectura. null mientras TC13 no esté integrado."
         },
         "asset_id": {
           "$ref": "#/$defs/Uuid"

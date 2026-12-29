@@ -12,13 +12,19 @@ public record KpiResult(
         String unit,
         KpiStatus status,
         BigDecimal thresholdWarning,
-        BigDecimal thresholdCritical) {
+        BigDecimal thresholdCritical,
+        NotEvaluableReason notEvaluableReason) {
 
     public static KpiResult sinUmbrales(KpiCode code, BigDecimal value, KpiStatus status) {
-        return new KpiResult(code, code.category(), value, code.unit(), status, null, null);
+        return new KpiResult(code, code.category(), value, code.unit(), status, null, null, null);
     }
 
     public static KpiResult noEvaluable(KpiCode code) {
         return sinUmbrales(code, null, KpiStatus.NOT_EVALUABLE);
+    }
+
+    public static KpiResult noEvaluable(KpiCode code, NotEvaluableReason reason) {
+        return new KpiResult(code, code.category(), null, code.unit(), KpiStatus.NOT_EVALUABLE,
+                null, null, reason);
     }
 }

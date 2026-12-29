@@ -106,6 +106,17 @@ Notas del modelo:
 - `dashboard_widgets` es una tabla auxiliar necesaria para la relación N:M entre dashboards y KPIs; no es una de las cuatro tablas principales.
 - `report_jobs.artifact_ref` apunta al artefacto generado; el almacenamiento del archivo está por definir (ver §6).
 
+## 3.1. Persistencia de evaluaciones de KPI (reserva V69)
+
+La persistencia de evaluaciones KPI se reserva explícitamente para la migración `V69__analitica_persistencia_evaluaciones.sql` (ver ADR-M4-001). Reglas estructurales:
+
+- Esquema `analitica` con tablas `analitica.evaluacion_kpi` y `analitica.evaluacion_kpi_resultado`, **solo inserción** (histórico inmutable, sin `UPDATE` ni `DELETE` sobre filas existentes).
+- **CERO celdas de negocio:** el esquema `analitica` no almacena filas de esquemas transaccionales ajenos (`M1`, `M2`, `M3`); solo metadatos de evaluación y referencias lógicas (UUID).
+- FK a `lectura.recibo(read_id, project_id)` (inmutable por V9/V67) y FK a `catalogo.activo(id, source_id, project_id)`.
+- Triggers `BEFORE UPDATE OR DELETE` en ambas tablas que invocan `auditoria.rechazar_cambio_historico()`.
+- Índices por `(project_id, evaluated_at DESC)` y `(read_id)`.
+- Reservas de versión: `V64–V67` en `dev` (módulos M1–M3), `V68` reservada para TC-17 (cifrado de capturas), `V69` para la persistencia de evaluaciones KPI de M4, `outOfOrder = false`.
+
 ## 4. Flujo 1 — Evaluación de KPIs y procesamiento de metadatos
 
 ```mermaid
