@@ -1,0 +1,174 @@
+{
+  "version": "b3-oraculo-1",
+  "measured_at": "2026-12-18T15:00:00Z",
+  "lectura_tc13": {
+    "mode": "live",
+    "representation": "raw_cells_v1",
+    "complete": true,
+    "expected_rows": 20,
+    "notas": [
+      "row_number es el ordinal de la fila de datos (1..20) = línea del archivo − 1.",
+      "Las celdas vacías llegan como state=VALUE con raw_value \"\"; no como NULL.",
+      "edad se tipa como número solo si el texto es numérico; 'treinta' y '' quedan como texto y violan NUMBER_RANGE."
+    ]
+  },
+  "column_types": {
+    "edad": "NUMBER"
+  },
+  "rules": [
+    {
+      "rule_version_id": "00000000-0000-4000-8000-000000000001",
+      "kind": "REQUIRED",
+      "dimension": "COMPLETENESS",
+      "fields": [
+        "correo"
+      ],
+      "blank_is_missing": true,
+      "threshold": "95",
+      "minimum_coverage": "100"
+    },
+    {
+      "rule_version_id": "00000000-0000-4000-8000-000000000002",
+      "kind": "UNIQUE_KEY",
+      "dimension": "UNIQUENESS",
+      "fields": [
+        "id_cliente"
+      ],
+      "threshold": "100",
+      "minimum_coverage": "100"
+    },
+    {
+      "rule_version_id": "00000000-0000-4000-8000-000000000003",
+      "kind": "NUMBER_RANGE",
+      "dimension": "VALIDITY",
+      "fields": [
+        "edad"
+      ],
+      "minimum": "18",
+      "maximum": "99",
+      "threshold": "90",
+      "minimum_coverage": "100"
+    }
+  ],
+  "scenarios": {
+    "limpio": {
+      "file": "clientes_sinteticos_limpio.csv",
+      "sha256": "94fdcf3d7e7885e3e91489bf47642e79f88a5f9bf1afadb787fa3f4fa08c1733",
+      "quality_outcome": "PASS",
+      "results": [
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000001",
+          "candidate_units": 20,
+          "numerator": 20,
+          "denominator": 20,
+          "value": "100.00",
+          "coverage": "100.00",
+          "compliance_state": "PASS",
+          "findings": []
+        },
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000002",
+          "candidate_units": 20,
+          "numerator": 20,
+          "denominator": 20,
+          "value": "100.00",
+          "coverage": "100.00",
+          "compliance_state": "PASS",
+          "findings": []
+        },
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000003",
+          "candidate_units": 20,
+          "numerator": 20,
+          "denominator": 20,
+          "value": "100.00",
+          "coverage": "100.00",
+          "compliance_state": "PASS",
+          "findings": []
+        }
+      ]
+    },
+    "defectos": {
+      "file": "clientes_sinteticos_defectos.csv",
+      "sha256": "5b2d42588384aacdfa53a98149a0abb20010633d991d712af76fc039f70a24d4",
+      "quality_outcome": "FAIL",
+      "results": [
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000001",
+          "candidate_units": 20,
+          "numerator": 18,
+          "denominator": 20,
+          "value": "90.00",
+          "coverage": "100.00",
+          "compliance_state": "FAIL",
+          "findings": [
+            {
+              "tc13_row_number": 4,
+              "csv_line": 5,
+              "field": "correo",
+              "code": "MISSING_VALUE"
+            },
+            {
+              "tc13_row_number": 8,
+              "csv_line": 9,
+              "field": "correo",
+              "code": "MISSING_VALUE"
+            }
+          ]
+        },
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000002",
+          "candidate_units": 20,
+          "numerator": 18,
+          "denominator": 19,
+          "value": "94.74",
+          "coverage": "95.00",
+          "compliance_state": "PARTIAL_COVERAGE",
+          "findings": [
+            {
+              "tc13_row_number": 11,
+              "csv_line": 12,
+              "field": "id_cliente",
+              "code": "DUPLICATE_KEY"
+            },
+            {
+              "tc13_row_number": 14,
+              "csv_line": 15,
+              "field": "id_cliente",
+              "code": "NOT_EVALUABLE"
+            }
+          ]
+        },
+        {
+          "rule_version_id": "00000000-0000-4000-8000-000000000003",
+          "candidate_units": 20,
+          "numerator": 17,
+          "denominator": 20,
+          "value": "85.00",
+          "coverage": "100.00",
+          "compliance_state": "FAIL",
+          "findings": [
+            {
+              "tc13_row_number": 6,
+              "csv_line": 7,
+              "field": "edad",
+              "code": "RULE_VIOLATION"
+            },
+            {
+              "tc13_row_number": 17,
+              "csv_line": 18,
+              "field": "edad",
+              "code": "RULE_VIOLATION"
+            },
+            {
+              "tc13_row_number": 19,
+              "csv_line": 20,
+              "field": "edad",
+              "code": "RULE_VIOLATION"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -52,8 +52,9 @@ class ConciliacionPostgresTests {
         assertEquals(0,f.info().pending().length);assertEquals(0,f.migrate().migrationsExecuted);
         assertTrue(f.validateWithResult().validationSuccessful);
         assertEquals("true",consulta(db,"SELECT bool_and(success)::text FROM flyway_schema_history WHERE version='9'"));
-        assertEquals("67",f.info().current().getVersion().getVersion());
+        assertEquals("68",f.info().current().getVersion().getVersion());
         assertEquals("true",consulta(db,"SELECT bool_and(success)::text FROM flyway_schema_history WHERE version IN ('64','65','66','67')"));
+        assertEquals("2",consulta(db,"SELECT count(*) FROM information_schema.columns WHERE table_schema='m2' AND table_name='evaluations' AND column_name IN ('origin','read_id')"));
         assertEquals("5",consulta(db,"SELECT count(*) FROM autorizacion.permiso WHERE code LIKE 'tc13.%'"));
         assertEquals("0",consulta(db,"SELECT count(*) FROM autorizacion.rol_permiso rp JOIN autorizacion.permiso p ON p.id=rp.permission_id WHERE p.code LIKE 'tc13.%'"));
     }

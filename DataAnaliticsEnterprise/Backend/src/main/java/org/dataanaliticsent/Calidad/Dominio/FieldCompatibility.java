@@ -20,7 +20,7 @@ public final class FieldCompatibility {
     public static ColumnType effective(String field, Map<String, ?> types) {
         return ColumnType.valueOf(types.get(field) == null ? "TEXT" : types.get(field).toString());
     }
-    private static ColumnType namedType(String field) {
+    public static ColumnType semanticType(String field) {
         String normalized = name(field);
         if (normalized.matches(".*(?:^|_)(?:correo|email|e_mail|mail)(?:_|$).*")) return ColumnType.EMAIL;
         if (normalized.matches(".*(?:^|_)(?:fecha|date|timestamp|actualizado)(?:_|$).*") || normalized.matches("(?:created|updated)_at")) return ColumnType.DATE;
@@ -31,7 +31,7 @@ public final class FieldCompatibility {
         var result = new LinkedHashMap<String, ColumnType>();
         for (int column = 0; column < csv.headers().size(); column++) {
             String field = csv.headers().get(column);
-            ColumnType type = namedType(field);
+            ColumnType type = semanticType(field);
             if (type == ColumnType.TEXT) {
                 int populated = 0, numbers = 0, emails = 0, dates = 0;
                 boolean identifier = name(field).matches(".*(?:^|_)(?:id|codigo|code|cedula|telefono|phone|postal)(?:_|$).*");

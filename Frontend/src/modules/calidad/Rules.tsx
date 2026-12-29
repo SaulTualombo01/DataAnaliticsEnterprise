@@ -194,7 +194,7 @@ export function Rules({project, asset, canManage}: { project: string; asset: Ass
                   }}>
                 {!editing ? <label className="field-label flex flex-col gap-2">Nombre de la regla<Input name="name" required maxLength={160}/></label> : null}
                 <label className="field-label flex flex-col gap-2">Qué evaluar<Select value={kind}
-                                          onChange={e => {setKind(e.target.value as Kind);setSelectedFields([]);setRangeMinimum('');}}>{Object.entries(kinds).map(([key, value]) =>
+                                          onChange={e => {setKind(e.target.value as Kind);setSelectedFields([]);setRangeMinimum('');}}>{Object.entries(kinds).filter(([key]) => asset.source_kind !== 'TC13' || !['FOREIGN_KEY', 'REFERENCE_EQUALS'].includes(key)).map(([key, value]) =>
                     <option key={key} value={key}>{value[1]}</option>)}</Select></label>
                 <fieldset className="choices">
                     <legend>Campos {kind === 'FIELD_EQUALS' ? '(selecciona dos)' : maxFields(kind) === 1 ? '(selecciona uno)' : '(hasta 20)'}</legend>

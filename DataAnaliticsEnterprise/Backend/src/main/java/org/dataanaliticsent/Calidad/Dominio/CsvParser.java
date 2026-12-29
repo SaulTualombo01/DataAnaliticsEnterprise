@@ -19,21 +19,19 @@ public final class CsvParser {
             for (var record : records) {
                 Map<String, Object> row = new LinkedHashMap<>();
                 for (int i = 0; i < headers.size(); i++) {
-                    String raw = record.get(i);
-                    Object value = raw;
-                    // Solo convertir cuando el usuario declara NUMBER. Los errores permanecen para medir validez.
-                    if (types.getOrDefault(headers.get(i), ColumnType.TEXT) == ColumnType.NUMBER && raw.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?")) {
-                        try {
-                            value = new BigDecimal(raw);
-                        } catch (NumberFormatException ignored) {
-                        }
-                    }
-                    row.put(headers.get(i), value);
+                    row.put(headers.get(i), typedValue(record.get(i), types.getOrDefault(headers.get(i), ColumnType.TEXT)));
                 }
                 rows.add(row);
             }
             return new QualityEngine.Input(rows, new LinkedHashSet<>(headers), true, Map.of(), lineNumbers);
         }
+    }
+
+    public static Object typedValue(String raw, ColumnType type) {
+        if (type == ColumnType.NUMBER && raw.matches("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?")) {
+            try { return new BigDecimal(raw); } catch (NumberFormatException ignored) { }
+        }
+        return raw;
     }
 
     public Parsed parse(byte[] bytes, String separator, int maxRows, long maxBytes) {

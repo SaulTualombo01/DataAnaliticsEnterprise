@@ -61,11 +61,17 @@ public class QualityIncidentsService {
     @Transactional
     public Map<String, Object> evidence(UUID actor, UUID project, UUID id) {
         csv.authorize(actor, project, "m2.evidence.read"); var incident = require(project, id);
-        UUID asset = (UUID) incident.get("asset_id"); var source = csv.require(project, asset);
-        store.audit(project, actor, "evidence.read", id, clock.instant());
-        if (!csv.available(source)) return Map.of("available", false, "reason", "El CSV original ha caducado; se conserva el resultado histórico.");
+        UUID asset = (UUID) incident.get("asset_id");
         var evaluation = store.find(QualityStore.Table.EVALUATIONS, project, (UUID) incident.get("evaluation_id"));
         if (evaluation == null) throw QualityProblem.missing();
+        if (evaluation.get("origin") != null) {
+            store.audit(project, actor, "evidence.unavailable", id, clock.instant());
+            return Map.of("available", false, "reason", "La lectura TC13 fue live. No se conserva evidencia; el recibo y los resultados siguen disponibles.",
+                    "read_id", evaluation.get("read_id"), "row_reference_kind", "TC13_ROW_NUMBER");
+        }
+        var source = csv.require(project, asset);
+        store.audit(project, actor, "evidence.read", id, clock.instant());
+        if (!csv.available(source)) return Map.of("available", false, "reason", "El CSV original ha caducado; se conserva el resultado histórico.");
         var profiles = store.object(evaluation.get("input_profiles"));
         var input = csv.input(project, asset, profiles.containsKey(asset.toString()) ? store.object(profiles.get(asset.toString())) : store.object(source.get("column_types")));
         int index = input.sourceRowNumbers().indexOf(((Number) incident.get("row_number")).longValue());

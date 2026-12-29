@@ -67,7 +67,7 @@ export function Incidents({project, assets, initialAssetId, evaluationId, clearF
                 <tbody>{rows.map(i => <tr key={i.id}>
                     <td data-label="Activo">{names.get(i.asset_id) ?? i.asset_id}<small className="dimension-label">Evaluación {i.evaluation_id.slice(0, 8)} · {date(i.created_at)}</small></td>
                     <td data-label="Regla">{i.rule_name ?? 'Regla de calidad'}<small className="dimension-label">{i.dimension ? label(i.dimension) : ''}</small></td>
-                    <td data-label="Campo" className="field-name"><code>{i.field_name}</code></td><td data-label="Fila" className="row-reference">{i.record_reference}</td>
+                    <td data-label="Campo" className="field-name"><code>{i.field_name}</code></td><td data-label="Fila" className="row-reference">{i.record_reference}<small className="dimension-label">{assets.find(asset => asset.id === i.asset_id)?.source_kind === 'TC13' ? 'Fila TC13' : 'Línea CSV'}</small></td>
                     <td data-label="Detección">{i.problem_code === 'MISSING_VALUE' ? 'Valor faltante' : i.problem_code === 'DUPLICATE_KEY' ? 'Clave duplicada' : i.problem_code === 'NOT_EVALUABLE' ? 'No evaluable' : 'Incumplimiento de regla'}</td>
                     <td data-label="Gravedad"><Status value={i.severity}/></td><td data-label="Estado"><Status value={i.status}/></td>
                     <td data-label="Acción"><div className="incident-actions"><Button onClick={() => setSelected(i)}>Seguimiento</Button>

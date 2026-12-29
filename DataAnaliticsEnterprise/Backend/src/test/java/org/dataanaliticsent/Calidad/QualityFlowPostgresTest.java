@@ -349,6 +349,118 @@ class QualityFlowPostgresTest {
         return asset;
     }
 
+    @Test void b3RealConLecturasPermisosIncidenciasYRetencionDelRecibo() throws Exception {
+        var context = context(); var analyst = account(context, "ANALISTA_CALIDAD"); var owner = account(context, "GESTOR_CATALOGO"); var admin = platformAdmin(context);
+        try (var metadata = new MetadataPermissions(); var browser = new Browser(analyst); var catalog = new Browser(owner); var root = new Browser(admin)) {
+            String base = base(context);
+            for (boolean defects : List.of(false, true)) {
+                var asset = catalogDataset(catalog, context, B3Fixture.csv(defects));
+                var ruleList = b3Rules(browser, base, asset);
+                var command = liveCommand(asset, ruleList);
+                // El rol de Calidad y el acceso M1 no sustituyen una concesión de contenido TC13.
+                var denied = browser.write("POST", base + "/quality-evaluations", json.writeValueAsString(command), Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+                assertEquals(403, denied.statusCode(), denied.body());
+                String grants = "/api/v1/organizations/" + context.org() + "/projects/" + context.project() + "/content-grants";
+                var granted = root.write("POST", grants, json.writeValueAsString(Map.of("assignment_id", analyst.assignment(), "resource_scope", "ASSET", "resource_id", asset.get("id"),
+                        "permissions", List.of("tc13.reads.create", "tc13.content.read", "tc13.reads.receipts.read"), "reason", "Prueba conjunta B3 M2")), Map.of());
+                assertEquals(201, granted.statusCode(), granted.body());
+                UUID key = UUID.randomUUID();
+                var response = browser.write("POST", base + "/quality-evaluations", json.writeValueAsString(command), Map.of("Idempotency-Key", key.toString()));
+                assertEquals(202, response.statusCode(), response.body()); var evaluation = data(response);
+                assertEquals("COMPLETED", evaluation.get("state")); assertEquals(defects ? "FAIL" : "PASS", evaluation.get("quality_outcome"));
+                assertEquals("TC13_ROW_NUMBER", evaluation.get("row_reference_kind")); assertNotNull(evaluation.get("read_id"));
+                var receipt = browser.get(base + "/reads/" + evaluation.get("read_id")); assertEquals(200, receipt.statusCode(), receipt.body());
+                assertEquals(evaluation.get("read_id"), data(receipt).get("read_id"));
+                var replay = browser.write("POST", base + "/quality-evaluations", json.writeValueAsString(command), Map.of("Idempotency-Key", key.toString()));
+                assertEquals(202, replay.statusCode(), replay.body()); assertEquals(evaluation.get("id"), data(replay).get("id"));
+                assertEquals(1L, jdbc.sql("SELECT count(*) FROM lectura.recibo WHERE project_id=:p AND asset_id=:a").param("p", context.project()).param("a", UUID.fromString(asset.get("id").toString())).query(Long.class).single());
+                var report = data(browser.get(base + "/quality-evaluations/" + evaluation.get("id") + "/results"));
+                var results = list(report.get("results")); assertEquals(3, results.size());
+                assertEquals(0, new java.math.BigDecimal(defects ? "90" : "100").compareTo(new java.math.BigDecimal(results.getFirst().get("metric_value").toString())));
+                assertEquals(defects ? "PARTIAL_COVERAGE" : "PASS", results.get(1).get("compliance_state"));
+                var findingsResponse = browser.get(base + "/quality-incidents?evaluation_id=" + evaluation.get("id"));
+                assertEquals(200, findingsResponse.statusCode(), findingsResponse.body()); var findings = list(body(findingsResponse).get("data"));
+                assertEquals(defects ? 7 : 0, findings.size()); assertFalse(findingsResponse.body().contains("cliente1@example.com"));
+                if (defects) {
+                    assertTrue(findings.stream().anyMatch(f -> "4".equals(f.get("record_reference")) && "MISSING_VALUE".equals(f.get("problem_code"))));
+                    var evidence = browser.get(base + "/quality-incidents/" + findings.getFirst().get("id") + "/evidence");
+                    assertEquals(200, evidence.statusCode()); assertEquals(false, data(evidence).get("available")); assertEquals(evaluation.get("read_id"), data(evidence).get("read_id"));
+                }
+                var partial = new LinkedHashMap<>(command); partial.put("max_rows", 10);
+                var partialResponse = browser.write("POST", base + "/quality-evaluations", json.writeValueAsString(partial), Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+                assertEquals(422, partialResponse.statusCode(), partialResponse.body()); assertTrue(partialResponse.body().contains("INPUT_PARTIAL"));
+                assertEquals(0L, jdbc.sql("SELECT count(*) FROM m2.incidents i JOIN m2.evaluations e ON e.id=i.evaluation_id AND e.project_id=i.project_id WHERE e.project_id=:p AND e.failure_code='INPUT_PARTIAL'").param("p", context.project()).query(Long.class).single());
+                var overview = browser.get(base + "/assets/" + asset.get("id") + "/quality-overview"); assertEquals(200, overview.statusCode(), overview.body());
+                assertEquals(3, object(data(overview).get("dimension_evaluations")).size());
+                var removed = browser.write("DELETE", base + "/quality-evaluations/" + evaluation.get("id"), null, Map.of("If-Match", "\"" + evaluation.get("revision") + "\""));
+                assertEquals(204, removed.statusCode(), removed.body()); assertEquals(200, browser.get(base + "/reads/" + evaluation.get("read_id")).statusCode());
+                var revocation = root.write("POST", grants + "/" + list(body(granted).get("data")).getFirst().get("id") + "/revocations", "{\"reason\":\"Fin de concesion B3\"}", Map.of());
+                assertEquals(204, revocation.statusCode(), revocation.body());
+                assertEquals(403, browser.write("POST", base + "/quality-evaluations", json.writeValueAsString(command), Map.of("Idempotency-Key", UUID.randomUUID().toString())).statusCode());
+            }
+            assertEquals(0L, jdbc.sql("SELECT count(*) FROM m2.csv_inputs WHERE project_id=:p").param("p", context.project()).query(Long.class).single());
+        }
+    }
+
+    /** Simula la delegacion de metadatos pendiente de acuerdo con M1, solo en esta prueba aislada. */
+    private class MetadataPermissions implements AutoCloseable {
+        private final List<UUID> inserted;
+        MetadataPermissions() {
+            inserted = jdbc.sql("""
+                    INSERT INTO autorizacion.rol_permiso(role_id,permission_id)
+                    SELECT r.id,p.id FROM autorizacion.rol r CROSS JOIN autorizacion.permiso p
+                    WHERE r.code='ANALISTA_CALIDAD' AND p.code IN ('m1.assets.read','m1.dictionary.read')
+                    ON CONFLICT DO NOTHING RETURNING permission_id
+                    """).query(UUID.class).list();
+        }
+        public void close() {
+            for (UUID permission : inserted) jdbc.sql("DELETE FROM autorizacion.rol_permiso WHERE role_id=(SELECT id FROM autorizacion.rol WHERE code='ANALISTA_CALIDAD') AND permission_id=:id").param("id", permission).update();
+        }
+    }
+
+    @Test void calidadNoAmpliaLaMatrizDeM1YExplicaLaDependenciaDeMetadatos() throws Exception {
+        var context = context(); var analyst = account(context, "ANALISTA_CALIDAD"); var owner = account(context, "GESTOR_CATALOGO");
+        try (var catalog = new Browser(owner); var browser = new Browser(analyst)) {
+            var asset = catalogDataset(catalog, context, B3Fixture.csv(false));
+            var response = browser.get(base(context) + "/assets/" + asset.get("id") + "/input");
+            assertEquals(403, response.statusCode(), response.body()); assertTrue(response.body().contains("CATALOG_METADATA_ACCESS_REQUIRED"));
+            assertEquals(0L, jdbc.sql("SELECT count(*) FROM lectura.recibo WHERE project_id=:p").param("p", context.project()).query(Long.class).single());
+        }
+    }
+
+    private Account platformAdmin(Context context) {
+        var admin = account(context, "ADMIN_SISTEMA");
+        jdbc.sql("INSERT INTO autorizacion.asignacion_rol(id,user_id,role_id,scope_type,assigned_by) SELECT :id,:u,id,'PLATFORM',:u FROM autorizacion.rol WHERE code='ADMIN_SISTEMA'").param("id", UUID.randomUUID()).param("u", admin.user()).update();
+        return admin;
+    }
+    private Map<String, Object> catalogDataset(Browser browser, Context context, String content) throws Exception {
+        String base = base(context);
+        var uploaded = browser.write("POST", base + "/csv-files", content, Map.of("Content-Type", "text/csv; charset=utf-8")); assertEquals(201, uploaded.statusCode(), uploaded.body());
+        var registered = browser.write("POST", base + "/sources", json.writeValueAsString(Map.of("name", "B3 derivado", "type", "csv", "reason", "Prueba M2", "configuration", Map.of("file_ref", data(uploaded).get("id"), "encoding", "utf-8", "delimiter", ","))), Map.of());
+        assertEquals(201, registered.statusCode(), registered.body()); String source = data(registered).get("id").toString();
+        var activated = browser.write("POST", base + "/sources/" + source + "/activations", "{\"expected_revision\":0,\"reason\":\"Prueba B3\"}", Map.of()); assertEquals(200, activated.statusCode(), activated.body());
+        var discovered = browser.write("POST", base + "/sources/" + source + "/csv-discoveries", "{\"expected_revision\":1}", Map.of()); assertEquals(201, discovered.statusCode(), discovered.body());
+        return Map.of("id", data(discovered).get("asset_id"), "metadata_version_id", data(discovered).get("metadata_version_id"));
+    }
+    private List<Map<String, Object>> b3Rules(Browser browser, String base, Map<String, Object> asset) throws Exception {
+        var result = new java.util.ArrayList<Map<String, Object>>();
+        try (var stream = getClass().getResourceAsStream("/calidad/oraculo_b3.json")) {
+            var oracle = json.readValue(stream, new TypeReference<Map<String, Object>>() { });
+            for (var entry : list(oracle.get("rules"))) {
+                var definition = new LinkedHashMap<String, Object>(); definition.put("kind", entry.get("kind")); definition.put("fields", entry.get("fields"));
+                for (String field : List.of("blank_is_missing", "minimum", "maximum")) if (entry.containsKey(field)) definition.put(field, entry.get(field));
+                var version = Map.of("dimension", entry.get("dimension"), "definition", definition, "threshold", entry.get("threshold"), "minimum_coverage", entry.get("minimum_coverage"), "critical", false);
+                var response = browser.write("POST", base + "/quality-rules", json.writeValueAsString(Map.of("asset_id", asset.get("id"), "name", "B3 " + entry.get("kind"), "version", version)), Map.of());
+                assertEquals(201, response.statusCode(), response.body()); result.add(data(response));
+            }
+        }
+        return result;
+    }
+    private Map<String, Object> liveCommand(Map<String, Object> asset, List<Map<String, Object>> rules) {
+        var versions = new LinkedHashMap<String, Object>(); rules.forEach(rule -> versions.put(rule.get("id").toString(), object(rule.get("current_version")).get("id")));
+        return Map.of("input_kind", "TC13_LIVE", "asset_id", asset.get("id"), "metadata_version_id", asset.get("metadata_version_id"), "rule_ids", rules.stream().map(rule -> rule.get("id")).toList(), "expected_rule_versions", versions);
+    }
+
     private Context context() {
         UUID org = UUID.randomUUID(), project = UUID.randomUUID();
         jdbc.sql("INSERT INTO contexto.organizacion(id,name) VALUES(:id,'Empresa QA M2')").param("id", org).update();
