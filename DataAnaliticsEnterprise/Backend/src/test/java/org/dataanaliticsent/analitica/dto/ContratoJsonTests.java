@@ -10,6 +10,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,23 +24,53 @@ class ContratoJsonTests {
     @Test
     void laRespuestaUsaLosNombresDelContrato() {
         KpiEvaluateResponse respuesta = new KpiEvaluateResponse(
-                UUID.randomUUID(), null, UUID.fromString(ASSET_ID), ExecutionState.COMPLETED,
-                new Scope(true, 7, null), OffsetDateTime.parse("2026-11-16T12:00:00Z"),
+                UUID.randomUUID(), UUID.randomUUID(), UUID.fromString(ASSET_ID),
+                UUID.randomUUID(), UUID.fromString(ASSET_ID), ExecutionState.COMPLETED,
+                new Scope(true, 7L, null, 0L, List.of(), null, null),
+                OffsetDateTime.parse("2026-11-16T12:00:00Z"),
                 List.of(KpiResult.sinUmbrales(KpiCode.TICKET_PROMEDIO, new BigDecimal("45.06"), KpiStatus.OK)));
 
         JsonNode nodo = json.readTree(json.writeValueAsString(respuesta));
 
         assertTrue(nodo.has("evaluation_id"));
-        assertTrue(nodo.get("read_id").isNull());
+        assertTrue(nodo.get("read_id").isTextual());
+        assertTrue(nodo.get("source_id").isTextual());
+        assertTrue(nodo.get("metadata_version_id").isTextual());
         assertEquals(ASSET_ID, nodo.get("asset_id").asString());
         assertEquals("completed", nodo.get("execution_state").asString());
-        assertEquals(7, nodo.get("scope").get("rows_evaluated").asInt());
+        JsonNode scope = nodo.get("scope");
+        assertTrue(scope.get("complete").asBoolean());
+        assertEquals(7, scope.get("rows_evaluated").asInt());
+        assertEquals(0, scope.get("rows_excluded").asInt());
+        assertTrue(scope.get("exclusion_reasons").isArray());
+        assertTrue(scope.get("exclusion_reasons").isEmpty());
+        assertEquals("ok", nodo.get("results").get(0).get("status").asString());
         JsonNode resultado = nodo.get("results").get(0);
         assertEquals("TICKET_PROMEDIO", resultado.get("kpi_code").asString());
         assertEquals("comercial", resultado.get("category").asString());
-        assertEquals("ok", resultado.get("status").asString());
         assertEquals(new BigDecimal("45.06"), resultado.get("value").decimalValue());
         assertTrue(resultado.get("threshold_warning").isNull());
+        assertTrue(resultado.get("not_evaluable_reason").isNull());
+    }
+
+    @Test
+    void resultadoParcialTieneValorNuloYNotEvaluable() {
+        KpiEvaluateResponse respuesta = new KpiEvaluateResponse(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.fromString(ASSET_ID),
+                UUID.randomUUID(), UUID.fromString(ASSET_ID), ExecutionState.PARTIAL,
+                new Scope(false, 2L, "Lectura limitada", 0L, List.of(), 5L, 0.4),
+                OffsetDateTime.parse("2026-11-16T12:00:00Z"),
+                List.of(KpiResult.noEvaluable(KpiCode.TICKET_PROMEDIO,
+                        org.dataanaliticsent.analitica.dto.NotEvaluableReason.PARTIAL_INPUT)));
+
+        JsonNode nodo = json.readTree(json.writeValueAsString(respuesta));
+        assertEquals("partial", nodo.get("execution_state").asString());
+        assertFalse(nodo.get("scope").get("complete").asBoolean());
+        assertEquals(0.4, nodo.get("scope").get("coverage_ratio").asDouble(), 1e-9);
+        JsonNode resultado = nodo.get("results").get(0);
+        assertTrue(resultado.get("value").isNull());
+        assertEquals("not_evaluable", resultado.get("status").asString());
+        assertEquals("PARTIAL_INPUT", resultado.get("not_evaluable_reason").asString());
     }
 
     @Test

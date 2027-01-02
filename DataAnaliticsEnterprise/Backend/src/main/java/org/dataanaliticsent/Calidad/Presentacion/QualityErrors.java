@@ -6,6 +6,7 @@ import java.io.IOException;
 import org.dataanaliticsent.Calidad.Aplicacion.QualityProblem;
 import org.dataanaliticsent.Calidad.Dominio.CsvParser;
 import org.dataanaliticsent.Calidad.Infraestructura.CsvCipher;
+import org.dataanaliticsent.TroncoComun.lecturas.LecturasException;
 import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -19,6 +20,18 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 public class QualityErrors {
     private final ProblemasHttp problems;
     public QualityErrors(ProblemasHttp problems) { this.problems = problems; }
+    @ExceptionHandler(LecturasException.class)
+    public void reading(LecturasException failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        int status = switch (failure.codigo()) {
+            case INVALID, UNSUPPORTED_CONNECTOR -> 422;
+            case FORMAT -> 415;
+            case TOO_LARGE -> 413;
+            case NOT_FOUND -> 404;
+            case SOURCE_DISABLED, STALE_METADATA, SOURCE_CHANGED, QUOTA, CONFLICT -> 409;
+            default -> 503;
+        };
+        problems.escribir(request, response, status, "READ_" + failure.codigo(), "No se pudo completar la lectura TC13. Revisa su configuración y permisos.");
+    }
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public void json(HttpMessageNotReadableException failure, HttpServletRequest request, HttpServletResponse response) throws IOException {
         Throwable cause = failure;

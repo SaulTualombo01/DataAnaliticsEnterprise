@@ -92,13 +92,18 @@ class M4AnaliticaControllerTests {
 
     @Test
     void laEvaluacionSeEnvuelveEnDataYMeta() throws Exception {
+        UUID readId = UUID.randomUUID();
+        UUID sourceId = UUID.randomUUID();
+        UUID metadataVersionId = UUID.randomUUID();
         when(kpiService.evaluar(eq(UUID.fromString(PROJECT_ID)), any())).thenReturn(new KpiEvaluateResponse(
-                UUID.randomUUID(), null, UUID.fromString(ASSET_ID), ExecutionState.COMPLETED,
-                new Scope(true, 7, null), OffsetDateTime.parse("2026-11-16T12:00:00Z"),
+                UUID.randomUUID(), readId, sourceId, metadataVersionId, UUID.fromString(ASSET_ID),
+                ExecutionState.COMPLETED,
+                new Scope(true, 7, null, 0, List.of(), null, null),
+                OffsetDateTime.parse("2026-11-16T12:00:00Z"),
                 List.of(KpiResult.sinUmbrales(KpiCode.TICKET_PROMEDIO, new BigDecimal("45.06"), KpiStatus.OK))));
 
         mvc.perform(post(RUTA_KPIS).contentType(MediaType.APPLICATION_JSON).content(SOLICITUD))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.execution_state").value("completed"))
                 .andExpect(jsonPath("$.data.scope.rows_evaluated").value(7))
                 .andExpect(jsonPath("$.data.results[0].kpi_code").value("TICKET_PROMEDIO"))

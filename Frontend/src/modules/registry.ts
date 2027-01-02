@@ -11,6 +11,10 @@ export const modules = [
 export type ModuleId = typeof modules[number]['id'];
 export const CalidadView = lazy(() => import('./calidad/Calidad').then(module => ({default: module.Calidad})));
 
+// Vista real de M4 (modo producción): se monta dentro de Workspace cuando se selecciona Analítica.
+// M4 en demostración sigue usando Analitica.tsx (indicadores sintéticos).
+export const AnaliticaPlataformaView = lazy(() => import('./analitica/AnaliticaPlataforma').then(module => ({default: module.AnaliticaPlataforma})));
+
 // Vistas cargadas solo en demostración: M4 aún muestra indicadores sintéticos.
 export const demoViews: Partial<Record<ModuleId, LazyExoticComponent<ComponentType>>> = {
   gobierno: lazy(() => import('./gobierno/GobiernoDemo')),

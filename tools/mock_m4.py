@@ -7,7 +7,8 @@ datos sintéticos de docs/contratos/m4/analitica.examples.json.
 Uso:
     python tools/mock_m4.py [--port 8094]
 
-Cabecera X-Mock-Scenario: normal (por defecto), empty, error, partial, denied.
+Cabecera X-Mock-Scenario: normal (por defecto), completed, partial, empty,
+duplicate_key, rows_excluded, missing_required_fields, denied, not_found, error.
 Si el endpoint no define el escenario pedido, responde 400.
 Éxito: envoltura {data, meta}. Errores: application/problem+json (code, request_id).
 Este mock NO autentica, NO aplica RBAC/CSRF y NO consulta fuentes reales.
@@ -22,7 +23,8 @@ from pathlib import Path
 
 HOST = "127.0.0.1"
 EXAMPLES = Path(__file__).resolve().parent.parent / "docs" / "contratos" / "m4" / "analitica.examples.json"
-SCENARIOS = ("normal", "empty", "error", "partial", "denied")
+SCENARIOS = ("completed", "partial", "empty", "duplicate_key", "rows_excluded",
+             "missing_required_fields", "denied", "not_found", "error", "normal")
 PROBLEM_JSON = "application/problem+json"
 UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 
@@ -41,7 +43,7 @@ def load_examples():
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "MockM4/0.1"
+    server_version = "MockM4/0.3"
     examples = {}
 
     def _send(self, status, body, content_type="application/json"):
@@ -84,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _respond(self, key):
         scenario = (self.headers.get("X-Mock-Scenario") or "normal").strip().lower()
+        if scenario == "normal":
+            scenario = "completed"
         if scenario not in SCENARIOS:
             return self._error(400, "INVALID_REQUEST",
                                f"X-Mock-Scenario inválido. Valores: {', '.join(SCENARIOS)}.")

@@ -24,12 +24,13 @@ public class QualityRulesService {
     private final CsvQualityService csv;
     private final QualityStore store;
     private final Clock clock;
-    public QualityRulesService(RuleRepository rules, CsvQualityService csv, QualityStore store, Clock clock) {
-        this.rules = rules; this.csv = csv; this.store = store; this.clock = clock;
+    private final QualityInputCatalog inputs;
+    public QualityRulesService(RuleRepository rules, CsvQualityService csv, QualityStore store, Clock clock, QualityInputCatalog inputs) {
+        this.rules = rules; this.csv = csv; this.store = store; this.clock = clock; this.inputs = inputs;
     }
 
     public List<Map<String, Object>> list(UUID actor, UUID project, UUID asset, String search, Boolean enabled, int offset, int limit) {
-        csv.authorize(actor, project, "m2.results.read"); csv.require(project, asset);
+        csv.authorize(actor, project, "m2.results.read"); inputs.metadata(project, asset);
         String sql = "SELECT id FROM m2.quality_rules WHERE project_id=:project AND asset_id=:asset";
         var params = new LinkedHashMap<String, Object>(Map.of("project", project, "asset", asset, "offset", offset, "limit", limit));
         if (search != null && !search.isBlank()) { sql += " AND strpos(lower(name),lower(:search))>0"; params.put("search", search); }
@@ -48,7 +49,7 @@ public class QualityRulesService {
     @Transactional
     public Map<String, Object> create(UUID actor, UUID project, Map<String, Object> body) {
         csv.authorize(actor, project, "m2.rules.manage"); keys(body, "asset_id", "name", "version");
-        UUID asset = uuid(body.get("asset_id")); csv.require(project, asset);
+        UUID asset = uuid(body.get("asset_id")); inputs.metadata(project, asset);
         var definition = definition(project, asset, object(body.get("version")));
         QualityRule rule = rules.create(project, asset, text(body.get("name"), 160), definition, actor, clock.instant());
         store.audit(project, actor, "rule.create", rule.id(), clock.instant()); return view(rule, false);
@@ -112,9 +113,8 @@ public class QualityRulesService {
         keys(definition, "kind", "fields", "blank_is_missing", "minimum", "maximum", "allowed_values", "reference_id",
                 "reference_version", "reference_key", "reference_field", "tolerance", "max_age_seconds");
         var fields = strings(definition.get("fields"));
-        var input = csv.require(project, asset);
-        if (!store.strings(input.get("headers")).containsAll(fields)) throw new IllegalArgumentException("La regla contiene campos ajenos al CSV.");
-        var types = csv.ruleTypes(project, input);
+        var types = inputs.types(project, asset);
+        if (!types.keySet().containsAll(fields)) throw new IllegalArgumentException("La regla contiene campos ajenos al activo.");
         QualityEngine.Kind kind = QualityEngine.Kind.valueOf(text(definition.get("kind"), 40));
         FieldCompatibility.validate(kind, fields, types);
         if (kind == QualityEngine.Kind.ALLOWED_VALUES && !fields.isEmpty()

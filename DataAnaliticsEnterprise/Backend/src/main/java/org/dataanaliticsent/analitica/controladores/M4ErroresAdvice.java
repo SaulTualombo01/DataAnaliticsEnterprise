@@ -3,7 +3,11 @@ package org.dataanaliticsent.analitica.controladores;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.dataanaliticsent.TroncoComun.autorizacion.AccesoDenegadoException;
 import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
+import org.dataanaliticsent.analitica.servicios.AssetNoEncontradoException;
+import org.dataanaliticsent.analitica.servicios.LecturasApiNoDisponibleException;
+import org.dataanaliticsent.TroncoComun.lecturas.LecturasException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataAccessException;
@@ -27,6 +31,43 @@ public class M4ErroresAdvice {
         this.problemas = problemas;
     }
 
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public void accesoDenegado(HttpServletRequest request, HttpServletResponse response,
+            AccesoDenegadoException ex) throws IOException {
+        problemas.escribir(request, response, 403, "ACCESS_DENIED", ex.getMessage());
+    }
+
+    @ExceptionHandler(AssetNoEncontradoException.class)
+    public void activoNoEncontrado(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        problemas.escribir(request, response, 404, "ASSET_NOT_FOUND",
+                "El activo no existe o no pertenece al proyecto");
+    }
+
+    @ExceptionHandler(LecturasApiNoDisponibleException.class)
+    public void lecturasNoDisponible(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        problemas.escribir(request, response, 503, "ANALYTICS_UNAVAILABLE",
+                "TC13/M1 no integrado en este perfil de arranque");
+    }
+
+    @ExceptionHandler(LecturasException.class)
+    public void lecturaFallida(HttpServletRequest request, HttpServletResponse response,
+            LecturasException ex) throws IOException {
+        switch (ex.codigo()) {
+            case SOURCE_DISABLED, BUSY, UNAVAILABLE, CAPTURE_UNAVAILABLE ->
+                problemas.escribir(request, response, 503, "ANALYTICS_UNAVAILABLE",
+                        "La fuente de datos o la lectura no están disponibles");
+            case NOT_FOUND ->
+                problemas.escribir(request, response, 404, "ASSET_NOT_FOUND",
+                        "El activo o la versión de metadatos no existen");
+            case INVALID, FORMAT, STALE_METADATA, TOO_LARGE ->
+                problemas.escribir(request, response, 400, "INVALID_REQUEST",
+                        "La solicitud de lectura es inválida o los metadatos están obsoletos");
+            default ->
+                problemas.escribir(request, response, 503, "ANALYTICS_UNAVAILABLE",
+                        "No se pudo completar la operación de analítica");
+        }
+    }
+
     @ExceptionHandler({
         IllegalArgumentException.class,
         JacksonException.class,
@@ -39,6 +80,7 @@ public class M4ErroresAdvice {
 
     @ExceptionHandler(DataAccessException.class)
     public void analiticaNoDisponible(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        problemas.escribir(request, response, 503, "ANALYTICS_UNAVAILABLE", "No se pudo completar la operación de analítica");
+        problemas.escribir(request, response, 503, "ANALYTICS_UNAVAILABLE",
+                "No se pudo completar la operación de analítica");
     }
 }

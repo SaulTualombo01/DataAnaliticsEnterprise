@@ -35,16 +35,18 @@ public class QualityEvaluationsService {
     private final Clock clock;
     private final TransactionTemplate tx;
     private final boolean maintenanceEnabled;
+    private final QualityReportWriter publisher;
+    private final QualityInputCatalog inputs;
     private final QualityEngine engine = new QualityEngine();
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8));
     private final Set<UUID> dispatched = ConcurrentHashMap.newKeySet();
 
     public QualityEvaluationsService(QualityStore store, CsvQualityService csv, QualityRulesService rules,
                                       Clock clock, PlatformTransactionManager transactions,
-                                      @Value("${m2.worker.enabled:true}") boolean maintenanceEnabled) {
+                                      @Value("${m2.worker.enabled:true}") boolean maintenanceEnabled, QualityReportWriter publisher, QualityInputCatalog inputs) {
         this.store = store; this.csv = csv; this.rules = rules; this.clock = clock;
         tx = new TransactionTemplate(transactions);
-        this.maintenanceEnabled = maintenanceEnabled;
+        this.maintenanceEnabled = maintenanceEnabled; this.publisher = publisher; this.inputs = inputs;
     }
 
     public Map<String, Object> submit(UUID actor, UUID project, UUID key, Map<String, Object> body) {
@@ -126,36 +128,7 @@ public class QualityEvaluationsService {
             tx.executeWithoutResult(status -> {
                 csv.authorize(actor, project, "m2.evaluations.execute");
                 if (!csv.available(csv.require(project, asset))) throw new IllegalArgumentException("Entrada caducada durante la evaluación.");
-                List<Map<String, Object>> results = new ArrayList<>();
-                var versions = store.objects(job.get("rule_versions"));
-                for (QualityEngine.Result result : report.results()) {
-                    UUID resultId = UUID.randomUUID();
-                    var view = new LinkedHashMap<String, Object>();
-                    view.put("id", resultId); view.put("rule_version_id", result.ruleVersionId());
-                    view.put("candidate_units", result.candidateUnits()); view.put("applicable_units", result.applicableUnits());
-                    view.put("numerator", result.numerator()); view.put("denominator", result.denominator());
-                    view.put("metric_value", result.value()); view.put("coverage_value", result.coverage());
-                    view.put("measurement_state", result.measurementState()); view.put("compliance_state", result.complianceState());
-                    var definition = definitions.stream().filter(d -> d.versionId().equals(result.ruleVersionId())).findFirst().orElseThrow();
-                    view.put("threshold", definition.threshold()); view.put("minimum_coverage", definition.minimumCoverage());
-                    results.add(view);
-                    String name = versions.stream().filter(v -> result.ruleVersionId().toString().equals(v.get("id").toString())).findFirst().orElseThrow().get("rule_name").toString();
-                    for (var finding : result.findings()) {
-                        var params = new LinkedHashMap<String, Object>();
-                        params.put("id", UUID.randomUUID()); params.put("project", project); params.put("asset", asset); params.put("evaluation", id);
-                        params.put("version", result.ruleVersionId()); params.put("name", name); params.put("dimension", definition.dimension().name());
-                        params.put("field", finding.field()); params.put("row", finding.rowNumber()); params.put("code", finding.code());
-                        params.put("severity", definition.critical() ? "CRITICAL" : "MEDIUM"); params.put("at", clock.instant());
-                        store.execute("""
-                                INSERT INTO m2.incidents(id,project_id,asset_id,evaluation_id,rule_version_id,rule_name,dimension,field_name,row_number,problem_code,severity,created_at)
-                                VALUES(:id,:project,:asset,:evaluation,:version,:name,:dimension,:field,:row,:code,:severity,:at)
-                                """, params);
-                    }
-                }
-                int updated = store.execute("UPDATE m2.evaluations SET state='COMPLETED',quality_outcome=:outcome,report=CAST(:report AS jsonb),finished_at=:at,revision=revision+1 WHERE project_id=:project AND id=:id AND state='RUNNING'",
-                        Map.of("outcome", report.qualityOutcome(), "report", store.json(results), "at", clock.instant(), "project", project, "id", id));
-                if (updated != 1) throw new IllegalStateException("La ejecución dejó de estar disponible.");
-                store.audit(project, actor, "evaluation.complete", id, clock.instant());
+                publisher.complete(project, actor, asset, id, definitions, store.objects(job.get("rule_versions")), report);
             });
         } catch (RuntimeException failure) {
             store.execute("UPDATE m2.evaluations SET state='FAILED',failure_code='EVALUATION_UNAVAILABLE',finished_at=:at,revision=revision+1 WHERE project_id=:project AND id=:id AND state='RUNNING'",
@@ -193,7 +166,8 @@ public class QualityEvaluationsService {
         if (row == null) throw QualityProblem.missing(); return row;
     }
     public Map<String, Object> view(UUID project, Map<String, Object> row) {
-        var view = new LinkedHashMap<String, Object>(csv.metadata(csv.require(project, (UUID) row.get("asset_id"))));
+        var view = new LinkedHashMap<String, Object>(row.get("origin") == null
+                ? csv.metadata(csv.require(project, (UUID) row.get("asset_id"))) : store.object(row.get("origin")));
         var scope = new LinkedHashMap<>(store.object(view.get("scope")));
         var profiles = store.object(row.get("input_profiles"));
         scope.put("rule_column_types", profiles.getOrDefault(row.get("asset_id").toString(), scope.get("column_types")));
@@ -209,7 +183,7 @@ public class QualityEvaluationsService {
         return Map.of("evaluation", view(project, row), "results", store.objects(row.get("report")), "rule_versions", store.objects(row.get("rule_versions")));
     }
     public Map<String, Object> overview(UUID actor, UUID project, UUID asset) {
-        csv.authorize(actor, project, "m2.results.read"); csv.require(project, asset);
+        csv.authorize(actor, project, "m2.results.read"); inputs.metadata(project, asset);
         var latest = store.select("SELECT * FROM m2.evaluations WHERE project_id=:project AND asset_id=:asset ORDER BY submitted_at DESC,id DESC LIMIT 1", Map.of("project", project, "asset", asset));
         var rows = store.select("""
                 SELECT DISTINCT ON (v->>'dimension') e.*,v->>'dimension' AS dimension
@@ -253,7 +227,7 @@ public class QualityEvaluationsService {
             csv.expire(project, clock.instant());
             store.execute("UPDATE m2.evaluations SET state='FAILED',failure_code='WORKER_INTERRUPTED',finished_at=:at,revision=revision+1 WHERE project_id=:project AND state='RUNNING' AND started_at<:cutoff",
                     Map.of("at", clock.instant(), "cutoff", clock.instant().minus(Duration.ofMinutes(2)), "project", project));
-            for (var pending : store.select("SELECT id FROM m2.evaluations WHERE project_id=:project AND state='QUEUED' ORDER BY submitted_at,id LIMIT 10", Map.of("project", project))) dispatch(project, (UUID) pending.get("id"));
+            for (var pending : store.select("SELECT id FROM m2.evaluations WHERE project_id=:project AND state='QUEUED' AND origin IS NULL ORDER BY submitted_at,id LIMIT 10", Map.of("project", project))) dispatch(project, (UUID) pending.get("id"));
         }
     }
     @PreDestroy public void close() { workers.shutdownNow(); }

@@ -2,8 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react';
 import type { Gateway, Profile } from '../shared/contracts';
 import { ApiError, UUID } from '../shared/errors';
-import { Brand } from '../shared/Brand';
-import { modules, CalidadView } from '../modules/registry';
+import { modules, CalidadView, AnaliticaPlataformaView } from '../modules/registry';
 import type { ModuleId } from '../modules/registry';
 import { Catalogo } from '../modules/catalogo/Catalogo';
 import { Sources } from '../modules/catalogo/Sources';
@@ -12,6 +11,7 @@ import type { Grant, WorkContext } from './contracts';
 import { Auth } from './Auth';
 import { Administration } from './Admin';
 import { Empty, ErrorNote, Field, Load, Paginator, roleNames, Status, Table, useAction, useQuery } from './ui';
+import { BarraCuenta, EncabezadoVista, MenuLateral } from '../shared/Cabecera';
 
 const GobiernoPlataforma=lazy(()=>import('../modules/gobierno/GobiernoPlataforma'));
 
@@ -57,14 +57,10 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
   const module=modules.find(m=>m.id===view);
   const title=view==='contexts'?'Tus proyectos':view==='administration'?'Administración':module?.title||'Espacio de trabajo';
   const description=view==='contexts'?'Selecciona el proyecto en el que vas a trabajar.':view==='administration'?'Gestiona empresas, personas y accesos dentro de tus facultades.':module?.description;
-  return <div className="app-shell real-shell"><aside className="sidebar"><Brand variant="inverse"/>
-    <nav aria-label="Componentes de la plataforma"><button className="nav-item" aria-current={view==='contexts'?'page':undefined} onClick={()=>{setView('contexts');setNotice('');}}>Mis proyectos</button>
-      {canAdmin?<button className="nav-item" aria-current={view==='administration'?'page':undefined} onClick={()=>{setView('administration');setNotice('');}}>Administración</button>:null}
-      {modules.map(m=><button className="nav-item" key={m.id} aria-current={view===m.id?'page':undefined} onClick={()=>{setView(m.id);setNotice('');}}><span className="module-code">{m.code}</span>{m.label}</button>)}
-    </nav><div className="sidebar-note"><strong>Accesos por proyecto</strong><p>La administración de una empresa y el acceso a sus datos se conceden por separado.</p></div>
-  </aside><div className="workspace"><header className="topbar"><div><span className="context-label">{ready?.selected?.organization_name||'Espacio de trabajo'}</span><strong>{ready?.selected?.project_name||'Sin proyecto de trabajo seleccionado'}</strong></div>
-    <div className="account"><span>{profile.display_name}</span><button type="button" className="secondary" onClick={()=>{setNotice('');setEpoch(n=>n+1);}}>Actualizar acceso</button><button className="secondary" disabled={logout.pending} onClick={()=>void logout.run(()=>gateway.logout(),loggedOut)}>{logout.pending?'Cerrando…':'Cerrar sesión'}</button></div>
-  </header><main id="main" className="content"><div className="page-heading"><div><h1 id="view-heading" tabIndex={-1}>{title}</h1><p>{description}</p></div>{module?<span className="module-label">{module.code}</span>:null}</div>
+  const secciones=[{id:'contexts',label:'Mis proyectos'},...(canAdmin?[{id:'administration',label:'Administración'}]:[]),...modules];
+  return <div className="app-shell real-shell"><MenuLateral secciones={secciones} activa={view} elegir={id=>{setView(id as View);setNotice('');}} nota={{titulo:'Accesos por proyecto',texto:'La administración de una empresa y el acceso a sus datos se conceden por separado.'}}/><div className="workspace"><BarraCuenta usuario={profile.display_name}>
+    <button type="button" className="secondary" onClick={()=>{setNotice('');setEpoch(n=>n+1);}}>Actualizar acceso</button><button className="secondary" disabled={logout.pending} onClick={()=>void logout.run(()=>gateway.logout(),loggedOut)}>{logout.pending?'Cerrando…':'Cerrar sesión'}</button>
+  </BarraCuenta><main id="main" className="content"><EncabezadoVista id="view-heading" titulo={title} descripcion={description} codigo={module?.code} organizacion={ready?.selected?.organization_name||'Espacio de trabajo'} proyecto={ready?.selected?.project_name||'Sin proyecto de trabajo seleccionado'}/>
     {notice?<p className="success-note" role="status">{notice}</p>:null}
     {logout.error?<div><p className="error-text">No se pudo cerrar la sesión. Vuelve a intentarlo.</p><ErrorNote error={logout.error}/></div>:null}
     <Load query={q.state} retry={q.reload}>{data=><>
@@ -74,6 +70,7 @@ function Workspace({api,gateway,profile,expired,loggedOut}:{api:PlatformClient;g
        view==='calidad'?data.selected?<Suspense fallback={<section className="notice" role="status">Cargando Calidad…</section>}><CalidadView key={profile.id+':'+data.selected.project_id} project={data.selected.project_id} gateway={gateway} permissions={data.grants.filter(grant=>grant.scopes.some(scope=>scope.resource_scope==='PROJECT')).map(grant=>grant.permission)} onExpired={expired}/></Suspense>:<Empty title="Selecciona un proyecto para evaluar su calidad"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        view==='catalogo'?<CatalogWorkspace key={data.selected?.project_id||'none'} api={api} gateway={gateway} selected={data.selected} grants={data.grants} allowed={data.grants.some(g=>g.permission==='m1.assets.read')&&data.grants.some(g=>g.permission==='m1.dictionary.read')} expired={expired} choose={()=>setView('contexts')}/>:
        view==='gobierno'?<Suspense fallback={<section className="notice" role="status"><p>Cargando gobierno…</p></section>}><GobiernoPlataforma proyecto={data.selected?.project_id??null} permisos={data.grants.map(g=>g.permission)} usuario={profile.id} expirada={expired} elegirProyecto={()=>setView('contexts')}/></Suspense>:
+       view==='analitica'?data.selected?<Suspense fallback={<section className="notice" role="status"><p>Cargando analítica…</p></section>}><AnaliticaPlataformaView proyecto={data.selected} permisos={data.grants.map(g=>g.permission)}/></Suspense>:<Empty title="Selecciona un proyecto"><button onClick={()=>setView('contexts')}>Elegir proyecto</button></Empty>:
        <section className="notice"><h2>Vista aún no integrada</h2><p>Este espacio está reservado para el componente de {module?.label.toLowerCase()}.</p><button className="secondary" onClick={()=>setView('contexts')}>Volver a mis proyectos</button></section>}
     </>}</Load>
     {view==='administration'&&adminData?<div className="retained-view" hidden={!ready}><Administration initial={adminData.access} refreshKey={epoch} api={api} expired={expired} notify={setNotice}/></div>:null}
