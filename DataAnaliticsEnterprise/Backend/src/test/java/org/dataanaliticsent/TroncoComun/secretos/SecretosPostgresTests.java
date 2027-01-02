@@ -36,7 +36,7 @@ class SecretosPostgresTests {
         r.add("tic.secrets.key-ids",()->"test");r.add("tic.secrets.active-key-id",()->"test");r.add("TIC_SECRETS_KEY_TEST",()->key);
     }
     @BeforeEach void init(){when(propietarioM1.consultar(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any())).thenReturn(Optional.empty());when(identidad.usuarioId()).thenAnswer(a->actor.get());fuentes.rows.clear();}
-    record F(UUID root,UUID user,UUID org,UUID project,UUID member,UUID source,DestinoPostgres target){}
+    record F(UUID root,UUID user,UUID org,UUID project,UUID member,UUID source,DestinoConexion target){}
     UUID user(){
         UUID id=UUID.randomUUID();jdbc.sql("INSERT INTO identidad.usuario(id,email,display_name) VALUES(:id,:email,'Prueba TC11')")
             .param("id",id).param("email",id+"@example.test").update();return id;
@@ -50,14 +50,14 @@ class SecretosPostgresTests {
             .param("id",UUID.randomUUID()).param("u",u).param("o",org).param("a",root).update();
         UUID p=contexto.crearProyecto(org,"Proyecto","Prueba").id();var m=participacion.incorporar(org,p,u,"Alta");
         participacion.asignarRol(org,p,m.id(),"GESTOR_CATALOGO",List.of(new ParticipacionApi.Alcance(ParticipacionApi.TipoAlcance.PROJECT,null)),null,"Rol");
-        UUID source=UUID.randomUUID();var d=new DestinoPostgres("db.example.test",5432,"empresa","verify-full");
+        UUID source=UUID.randomUUID();var d=new DestinoConexion("db.example.test",5432,"empresa","verify-full");
         recursos.fuente(p,source,root);
         fuentes.rows.put(source,new ProveedorFuentesSecretos.Fuente(p,source,d,true,false));actor.set(u);
         return new F(root,u,org,p,m.id(),source,d);
     }
-    CredencialPostgres material(){return new CredencialPostgres("lector_sintetico".toCharArray(),"clave-sintetica-privada-2026".toCharArray());}
+    CredencialConexion material(){return new CredencialConexion("lector_sintetico".toCharArray(),"clave-sintetica-privada-2026".toCharArray());}
     Referencia alta(F f){return api.registrar(f.project(),f.source(),f.target(),material(),"Registrar");}
-    <T>T usar(F f,Referencia r,java.util.function.Function<CredencialPostgres,T> callback){return api.usarPostgres(f.project(),f.source(),r.id(),f.target(),Uso.DESCUBRIR_METADATOS,callback);}
+    <T>T usar(F f,Referencia r,java.util.function.Function<CredencialConexion,T> callback){return api.usarConexion(f.project(),f.source(),r.id(),f.target(),Uso.DESCUBRIR_METADATOS,callback);}
     long count(String sql,UUID id){return jdbc.sql(sql).param("id",id).query(Long.class).single();}
     @Test void persisteSoloCifradoYDevuelveReferenciaSinSecreto(){
         F f=fixture();var r=alta(f);assertEquals(1,r.revision());assertEquals(r,api.consultar(f.project(),f.source(),r.id()));
@@ -81,8 +81,8 @@ class SecretosPostgresTests {
     }
     @Test void rechazaReferenciaAjenaDestinoAlteradoFuenteDeshabilitadaYRetirada(){
         F f=fixture();var r=alta(f);var called=new AtomicBoolean();
-        var other=new DestinoPostgres("otra.test",5432,"empresa","verify-full");
-        assertThrows(SecretosException.class,()->api.usarPostgres(f.project(),f.source(),r.id(),other,Uso.PROBAR_CONEXION,c->{called.set(true);return 1;}));
+        var other=new DestinoConexion("otra.test",5432,"empresa","verify-full");
+        assertThrows(SecretosException.class,()->api.usarConexion(f.project(),f.source(),r.id(),other,Uso.PROBAR_CONEXION,c->{called.set(true);return 1;}));
         assertThrows(RuntimeException.class,()->api.consultar(UUID.randomUUID(),f.source(),r.id()));
         fuentes.rows.put(f.source(),new ProveedorFuentesSecretos.Fuente(f.project(),f.source(),f.target(),false,false));
         assertThrows(SecretosException.class,()->usar(f,r,c->{called.set(true);return 1;}));assertFalse(called.get());
@@ -100,12 +100,12 @@ class SecretosPostgresTests {
         assertThrows(AccesoDenegadoException.class,()->usar(f,r,c->1));
     }
     @Test void cambioConcurrenteDuranteConectorDescartaResultadoYCierraMaterial(){
-        F f=fixture();var r=alta(f);var captured=new AtomicReference<CredencialPostgres>();
+        F f=fixture();var r=alta(f);var captured=new AtomicReference<CredencialConexion>();
         assertThrows(SecretosException.class,()->usar(f,r,c->{captured.set(c);assertFalse(TransactionSynchronizationManager.isActualTransactionActive());api.retirar(f.project(),f.source(),r.id(),1,"Retiro concurrente");return "resultado";}));
         assertThrows(SecretosException.class,()->captured.get().clave());
     }
     @Test void errorDeConectorNoFiltraSuExcepcionYCierraMaterial(){
-        F f=fixture();var r=alta(f);var captured=new AtomicReference<CredencialPostgres>();
+        F f=fixture();var r=alta(f);var captured=new AtomicReference<CredencialConexion>();
         var error=assertThrows(SecretosException.class,()->usar(f,r,c->{captured.set(c);throw new IllegalStateException("clave-sintetica-privada-2026");}));
         assertEquals(SecretosException.Codigo.CONECTOR_FALLIDO,error.codigo());assertNull(error.getCause());assertFalse(error.toString().contains("privada"));
         assertThrows(SecretosException.class,()->captured.get().usuario());
@@ -140,17 +140,17 @@ class SecretosPostgresTests {
     }
     @Test void fuenteSinProveedorNoSeInventaYDestinoNoPermiteTlsDebil(){
         F f=fixture();fuentes.rows.remove(f.source());assertThrows(RuntimeException.class,()->alta(f));
-        var weak=new DestinoPostgres("servidor.test",5432,"db","disable");
+        var weak=new DestinoConexion("servidor.test",5432,"db","disable");
         fuentes.rows.put(f.source(),new ProveedorFuentesSecretos.Fuente(f.project(),f.source(),weak,true,false));
         assertThrows(SecretosException.class,()->api.registrar(f.project(),f.source(),weak,material(),"TLS requerido"));
     }
     @Test void conectorRealRecuperaCredencialSoloEnSuAmbitoConPostgresTemporal(){
         F f=fixture();String url=System.getenv("TC11_SOURCE_URL"),user=System.getenv("TC11_SOURCE_USER"),password=System.getenv("TC11_SOURCE_PASSWORD");
         assertNotNull(url,"Usar tools/verificar_postgres_tc.py");
-        var uri=java.net.URI.create(url.substring(5));var d=new DestinoPostgres(uri.getHost(),uri.getPort(),uri.getPath().substring(1),"disable");
+        var uri=java.net.URI.create(url.substring(5));var d=new DestinoConexion(uri.getHost(),uri.getPort(),uri.getPath().substring(1),"disable");
         fuentes.rows.put(f.source(),new ProveedorFuentesSecretos.Fuente(f.project(),f.source(),d,true,false));
-        var r=api.registrar(f.project(),f.source(),d,new CredencialPostgres(user.toCharArray(),password.toCharArray()),"Conector sintético");
-        int result=api.usarPostgres(f.project(),f.source(),r.id(),d,Uso.PROBAR_CONEXION,c->{
+        var r=api.registrar(f.project(),f.source(),d,new CredencialConexion(user.toCharArray(),password.toCharArray()),"Conector sintético");
+        int result=api.usarConexion(f.project(),f.source(),r.id(),d,Uso.PROBAR_CONEXION,c->{
             char[] u=c.usuario(),p=c.clave();var props=new Properties();
             try{
                 props.setProperty("user",new String(u));props.setProperty("password",new String(p));props.setProperty("sslmode","disable");

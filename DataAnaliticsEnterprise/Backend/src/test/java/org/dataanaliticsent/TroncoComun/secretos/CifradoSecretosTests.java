@@ -13,8 +13,8 @@ class CifradoSecretosTests {
             .withProperty("TIC_SECRETS_KEY_ONE",Base64.getEncoder().encodeToString(new byte[32]))
             .withProperty("TIC_SECRETS_KEY_TWO",Base64.getEncoder().encodeToString("2".repeat(32).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
-    static Vinculo link(){return new Vinculo(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),1,new DestinoPostgres("db.example.test",5432,"empresa","verify-full"));}
-    static CredencialPostgres material(){return new CredencialPostgres("lectura_ñ".toCharArray(),"Clave sintética 🔒 2026".toCharArray());}
+    static Vinculo link(){return new Vinculo(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),1,new DestinoConexion("db.example.test",5432,"empresa","verify-full"));}
+    static CredencialConexion material(){return new CredencialConexion("lectura_ñ".toCharArray(),"Clave sintética 🔒 2026".toCharArray());}
     @Test void idaVueltaUnicodeYNoncesDiferentes(){
         var crypto=new CifradoAesGcm(env("one","one"));var v=link();
         try(var m=material()){
@@ -30,7 +30,7 @@ class CifradoSecretosTests {
             var a=c.cifrar(v,m);
             var wrong=List.of(new Vinculo(UUID.randomUUID(),v.project(),v.source(),1,v.destino()),
                 new Vinculo(v.id(),UUID.randomUUID(),v.source(),1,v.destino()),new Vinculo(v.id(),v.project(),UUID.randomUUID(),1,v.destino()),
-                new Vinculo(v.id(),v.project(),v.source(),2,v.destino()),new Vinculo(v.id(),v.project(),v.source(),1,new DestinoPostgres("otro.test",5432,"empresa","verify-full")));
+                new Vinculo(v.id(),v.project(),v.source(),2,v.destino()),new Vinculo(v.id(),v.project(),v.source(),1,new DestinoConexion("otro.test",5432,"empresa","verify-full")));
             for(var link:wrong)assertThrows(SecretosException.class,()->c.abrir(link,a));
             byte[] bytes=a.ciphertext();bytes[0]^=1;
             assertThrows(SecretosException.class,()->c.abrir(v,new Cifrado(a.keyId(),a.nonce(),bytes)));
@@ -56,15 +56,15 @@ class CifradoSecretosTests {
         assertThrows(IllegalStateException.class,()->new CifradoAesGcm(env("absent","one")));
     }
     @Test void cierreImpideReusarMaterialYCopiaDefensiva(){
-        char[] u="user".toCharArray(),p="secret".toCharArray();var m=new CredencialPostgres(u,p);u[0]='x';p[0]='x';
+        char[] u="user".toCharArray(),p="secret".toCharArray();var m=new CredencialConexion(u,p);u[0]='x';p[0]='x';
         assertArrayEquals("user".toCharArray(),m.usuario());char[] copy=m.clave();copy[0]='x';assertEquals('s',m.clave()[0]);
         m.close();m.close();assertThrows(SecretosException.class,m::usuario);assertThrows(SecretosException.class,m::clave);
-        assertThrows(SecretosException.class,()->new CredencialPostgres(new char[0],p));
+        assertThrows(SecretosException.class,()->new CredencialConexion(new char[0],p));
     }
     @Test void destinoNoAceptaInyeccionDeUrlNiPuertoInvalido(){
-        assertThrows(SecretosException.class,()->new DestinoPostgres("host?user=x",5432,"db","verify-full"));
-        assertThrows(SecretosException.class,()->new DestinoPostgres("host",0,"db","verify-full"));
-        assertThrows(SecretosException.class,()->new DestinoPostgres("host",5432,"db\nsecret","disable"));
-        assertEquals("db.example.test",new DestinoPostgres("DB.Example.Test",5432,"db","verify-full").host());
+        assertThrows(SecretosException.class,()->new DestinoConexion("host?user=x",5432,"db","verify-full"));
+        assertThrows(SecretosException.class,()->new DestinoConexion("host",0,"db","verify-full"));
+        assertThrows(SecretosException.class,()->new DestinoConexion("host",5432,"db\nsecret","disable"));
+        assertEquals("db.example.test",new DestinoConexion("DB.Example.Test",5432,"db","verify-full").host());
     }
 }

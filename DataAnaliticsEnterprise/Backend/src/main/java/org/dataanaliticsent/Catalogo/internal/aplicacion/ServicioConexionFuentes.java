@@ -12,10 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ServicioConexionFuentes implements ConexionFuentesApi {
     private final IdentidadActualApi identidad;private final AutorizacionApi permisos;private final RepositorioFuentes repo;
-    private final SecretosApi secretos;private final PoliticaConexionPostgres politica;private final PruebaConexionPostgres acceso;
+    private final SecretosApi secretos;private final PoliticaConexionFuentes politica;private final PruebaConexionFuente acceso;
     private final FinalizadorPruebaConexion finalizador;private final Clock clock;
     public ServicioConexionFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes repo,SecretosApi secretos,
-        PoliticaConexionPostgres politica,PruebaConexionPostgres acceso,FinalizadorPruebaConexion finalizador,Clock clock){
+        PoliticaConexionFuentes politica,PruebaConexionFuente acceso,FinalizadorPruebaConexion finalizador,Clock clock){
         this.identidad=identidad;this.permisos=permisos;this.repo=repo;this.secretos=secretos;this.politica=politica;this.acceso=acceso;this.finalizador=finalizador;this.clock=clock;
     }
     private UUID actor(UUID p,UUID s,String permission,boolean write){
@@ -31,23 +31,23 @@ public class ServicioConexionFuentes implements ConexionFuentesApi {
         var next=new FuenteDatos(f.id(),f.projectId(),f.name(),f.type(),f.status(),f.configuration(),reference.toString(),f.createdBy(),f.createdAt(),clock.instant(),f.revision()+1);
         repo.vincular(f,next,actor);return next;
     }
-    @Override @Transactional public Credenciales guardar(UUID p,UUID s,long expected,Long credentialRevision,CredencialPostgres material,String reason){
+    @Override @Transactional public Credenciales guardar(UUID p,UUID s,long expected,Long credentialRevision,CredencialConexion material,String reason){
         if(material==null)throw new ConexionFuenteException(ConexionFuenteException.Codigo.INVALID);
         try(material){
             UUID a=actor(p,s,"m1.sources.credentials.write",true);var f=fuente(p,s,expected,true);
             if(f.status()==FuenteDatos.Estado.RETIRED)throw new ConexionFuenteException(ConexionFuenteException.Codigo.SOURCE_DISABLED);
-            var d=DestinoFuentePostgres.destino(f);politica.exigir(d);
-            var ref=credentialRevision==null?secretos.registrar(p,s,d,material,reason):secretos.reemplazar(p,s,DestinoFuentePostgres.referencia(f),credentialRevision,d,material,reason);
+            var d=DestinoFuenteConexion.destino(f);politica.exigir(f.type(),d);
+            var ref=credentialRevision==null?secretos.registrar(p,s,d,material,reason):secretos.reemplazar(p,s,DestinoFuenteConexion.referencia(f),credentialRevision,d,material,reason);
             return dto(vincular(f,ref.id(),a),ref);
         }
     }
     @Override @Transactional(readOnly=true) public Credenciales consultar(UUID p,UUID s){
         actor(p,s,"m1.sources.read",false);var f=repo.buscar(p,s,false).orElseThrow(()->new ConexionFuenteException(ConexionFuenteException.Codigo.CONFLICT)).fuente();
-        UUID ref;try{ref=DestinoFuentePostgres.referencia(f);}catch(ConexionFuenteException e){return dto(f,null);}
+        UUID ref;try{ref=DestinoFuenteConexion.referencia(f);}catch(ConexionFuenteException e){return dto(f,null);}
         return dto(f,secretos.consultar(p,s,ref));
     }
     private Credenciales estado(UUID p,UUID s,long expected,long credentialRevision,String reason,boolean retired){
-        UUID a=actor(p,s,"m1.sources.credentials.write",true);var f=fuente(p,s,expected,true);UUID ref=DestinoFuentePostgres.referencia(f);
+        UUID a=actor(p,s,"m1.sources.credentials.write",true);var f=fuente(p,s,expected,true);UUID ref=DestinoFuenteConexion.referencia(f);
         var next=retired?secretos.retirar(p,s,ref,credentialRevision,reason):secretos.deshabilitar(p,s,ref,credentialRevision,reason);
         return dto(vincular(f,next.id(),a),next);
     }

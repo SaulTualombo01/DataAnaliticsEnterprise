@@ -21,12 +21,12 @@ public class PublicadorDescubrimiento {
         this.autorizacion=autorizacion; this.datos=datos;this.fuentes=fuentes;
     }
     @Transactional
-    public void publicar(UUID actor, FuenteDatos fuente, List<String> schemas, List<EstadoCatalogo> estados,
+    public ResultadoPublicacion publicar(UUID actor, FuenteDatos fuente, List<String> schemas, List<EstadoCatalogo> estados,
             UUID requestId, Instant instante) {
         fuentes.bloquearAdministracion();
         autorizacion.exigir(actor,SolicitudAcceso.recurso("m1.discovery.execute",fuente.projectId(),
                 SolicitudAcceso.TipoRecurso.SOURCE,fuente.id()));
-        try { datos.registrarDescubrimiento(fuente,schemas,estados,actor,requestId,instante); }
+        try { return datos.registrarDescubrimiento(fuente,schemas,estados,actor,requestId,instante); }
         catch (DataIntegrityViolationException conflicto) { throw new ConflictoCatalogoException(); }
     }
 }

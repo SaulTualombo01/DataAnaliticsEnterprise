@@ -38,10 +38,11 @@ public class ServicioFuentes implements FuentesApi {
             if(!registered.delimiter().equals(map.get("delimiter")))throw error(FuentesException.Tipo.INVALIDA);
             return Map.copyOf(map);
         }
-        if(type!=Tipo.POSTGRESQL)throw error(FuentesException.Tipo.INVALIDA);
+        if(type!=Tipo.POSTGRESQL&&type!=Tipo.MYSQL)throw error(FuentesException.Tipo.INVALIDA);
         try {
             if(map==null||!(map.keySet().equals(Set.of("host","port","database"))||map.keySet().equals(Set.of("host","port","database","sslmode"))))throw error(FuentesException.Tipo.INVALIDA);
             String host=texto(map.get("host"),253),port=texto(map.get("port"),5),database=texto(map.get("database"),200);
+            if(type==Tipo.MYSQL&&(database.length()>64||Set.of("mysql","information_schema","performance_schema","sys").contains(database.toLowerCase(java.util.Locale.ROOT))))throw error(FuentesException.Tipo.INVALIDA);
             if(!port.matches("[0-9]{1,5}")||Integer.parseInt(port)<1||Integer.parseInt(port)>65535)throw error(FuentesException.Tipo.INVALIDA);
             if(host.chars().anyMatch(c->"@/?#%\\".indexOf(c)>=0))throw error(FuentesException.Tipo.INVALIDA);
             if(new URI("postgresql",null,host,Integer.parseInt(port),null,null,null).getHost()==null)throw error(FuentesException.Tipo.INVALIDA);

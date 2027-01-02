@@ -17,10 +17,26 @@ public interface DescubrimientoPostgresApi {
             if(expectedRevision!=null&&expectedRevision<0)throw new IllegalArgumentException("Revisión inválida");
         }
     }
+    /** Efecto del descubrimiento sobre cada activo: los IDs de activos y campos ya catalogados se conservan. */
+    enum Cambio { CREATED, CHANGED, UNCHANGED }
+
     record Resultado(UUID requestId, UUID projectId, UUID sourceId, Instant completedAt,
-            List<TablaRegistrada> tables) {
-        public Resultado { tables = List.copyOf(tables); }
+            List<TablaRegistrada> tables, UUID executionId, List<TablaAusente> missingTables) {
+        public Resultado(UUID requestId, UUID projectId, UUID sourceId, Instant completedAt, List<TablaRegistrada> tables) {
+            this(requestId,projectId,sourceId,completedAt,tables,null,List.of());
+        }
+        public Resultado {
+            tables = List.copyOf(tables);
+            missingTables = missingTables == null ? List.of() : List.copyOf(missingTables);
+        }
     }
     record TablaRegistrada(UUID assetId, UUID metadataVersionId, String namespace, String name,
-            int columnCount, int constraintCount) { }
+            int columnCount, int constraintCount, Cambio outcome) {
+        public TablaRegistrada(UUID assetId, UUID metadataVersionId, String namespace, String name, int columnCount, int constraintCount) {
+            this(assetId,metadataVersionId,namespace,name,columnCount,constraintCount,Cambio.CREATED);
+        }
+        public TablaRegistrada { Objects.requireNonNull(outcome); }
+    }
+    /** Activo catalogado del alcance descubierto que ya no aparece en el origen: queda en estado missing, no se borra. */
+    record TablaAusente(UUID assetId, UUID metadataVersionId, String namespace, String name) { }
 }

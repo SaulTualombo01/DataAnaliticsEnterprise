@@ -3,7 +3,7 @@
   "info": {
     "title": "M1-05 gestión de fuentes",
     "version": "1.2.0",
-    "description": "Fuentes PostgreSQL y CSV. CSV exige file_ref previamente cargado en el mismo proyecto. Operaciones CSV en csv.openapi.json y conexión PostgreSQL en conexion.openapi.json; sin pantallas nuevas."
+    "description": "Fuentes PostgreSQL, MySQL (M1-09) y CSV. MySQL usa la misma configuración de red que PostgreSQL y su propia lista de destinos del operador. CSV exige file_ref previamente cargado en el mismo proyecto. Operaciones CSV en csv.openapi.json y conexión PostgreSQL en conexion.openapi.json; sin pantallas nuevas."
   },
   "servers": [
     {
