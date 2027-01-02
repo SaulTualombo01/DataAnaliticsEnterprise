@@ -72,7 +72,7 @@ try {
     $env:MYSQL_ROOT_PASSWORD = $null
     $mysqlReady = $false
     for ($attempt = 0; $attempt -lt 90; $attempt++) {
-        & docker exec --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot -h127.0.0.1 -e 'SELECT 1' 2>$null | Out-Null
+        & docker exec --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot '--host=127.0.0.1' --connect-timeout=5 -e 'SELECT 1' 2>$null | Out-Null
         if ($LASTEXITCODE -eq 0) { $mysqlReady = $true; break }
         Start-Sleep -Seconds 1
     }
@@ -81,7 +81,7 @@ try {
     if ($mysqlMapping -notmatch '^127\.0\.0\.1:(\d+)$') { throw 'El puerto MySQL temporal debe estar limitado a loopback.' }
     $mysqlPort = $Matches[1]
     $mysqlSql = "CREATE USER 'tic_mysql_reader'@'%' IDENTIFIED BY '$mysqlReaderPassword';`n" + (Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'DataAnaliticsEnterprise/Backend/src/test/resources/mysql/origen_m109.sql'))
-    $mysqlSql | & docker exec -i --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot -h127.0.0.1 | Out-Null
+    $mysqlSql | & docker exec -i --env "MYSQL_PWD=$mysqlRootPassword" $mysqlContainer mysql -uroot '--host=127.0.0.1' --connect-timeout=5 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el origen MySQL de M1-09.' }
     $env:TIC_MYSQL_HOST = '127.0.0.1'; $env:TIC_MYSQL_PORT = "$mysqlPort"; $env:TIC_MYSQL_DATABASE = 'ventas_m109'
     $env:TIC_MYSQL_USER = 'tic_mysql_reader'; $env:TIC_MYSQL_PASSWORD = $mysqlReaderPassword
