@@ -100,7 +100,7 @@ test('recorrido real de empresa, activación, contexto, archivo y retiro de acce
     await expect(employee.getByRole('heading',{name:'Abrir un activo autorizado',exact:true})).toBeVisible();
     await expect(employee.getByLabel('Identificador del proyecto')).toHaveCount(0);
     await employee.reload();
-    await expect(employee.getByRole('banner')).toContainText('Inventario');
+    await expect(employee.locator('.page-context')).toContainText('Inventario');
     await employee.getByRole('button',{name:'M1 Catálogo',exact:true}).click();
     await expect(employee.getByRole('heading',{name:'Abrir un activo autorizado',exact:true})).toBeVisible();
 
