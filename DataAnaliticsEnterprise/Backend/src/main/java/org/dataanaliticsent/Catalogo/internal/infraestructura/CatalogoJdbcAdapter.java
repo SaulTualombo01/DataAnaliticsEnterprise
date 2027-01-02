@@ -373,11 +373,24 @@ public class CatalogoJdbcAdapter implements RepositorioCatalogo {
     }
 
     @Override
-    public boolean existeVersion(UUID projectId,UUID assetId,UUID versionId) {
+    public Optional<VersionCatalogo> buscarVersion(UUID projectId,UUID assetId,UUID versionId) {
         return jdbc.sql("""
-                SELECT EXISTS(SELECT 1 FROM versionado.version_recurso WHERE project_id=:project
-                    AND resource_id=:asset AND id=:version AND resource_type='catalogo.activo' AND representation_version=1)
-                """).param("project",projectId).param("asset",assetId).param("version",versionId).query(Boolean.class).single();
+                SELECT id,number,created_at FROM versionado.version_recurso WHERE project_id=:project
+                    AND resource_id=:asset AND id=:version AND resource_type='catalogo.activo' AND representation_version=1
+                """).param("project",projectId).param("asset",assetId).param("version",versionId)
+                .query((rs,row)->new VersionCatalogo(uuid(rs,"id"),rs.getLong("number"),instant(rs,"created_at"))).optional();
+    }
+
+    @Override
+    public Optional<List<RestriccionDatos>> restriccionesVersion(UUID projectId,UUID assetId,UUID versionId) {
+        return jdbc.sql("""
+                SELECT (state_payload->'restricciones')::text FROM versionado.version_recurso
+                WHERE project_id=:project AND resource_id=:asset AND id=:version
+                    AND resource_type='catalogo.activo' AND representation_version=1
+                    AND state_payload->'activo'->>'structureOrigin'='DECLARED'
+                    AND jsonb_typeof(state_payload->'restricciones')='array'
+                """).param("project",projectId).param("asset",assetId).param("version",versionId)
+                .query((rs,row)->json.readValue(rs.getString(1),new TypeReference<List<RestriccionDatos>>() { })).optional();
     }
 
     @Override

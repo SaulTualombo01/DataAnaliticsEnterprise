@@ -16,7 +16,9 @@ public interface RepositorioCatalogo {
     List<CampoDatos> listarCampos(UUID projectId, UUID assetId);
     UUID organizacionDelProyecto(UUID projectId);
     List<String> etiquetasActivo(UUID projectId, UUID assetId);
-    boolean existeVersion(UUID projectId, UUID assetId, UUID versionId);
+    Optional<VersionCatalogo> buscarVersion(UUID projectId, UUID assetId, UUID versionId);
+    /** Claves de la versión inmutable; vacío si su estructura no permite determinarlas. */
+    Optional<List<RestriccionDatos>> restriccionesVersion(UUID projectId, UUID assetId, UUID versionId);
     List<CampoDatos> paginaCamposVersion(UUID projectId, UUID assetId, UUID versionId, long offset, int limit);
     Optional<EstadoCatalogo> consultarVersion(UUID projectId, UUID assetId, UUID metadataVersionId);
 }

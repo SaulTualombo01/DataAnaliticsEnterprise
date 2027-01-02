@@ -3,7 +3,7 @@
 > Base técnica v1.0.0 adoptada por David el 13-11-2026. Las versiones anteriores quedan en archive. La implementación real y la aceptación de otros módulos son estados separados. Véase Decisiones_Contratos_v1.md.
 
 Este incremento implementa dos consultas REST sobre CatalogoApi. El contrato del
-backend es catalogo-http.openapi.json (OpenAPI 3.1.1, versión 1.0.0); los esquemas
+backend es catalogo-http.openapi.json (OpenAPI 3.1.1, versión 1.1.0); los esquemas
 autocontenidos están en catalogo-http.schema.json y los ejemplos en
 mocks/catalogo.examples.json. No modifica el candidato 0.2.0 conservado en TIC ni
 presume aprobación colectiva del equipo.
@@ -46,6 +46,39 @@ SQL antes de transferirlos a Java. No se consulta el origen empresarial durante
 estas rutas. La paginación sigue una versión fija, aunque cambie el estado actual.
 El proyecto/contexto y los permisos se comprueban en cada petición.
 
+## Diccionario técnico y de negocio (M1-12, versión 1.1.0)
+
+La versión 1.1.0 añade propiedades a las dos respuestas, sin quitar ni cambiar las
+anteriores. Cubre RF3.1, la conservación de RF3.2 y RF4.2. Los archivos 1.0.0 están en
+archive/m1-1.0.0. No hay migración ni permisos nuevos.
+
+| Propiedad | Dónde | Significado |
+| --- | --- | --- |
+| source_type | Activo | Tipo de fuente: postgresql, mysql, csv, json o rest |
+| metadata_version_number, metadata_version_created_at | Activo | Número y fecha de la versión actual |
+| synonyms | Activo y campo | Nombres alternativos aportados por personas; lista vacía si no hay |
+| keys | Campo | Claves en las que participa el campo, según la versión consultada |
+
+Cada clave indica kind (primary_key, unique o foreign_key), name, position y size, que es
+mayor que 1 en una clave compuesta. target solo existe en las foráneas: esquema, tabla,
+columna y resolution (resolved, unresolved o not_accessible). field_name es null si el
+origen no permite conocer la columna.
+
+Lo desconocido no se completa con un valor supuesto:
+
+| Valor | Significado |
+| --- | --- |
+| keys: null | La estructura no permite conocer las claves: CSV, JSON o una versión guardada antes de registrar claves |
+| keys: [] | El origen declara su estructura y el campo no tiene claves |
+| nullable: null | No se sabe si admite nulos |
+| nullable: false con structure_origin: inferred | No hubo nulos en los datos analizados; el archivo no lo garantiza |
+| logical_type: unknown | No se pudo determinar el tipo |
+| business_description: null | Nadie la ha descrito todavía |
+
+Un redescubrimiento actualiza lo técnico y conserva descripciones y sinónimos en la
+versión nueva. Los campos se leen de la versión inmutable, así que la edición manual
+(M1-15) debe publicar una versión para que el diccionario la muestre.
+
 ## Errores y entrada
 
 | Estado | Condición |
@@ -76,7 +109,7 @@ este incremento no promete un limitador general de consultas ni respuestas429.
   paginación, orden del diccionario y ocultación de recursos del candidato 0.2.0.
 - La seguridad provisional tic_session se sustituye por TICSESSION, mecanismo
   confirmado por David e implementado en el tronco común.
-- El contrato1.0.0 describe solo las dos consultas implementadas. El listado de
+- El contrato describe solo las dos consultas implementadas. El listado de
   fuentes, escrituras y pantallas no se consideran disponibles.
 - Se incluye status de campo y se conserva native_type íntegro, sin aplicar el
   límite propuesto de200 caracteres que el dominio/persistencia no imponían.

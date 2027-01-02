@@ -96,8 +96,10 @@ class JsonHttpPostgresTests {
             assertEquals(a.get("asset_id"),again.get("asset_id"));assertEquals(a.get("metadata_version_id"),again.get("metadata_version_id"));
             assertEquals(1,count(f,"catalogo.activo"));assertEquals(1,count(f,"versionado.version_recurso"));assertEquals(2,count(f,"catalogo.ejecucion_descubrimiento"));
             var detail=b.get("/api/v1/projects/"+f.project()+"/assets/"+a.get("asset_id"));assertEquals(200,detail.statusCode());
+            assertEquals("json",data(detail).get("source_type"));assertEquals("inferred",data(detail).get("structure_origin"));assertEquals(1,data(detail).get("metadata_version_number"));
             assertEquals("json_collection",data(detail).get("kind"));assertFalse(detail.body().contains("NO_EXPONER_CELDA"));
             var fields=b.get(fields(f,a));assertEquals(200,fields.statusCode());assertFalse(fields.body().contains("NO_EXPONER_CELDA"));
+            assertTrue(rows(fields).stream().allMatch(c->c.containsKey("keys")&&c.get("keys")==null));
             assertEquals(List.of("/id integer json:integer false","/cliente object json:object true","/cliente/nombre string json:string false","/items array json:array<object> false",
                 "/items/*/sku string json:string false","/items/*/qty integer json:integer false","/nota string json:string true"),
                 rows(fields).stream().map(c->c.get("path")+" "+c.get("logical_type")+" "+c.get("native_type")+" "+c.get("nullable")).toList());

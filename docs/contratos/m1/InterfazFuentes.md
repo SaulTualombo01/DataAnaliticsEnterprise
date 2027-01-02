@@ -36,6 +36,10 @@ incorpora estos formularios: esta entrega se integra únicamente en modulo1_cata
 - Descubrir CSV, JSON, PostgreSQL y MySQL y abrir los activos devueltos en el diccionario real.
   El lector CSV muestra el tipo lógico inferido en lugar de csv:text. En JSON muestra
   el tipo lógico, y el detalle observado en arreglos y campos mixtos.
+- Consultar en el diccionario la versión con su fecha, la procedencia, las claves, los
+  sinónimos y las descripciones (M1-12). Lo que no se conoce aparece como "No determinado",
+  y en CSV y JSON se avisa de que los tipos y nulos se dedujeron de los datos. Véase
+  [CatalogoHttp.md](../CatalogoHttp.md).
 - Mantener el acceso manual por identificador a activos ya conocidos.
 
 Solo se muestran acciones concedidas para el proyecto/fuente. SOURCE no asciende
@@ -99,8 +103,8 @@ Repetir sobre un alcance PostgreSQL ya registrado devuelve 409: la reconciliaci�
 estructural/versionado posterior mantiene su incremento previsto, sin sobrescribir historia.
 
 Contratos 1.0.0: postgres-discovery.openapi.json, postgres-discovery.schema.json y
-postgres-discovery.examples.json. Se conservan fuentes 1.2.0 y catálogo/conexión/CSV
-1.0.0. No cambia la implementación de TC-11, el POM, los 13 SQL ni las claves reales.
+postgres-discovery.examples.json. En M1-08 se conservaron fuentes 1.2.0 y
+catálogo/conexión/CSV 1.0.0; el catálogo es 1.1.0 desde M1-12. No cambia la implementación de TC-11, el POM, los 13 SQL ni las claves reales.
 
 ## Verificación y límites
 

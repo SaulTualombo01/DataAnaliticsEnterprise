@@ -26,10 +26,14 @@ public class CatalogoController {
     record Origen(String namespace,String object_path) { }
     record ActivoHttp(UUID id,UUID source_id,UUID organization_id,UUID project_id,String name,String kind,
             Origen origin,String status,UUID metadata_version_id,String structure_origin,String business_description,
-            List<String> tags,Instant last_discovery_at,Instant updated_at) { }
+            List<String> tags,Instant last_discovery_at,Instant updated_at,String source_type,List<String> synonyms,
+            long metadata_version_number,Instant metadata_version_created_at) { }
     record CampoHttp(UUID id,UUID organization_id,UUID project_id,UUID asset_id,UUID metadata_version_id,
             String name,String path,int position,String native_type,String logical_type,Boolean nullable,
-            String business_description,String status) { }
+            String business_description,String status,List<String> synonyms,List<ClaveHttp> keys) { }
+    /** position y size describen el lugar del campo en una clave compuesta. */
+    record ClaveHttp(String kind,String name,int position,int size,DestinoHttp target) { }
+    record DestinoHttp(String namespace,String name,String field_name,String resolution) { }
     record PageInfo(int page,int page_size,int returned_count,boolean has_next) { }
 
     @GetMapping
@@ -40,7 +44,8 @@ public class CatalogoController {
         var a=catalogo.consultarActivo(proyecto,activo).orElseThrow(NoDisponible::new);
         salida.datos(request,response,new ActivoHttp(a.id(),a.sourceId(),a.organizationId(),a.projectId(),a.name(),code(a.kind()),
                 new Origen(a.originNamespace(),a.originObjectPath()),code(a.status()),a.metadataVersionId(),code(a.structureOrigin()),
-                a.businessDescription(),a.tags(),a.lastDiscoveryAt(),a.updatedAt()));
+                a.businessDescription(),a.tags(),a.lastDiscoveryAt(),a.updatedAt(),code(a.sourceType()),a.synonyms(),
+                a.metadataVersionNumber(),a.metadataVersionCreatedAt()));
     }
 
     @GetMapping("/fields")
@@ -56,8 +61,19 @@ public class CatalogoController {
         var result=catalogo.consultarCamposVersion(proyecto,activo,version,page,size).orElseThrow(NoDisponible::new);
         var fields=result.fields().stream().map(c -> new CampoHttp(c.id(),result.organizationId(),result.projectId(),c.assetId(),
                 result.metadataVersionId(),c.name(),c.path(),c.position(),c.nativeType(),code(c.logicalType()),c.nullable(),
-                c.businessDescription(),code(c.status()))).toList();
+                c.businessDescription(),code(c.status()),c.synonyms(),claves(result.keys(),c.id()))).toList();
         salida.datos(request,response,fields,Map.of("page_info",new PageInfo(page,size,fields.size(),result.hasNext())));
+    }
+    /** null: la estructura no permite conocer las claves. Lista vacía: el origen no declara ninguna para el campo. */
+    private static List<ClaveHttp> claves(CatalogoApi.ClavesVersion claves,UUID campo) {
+        if(!claves.determined()) return null;
+        return claves.constraints().stream().flatMap(r -> r.members().stream().filter(m -> m.sourceFieldId().equals(campo))
+                .map(m -> new ClaveHttp(switch(r.kind()) {
+                    case PK -> "primary_key";
+                    case UNIQUE -> "unique";
+                    case FK -> "foreign_key";
+                },r.name(),m.position(),r.members().size(),r.targetLocator()==null ? null : new DestinoHttp(
+                        r.targetLocator().namespace(),r.targetLocator().name(),m.targetFieldName(),code(r.resolution()))))).toList();
     }
     private static String code(Enum<?> value) { return value.name().toLowerCase(Locale.ROOT); }
 }

@@ -7,6 +7,15 @@ const PROJECT_ID = '2f66e241-dd8b-508f-b5e1-85db372e9f2c'
 const SOURCE_ID = 'a5ab298e-2fc1-5459-af10-c741dcda1635'
 const DISCOVERED_AT = '2026-10-21T15:05:00Z'
 
+const DICTIONARY_DEFAULTS = {
+  source_type: 'postgresql',
+  structure_origin: 'declared',
+  synonyms: [],
+  last_discovery_at: DISCOVERED_AT,
+  metadata_version_number: 1,
+  metadata_version_created_at: DISCOVERED_AT,
+}
+
 const SYNTHETIC_ASSETS: Asset[] = [
   {
     id: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
@@ -21,6 +30,7 @@ const SYNTHETIC_ASSETS: Asset[] = [
     business_description: 'Pedidos cerrados del comercio de ejemplo.',
     tags: ['ventas'],
     updated_at: DISCOVERED_AT,
+    ...DICTIONARY_DEFAULTS,
   },
   {
     id: '9b2d4c1a-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
@@ -35,6 +45,7 @@ const SYNTHETIC_ASSETS: Asset[] = [
     business_description: 'Sesiones de navegación de la tienda en línea.',
     tags: ['web'],
     updated_at: DISCOVERED_AT,
+    ...DICTIONARY_DEFAULTS,
   },
   {
     id: '1e4f8a2b-3c5d-4e6f-9a7b-8c9d0e1f2a3b',
@@ -49,6 +60,7 @@ const SYNTHETIC_ASSETS: Asset[] = [
     business_description: null,
     tags: ['logistica'],
     updated_at: DISCOVERED_AT,
+    ...DICTIONARY_DEFAULTS,
   },
 ]
 

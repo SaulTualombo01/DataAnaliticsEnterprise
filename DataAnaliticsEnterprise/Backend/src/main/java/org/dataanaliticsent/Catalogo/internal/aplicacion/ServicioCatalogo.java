@@ -74,11 +74,18 @@ public class ServicioCatalogo implements CatalogoApi {
         UUID actor = identidad.usuarioId();
         autorizacion.exigir(actor, SolicitudAcceso.recurso("m1.assets.read", proyectoId,
                 SolicitudAcceso.TipoRecurso.ASSET, activoId));
-        return datos.buscarActivo(proyectoId, activoId).map(a -> new DetalleActivo(a.id(), a.projectId(), a.sourceId(),
-                a.name(), TipoActivo.valueOf(a.kind().name()), a.originNamespace(), a.originObjectPath(),
-                EstadoActivo.valueOf(a.status().name()), OrigenEstructura.valueOf(a.structureOrigin().name()),
-                a.businessDescription(), a.synonyms(), a.metadataVersionId(), a.lastDiscoveryAt(), a.updatedAt(), a.revision(),
-                datos.organizacionDelProyecto(proyectoId), datos.etiquetasActivo(proyectoId,activoId)));
+        return datos.buscarActivo(proyectoId, activoId).map(a -> {
+            var fuente = datos.buscarFuente(proyectoId, a.sourceId())
+                    .orElseThrow(() -> new IllegalStateException("El activo no tiene una fuente legible"));
+            var version = datos.buscarVersion(proyectoId, activoId, a.metadataVersionId())
+                    .orElseThrow(() -> new IllegalStateException("El activo no tiene una versión de metadatos legible"));
+            return new DetalleActivo(a.id(), a.projectId(), a.sourceId(),
+                    a.name(), TipoActivo.valueOf(a.kind().name()), a.originNamespace(), a.originObjectPath(),
+                    EstadoActivo.valueOf(a.status().name()), OrigenEstructura.valueOf(a.structureOrigin().name()),
+                    a.businessDescription(), a.synonyms(), a.metadataVersionId(), a.lastDiscoveryAt(), a.updatedAt(), a.revision(),
+                    datos.organizacionDelProyecto(proyectoId), datos.etiquetasActivo(proyectoId, activoId),
+                    TipoFuente.valueOf(fuente.type().name()), version.number(), version.createdAt());
+        });
     }
 
     @Override
@@ -109,14 +116,16 @@ public class ServicioCatalogo implements CatalogoApi {
             autorizacion.exigir(actor,SolicitudAcceso.recurso("m1.metadata.history.read",proyectoId,
                     SolicitudAcceso.TipoRecurso.ASSET,activoId));
         }
-        if(!datos.existeVersion(proyectoId,activoId,versionId)) return Optional.empty();
+        if(datos.buscarVersion(proyectoId,activoId,versionId).isEmpty()) return Optional.empty();
         var filas=datos.paginaCamposVersion(proyectoId,activoId,versionId,(long)(page-1)*pageSize,pageSize+1);
         boolean hasNext=filas.size()>pageSize;
         var campos=filas.stream().limit(pageSize).map(c -> new CampoCatalogo(c.id(),c.projectId(),c.assetId(),
                 c.name(),c.path(),c.position(),c.nativeType(),TipoLogico.valueOf(c.logicalType().name()),c.nullable(),
                 c.businessDescription(),c.synonyms(),EstadoCampo.valueOf(c.status().name()))).toList();
         return Optional.of(new PaginaCampos(datos.organizacionDelProyecto(proyectoId),proyectoId,activoId,versionId,
-                page,pageSize,campos,hasNext));
+                page,pageSize,campos,hasNext,datos.restriccionesVersion(proyectoId,activoId,versionId)
+                    .map(claves -> new ClavesVersion(true,claves.stream().map(ServicioCatalogo::restriccion).toList()))
+                    .orElseGet(() -> new ClavesVersion(false,List.of()))));
     }
 
     @Override
@@ -124,11 +133,15 @@ public class ServicioCatalogo implements CatalogoApi {
         UUID actor = identidad.usuarioId();
         autorizacion.exigir(actor, SolicitudAcceso.recurso("m1.dictionary.read", proyectoId,
                 SolicitudAcceso.TipoRecurso.ASSET, activoId));
-        return datos.listarRestricciones(proyectoId,activoId).stream().map(c -> new RestriccionCatalogo(
+        return datos.listarRestricciones(proyectoId,activoId).stream().map(ServicioCatalogo::restriccion).toList();
+    }
+
+    private static RestriccionCatalogo restriccion(RestriccionDatos c) {
+        return new RestriccionCatalogo(
                 c.id(),c.projectId(),c.assetId(),c.name(),TipoRestriccion.valueOf(c.kind().name()),OrigenEstructura.DECLARED,
                 c.targetAssetId(),c.targetLocator()==null ? null : new ReferenciaTabla(c.targetLocator().namespace(),c.targetLocator().name()),
                 ResolucionReferencia.valueOf(c.resolution().name()),c.members().stream().map(m ->
-                    new MiembroRestriccion(m.position(),m.sourceFieldId(),m.targetFieldName())).toList())).toList();
+                    new MiembroRestriccion(m.position(),m.sourceFieldId(),m.targetFieldName())).toList());
     }
 
 }

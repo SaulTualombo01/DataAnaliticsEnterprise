@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "M1 consultas HTTP implementadas",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Base técnica de intercambio M1 adoptada por David el 13-11-2026. Detalle y campos implementados, con sesión TICSESSION. No incluye CRUD, listado de fuentes ni lectura de contenido TC13. La aceptación de otros responsables no se presume."
   },
   "servers": [
@@ -461,6 +461,32 @@
           },
           "id": {
             "$ref": "#/components/schemas/Identifier"
+          },
+          "source_type": {
+            "enum": [
+              "postgresql",
+              "mysql",
+              "csv",
+              "json",
+              "rest"
+            ],
+            "description": "Tipo de la fuente de la que procede el activo."
+          },
+          "synonyms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Nombres alternativos aportados por personas. Vacío si no hay aportes."
+          },
+          "metadata_version_number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Número correlativo de metadata_version_id dentro del activo."
+          },
+          "metadata_version_created_at": {
+            "$ref": "#/components/schemas/Timestamp"
           }
         },
         "required": [
@@ -477,7 +503,11 @@
           "business_description",
           "tags",
           "last_discovery_at",
-          "updated_at"
+          "updated_at",
+          "source_type",
+          "synonyms",
+          "metadata_version_number",
+          "metadata_version_created_at"
         ],
         "additionalProperties": true
       },
@@ -495,6 +525,53 @@
           "data",
           "meta"
         ],
+        "additionalProperties": true
+      },
+      "FieldKey": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "position",
+          "size",
+          "target"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "primary_key",
+              "unique",
+              "foreign_key"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Lugar del campo en la clave."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Cantidad de campos de la clave; mayor que 1 si es compuesta."
+          },
+          "target": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeyTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Destino de una clave foránea; null en las demás."
+          }
+        },
         "additionalProperties": true
       },
       "FieldList": {
@@ -587,6 +664,24 @@
               "active",
               "missing"
             ]
+          },
+          "synonyms": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Nombres alternativos aportados por personas. Vacío si no hay aportes."
+          },
+          "keys": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FieldKey"
+            },
+            "description": "null: la estructura no permite conocer las claves. Lista vacía: el origen no declara ninguna para este campo."
           }
         },
         "required": [
@@ -602,7 +697,9 @@
           "business_description",
           "organization_id",
           "project_id",
-          "status"
+          "status",
+          "synonyms",
+          "keys"
         ],
         "additionalProperties": true
       },
@@ -610,6 +707,38 @@
         "type": "string",
         "format": "uuid",
         "pattern": "^[0-9a-f-]{36}$"
+      },
+      "KeyTarget": {
+        "type": "object",
+        "required": [
+          "namespace",
+          "name",
+          "field_name",
+          "resolution"
+        ],
+        "properties": {
+          "namespace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "field_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null si el origen no permite conocer la columna destino."
+          },
+          "resolution": {
+            "enum": [
+              "resolved",
+              "unresolved",
+              "not_accessible"
+            ]
+          }
+        },
+        "additionalProperties": true
       },
       "ListMeta": {
         "allOf": [

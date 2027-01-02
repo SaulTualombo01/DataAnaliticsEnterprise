@@ -110,6 +110,19 @@ class ServicioCatalogoTests {
         assertNull(error.getCause());
     }
 
+    @Test void clavesNoDeterminadasNoSeConfundenConUnaVersionSinClaves() {
+        UUID asset = UUID.randomUUID(), version = UUID.randomUUID();
+        var activo = new ActivoDatos(asset, project, source, "clientes", ActivoDatos.Tipo.TABLE, "public", "clientes",
+                ActivoDatos.Estado.ACTIVE, ActivoDatos.Origen.DECLARED, null, List.of(), version, now, now, 0);
+        when(datos.buscarActivo(project, asset)).thenReturn(Optional.of(activo));
+        when(datos.buscarVersion(project, asset, version)).thenReturn(Optional.of(new VersionCatalogo(version, 1, now)));
+        when(datos.restriccionesVersion(project, asset, version)).thenReturn(Optional.empty(), Optional.of(List.of()));
+        assertFalse(api.consultarCamposVersion(project, asset, version, 1, 25).orElseThrow().keys().determined());
+        var sinClaves = api.consultarCamposVersion(project, asset, version, 1, 25).orElseThrow().keys();
+        assertTrue(sinClaves.determined());
+        assertTrue(sinClaves.constraints().isEmpty());
+    }
+
     private FuenteDatos fuente(FuenteDatos.Estado estado) {
         return new FuenteDatos(source, project, "Origen", FuenteDatos.Tipo.POSTGRESQL, estado,
                 Map.of("host", "localhost", "port", "5432", "database", "fixture"),

@@ -44,7 +44,7 @@ def main():
     m1=ROOT/'docs/contratos/m1'
     m1_schema=json.loads((m1/'catalogo-http.schema.json').read_text(encoding='utf-8'))
     m1_spec=json.loads((m1/'catalogo-http.openapi.json').read_text(encoding='utf-8'))
-    assert m1_spec['info']['version']=='1.0.0'
+    assert m1_spec['info']['version']=='1.1.0'
     validate(m1_spec); Draft202012Validator.check_schema(m1_schema)
     m1_examples=json.loads((m1/'catalogo.examples.json').read_text(encoding='utf-8'))
     for example in m1_examples.values():
@@ -68,7 +68,7 @@ def main():
             if response['schema']=='ReadResponse':validate_read(body['data'])
             if response['schema']=='ReceiptResponse':assert not set(body['data'])&{'records','rows','values'}
         print(f'TC-12 {label}: {len(responses)} respuestas HTTP y bytes canónicos válidos.')
-    print(f'OpenAPI M1 válido; {len(m1_examples)} ejemplos válidos. Base técnica v1.0.0.')
+    print(f'OpenAPI M1 válido; {len(m1_examples)} ejemplos válidos. Catálogo v1.1.0.')
     m1_evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m104.json'
     if m1_evidence.exists():
         responses=json.loads(m1_evidence.read_text(encoding='utf-8'))
