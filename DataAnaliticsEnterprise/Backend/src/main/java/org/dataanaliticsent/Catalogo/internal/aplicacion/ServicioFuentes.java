@@ -20,8 +20,9 @@ public class ServicioFuentes implements FuentesApi {
     private final Clock clock;
     private final boolean local;
     private final RepositorioCsv archivos;
-    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock,@org.springframework.beans.factory.annotation.Value("${tic.secrets.allow-local-insecure:false}") boolean local,RepositorioCsv archivos){
-        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;this.local=local;this.archivos=archivos;
+    private final RepositorioJson archivosJson;
+    public ServicioFuentes(IdentidadActualApi identidad,AutorizacionApi permisos,RepositorioFuentes datos,Clock clock,@org.springframework.beans.factory.annotation.Value("${tic.secrets.allow-local-insecure:false}") boolean local,RepositorioCsv archivos,RepositorioJson archivosJson){
+        this.identidad=identidad;this.permisos=permisos;this.datos=datos;this.clock=clock;this.local=local;this.archivos=archivos;this.archivosJson=archivosJson;
     }
     private static FuentesException error(FuentesException.Tipo t){return new FuentesException(t);}
     private static String texto(String s,int max){
@@ -29,19 +30,31 @@ public class ServicioFuentes implements FuentesApi {
         return s.strip();
     }
     private static UUID id(UUID id){if(id==null)throw error(FuentesException.Tipo.INVALIDA);return id;}
+    private static UUID archivo(Map<String,String> map){
+        try{
+            String ref=map.get("file_ref");UUID file=UUID.fromString(ref);
+            if(file.toString().equals(ref))return file;
+        }catch(IllegalArgumentException|NullPointerException e){throw error(FuentesException.Tipo.INVALIDA);}
+        throw error(FuentesException.Tipo.INVALIDA);
+    }
     private Map<String,String> configuration(UUID project,Tipo type,Map<String,String> map){
         if(type==Tipo.CSV){
             if(map==null||!map.keySet().equals(Set.of("file_ref","encoding","delimiter"))||!"utf-8".equals(map.get("encoding")))throw error(FuentesException.Tipo.INVALIDA);
-            UUID file;try{String ref=map.get("file_ref");file=UUID.fromString(ref);if(!file.toString().equals(ref))throw error(FuentesException.Tipo.INVALIDA);}
-            catch(IllegalArgumentException|NullPointerException e){throw error(FuentesException.Tipo.INVALIDA);}
-            var registered=archivos.archivo(project,file).orElseThrow(()->error(FuentesException.Tipo.INVALIDA));
+            var registered=archivos.archivo(project,archivo(map)).orElseThrow(()->error(FuentesException.Tipo.INVALIDA));
             if(!registered.delimiter().equals(map.get("delimiter")))throw error(FuentesException.Tipo.INVALIDA);
             return Map.copyOf(map);
         }
-        if(type!=Tipo.POSTGRESQL)throw error(FuentesException.Tipo.INVALIDA);
+        if(type==Tipo.JSON){
+            if(map==null||!map.keySet().equals(Set.of("file_ref","records_pointer")))throw error(FuentesException.Tipo.INVALIDA);
+            var registered=archivosJson.archivo(project,archivo(map)).orElseThrow(()->error(FuentesException.Tipo.INVALIDA));
+            if(!registered.recordsPointer().equals(map.get("records_pointer")))throw error(FuentesException.Tipo.INVALIDA);
+            return Map.copyOf(map);
+        }
+        if(type!=Tipo.POSTGRESQL&&type!=Tipo.MYSQL)throw error(FuentesException.Tipo.INVALIDA);
         try {
             if(map==null||!(map.keySet().equals(Set.of("host","port","database"))||map.keySet().equals(Set.of("host","port","database","sslmode"))))throw error(FuentesException.Tipo.INVALIDA);
             String host=texto(map.get("host"),253),port=texto(map.get("port"),5),database=texto(map.get("database"),200);
+            if(type==Tipo.MYSQL&&(database.length()>64||Set.of("mysql","information_schema","performance_schema","sys").contains(database.toLowerCase(java.util.Locale.ROOT))))throw error(FuentesException.Tipo.INVALIDA);
             if(!port.matches("[0-9]{1,5}")||Integer.parseInt(port)<1||Integer.parseInt(port)>65535)throw error(FuentesException.Tipo.INVALIDA);
             if(host.chars().anyMatch(c->"@/?#%\\".indexOf(c)>=0))throw error(FuentesException.Tipo.INVALIDA);
             if(new URI("postgresql",null,host,Integer.parseInt(port),null,null,null).getHost()==null)throw error(FuentesException.Tipo.INVALIDA);

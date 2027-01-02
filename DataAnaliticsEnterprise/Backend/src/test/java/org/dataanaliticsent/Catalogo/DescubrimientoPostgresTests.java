@@ -140,15 +140,95 @@ class DescubrimientoPostgresTests {
         assertEquals(Codigo.CONFIGURACION_ORIGEN,error.codigo()); assertEquals(0,activos(f));
     }
 
-    @Test void repeticionConDuplicadoRevierteHastaTablasNuevasDelMismoLote() {
+    @Test void redescubrirSinCambiosConservaIdsYContenidoManualSinNuevasVersiones() {
+        Fixture f=fixture("GESTOR_CATALOGO","fixture");
+        var primero=descubrir(f,"m103_core"); var child=tabla(primero,"child");
+        jdbc.sql("UPDATE catalogo.activo SET business_description='Pedidos de clientes',synonyms='{ventas}' WHERE id=:id")
+                .param("id",child.assetId()).update();
+        jdbc.sql("UPDATE catalogo.campo SET business_description='Importe con IVA' WHERE asset_id=:id AND name='amount'")
+                .param("id",child.assetId()).update();
+        var segundo=descubrir(f,"m103_core");
+        assertEquals(List.of(DescubrimientoPostgresApi.Cambio.UNCHANGED,DescubrimientoPostgresApi.Cambio.UNCHANGED),
+                segundo.tables().stream().map(DescubrimientoPostgresApi.TablaRegistrada::outcome).toList());
+        assertEquals(child.assetId(),tabla(segundo,"child").assetId());
+        assertEquals(child.metadataVersionId(),tabla(segundo,"child").metadataVersionId());
+        assertEquals(2,activos(f)); assertEquals(2L,versiones(f));
+        var detalle=catalogo.consultarActivo(f.project(),child.assetId()).orElseThrow();
+        assertEquals("Pedidos de clientes",detalle.businessDescription()); assertEquals(0,detalle.revision());
+        assertEquals("Importe con IVA",jdbc.sql("SELECT business_description FROM catalogo.campo WHERE asset_id=:id AND name='amount'")
+                .param("id",child.assetId()).query(String.class).single());
+        assertEquals(2L,jdbc.sql("SELECT count(*) FROM catalogo.ejecucion_descubrimiento WHERE project_id=:id AND status='COMPLETED'")
+                .param("id",f.project()).query(Long.class).single());
+        assertEquals(2L,jdbc.sql("""
+                SELECT count(*) FROM catalogo.resultado_descubrimiento_activo WHERE project_id=:project
+                    AND discovery_execution_id=:execution AND outcome='UNCHANGED'
+                """).param("project",f.project()).param("execution",segundo.executionId()).query(Long.class).single());
+    }
+
+    @Test void redescubrirConCambiosVersionaConservaIdsYMarcaColumnasAusentes() {
+        Fixture f=fixture("GESTOR_CATALOGO","fixture");
+        var primero=descubrir(f,"m103_core"); var child=tabla(primero,"child"); var parent=tabla(primero,"parent");
+        var antes=catalogo.listarCampos(f.project(),child.assetId());
+        jdbc.sql("UPDATE catalogo.campo SET business_description='Importe con IVA' WHERE asset_id=:id AND name='amount'")
+                .param("id",child.assetId()).update();
+        doAnswer(inv->{
+            @SuppressWarnings("unchecked") var tablas=(List<ExtractorPostgres.Tabla>)inv.callRealMethod();
+            return tablas.stream().map(t->!t.locator().name().equals("child")?t:new ExtractorPostgres.Tabla(t.locator(),
+                    java.util.stream.Stream.concat(t.columns().stream().filter(c->!c.name().equals("flag"))
+                            .map(c->!c.name().equals("amount")?c:new ExtractorPostgres.Columna(c.name(),c.position(),"numeric(12,2)",c.logicalType(),c.nullable())),
+                        java.util.stream.Stream.of(new ExtractorPostgres.Columna("nota",12,"text",
+                            org.dataanaliticsent.Catalogo.internal.dominio.CampoDatos.TipoLogico.STRING,true))).toList(),t.keys())).toList();
+        }).when(extractor).extraer(any(),any());
+        var segundo=descubrir(f,"m103_core");
+        assertEquals(DescubrimientoPostgresApi.Cambio.CHANGED,tabla(segundo,"child").outcome());
+        assertEquals(DescubrimientoPostgresApi.Cambio.UNCHANGED,tabla(segundo,"parent").outcome());
+        assertEquals(child.assetId(),tabla(segundo,"child").assetId());
+        assertNotEquals(child.metadataVersionId(),tabla(segundo,"child").metadataVersionId());
+        assertEquals(2,activos(f)); assertEquals(3L,versiones(f));
+        assertEquals(child.metadataVersionId(),jdbc.sql("SELECT previous_version_id FROM versionado.version_recurso WHERE id=:id AND number=2")
+                .param("id",tabla(segundo,"child").metadataVersionId()).query(UUID.class).single());
+        var despues=catalogo.listarCampos(f.project(),child.assetId());
+        var id=antes.stream().filter(c->c.name().equals("amount")).findFirst().orElseThrow().id();
+        var amount=despues.stream().filter(c->c.name().equals("amount")).findFirst().orElseThrow();
+        assertEquals(id,amount.id()); assertEquals("numeric(12,2)",amount.nativeType());
+        assertEquals("Importe con IVA",jdbc.sql("SELECT business_description FROM catalogo.campo WHERE id=:id")
+                .param("id",id).query(String.class).single());
+        assertEquals("missing",jdbc.sql("SELECT status FROM catalogo.campo WHERE asset_id=:id AND name='flag'")
+                .param("id",child.assetId()).query(String.class).single());
+        assertEquals(antes.size()+1,jdbc.sql("SELECT count(*) FROM catalogo.campo WHERE asset_id=:id").param("id",child.assetId()).query(Long.class).single());
+        var fk=catalogo.listarRestricciones(f.project(),child.assetId()).stream()
+                .filter(k->k.name().equals("child_parent_fk")).findFirst().orElseThrow();
+        assertEquals(parent.assetId(),fk.targetAssetId());
+        assertEquals(1L,jdbc.sql("SELECT revision FROM catalogo.activo WHERE id=:id").param("id",child.assetId()).query(Long.class).single());
+        assertEquals(1L,jdbc.sql("SELECT count(*) FROM auditoria.evento WHERE resource_id=:id AND action='m1.assets.rediscover'")
+                .param("id",child.assetId()).query(Long.class).single());
+    }
+
+    @Test void tablaAusenteQuedaMissingYAlReaparecerConservaSuId() {
+        Fixture f=fixture("GESTOR_CATALOGO","fixture");
+        var child=tabla(descubrir(f,"m103_core"),"child");
+        doAnswer(inv->{
+            @SuppressWarnings("unchecked") var tablas=(List<ExtractorPostgres.Tabla>)inv.callRealMethod();
+            return tablas.stream().filter(t->!t.locator().name().equals("child")).toList();
+        }).when(extractor).extraer(any(),any());
+        var sinChild=descubrir(f,"m103_core");
+        assertEquals(List.of("parent"),sinChild.tables().stream().map(DescubrimientoPostgresApi.TablaRegistrada::name).toList());
+        assertEquals(List.of(child.assetId()),sinChild.missingTables().stream().map(DescubrimientoPostgresApi.TablaAusente::assetId).toList());
+        assertEquals("missing",jdbc.sql("SELECT status FROM catalogo.activo WHERE id=:id").param("id",child.assetId()).query(String.class).single());
+        reset(extractor);
+        var deNuevo=descubrir(f,"m103_core");
+        assertEquals(child.assetId(),tabla(deNuevo,"child").assetId());
+        assertEquals(DescubrimientoPostgresApi.Cambio.CHANGED,tabla(deNuevo,"child").outcome());
+        assertEquals("active",jdbc.sql("SELECT status FROM catalogo.activo WHERE id=:id").param("id",child.assetId()).query(String.class).single());
+        assertEquals(2,activos(f)); assertEquals(4L,versiones(f));
+    }
+
+    @Test void ampliarAlcanceSoloCreaLasTablasNuevas() {
         Fixture f=fixture("GESTOR_CATALOGO","fixture"); descubrir(f,"m103_core");
-        assertThrows(ConflictoCatalogoException.class,()->discovery.descubrir(new DescubrimientoPostgresApi.Solicitud(
-                f.project(),f.source(),List.of("m103_cycle","m103_core"))));
-        assertEquals(2,activos(f));
-        assertEquals(2L,jdbc.sql("SELECT count(*) FROM versionado.version_recurso WHERE project_id=:id")
-                .param("id",f.project()).query(Long.class).single());
-        assertEquals(1L,jdbc.sql("SELECT count(*) FROM auditoria.evento WHERE project_id=:id AND action='m1.discovery.complete'")
-                .param("id",f.project()).query(Long.class).single());
+        var r=discovery.descubrir(new DescubrimientoPostgresApi.Solicitud(f.project(),f.source(),List.of("m103_cycle","m103_core")));
+        assertEquals(4,activos(f)); assertEquals(4L,versiones(f));
+        assertEquals(2L,r.tables().stream().filter(t->t.outcome()==DescubrimientoPostgresApi.Cambio.CREATED).count());
+        assertTrue(r.missingTables().isEmpty());
     }
 
     @Test void esquemaVacioConservaObservacionSinInventarActivos() {
@@ -188,6 +268,9 @@ class DescubrimientoPostgresTests {
     }
     private DescubrimientoPostgresApi.TablaRegistrada tabla(DescubrimientoPostgresApi.Resultado r,String name) {
         return r.tables().stream().filter(t->t.name().equals(name)).findFirst().orElseThrow();
+    }
+    private long versiones(Fixture f) {
+        return jdbc.sql("SELECT count(*) FROM versionado.version_recurso WHERE project_id=:id").param("id",f.project()).query(Long.class).single();
     }
     private long activos(Fixture f) {
         return jdbc.sql("SELECT count(*) FROM catalogo.activo WHERE project_id=:id").param("id",f.project()).query(Long.class).single();

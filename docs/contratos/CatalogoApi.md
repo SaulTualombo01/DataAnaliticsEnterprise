@@ -92,8 +92,11 @@ Los nombres Java usan camelCase. La futura serialización HTTP debe conciliarse
 con snake_case y los esquemas M1 candidatos; no se modifican esos documentos ni se
 presentan como aprobados por el equipo. M1-03 incorpora DescubrimientoPostgresApi
 (ver DescubrimientoPostgres.md); M1-04 incorpora las consultas web, contrato/mocks y demostración; ver CatalogoHttp.md.
-DetalleActivo incluye organización derivada y etiquetas activas reales. PaginaCampos
-incluye contexto, versión y hasNext; la persistencia pagina el snapshot inmutable
+DetalleActivo incluye organización derivada, etiquetas activas reales, tipo de fuente y
+número y fecha de la versión actual. Un alta Java declarada no aporta claves, así que su
+versión inicial consta sin ninguna; el descubrimiento sí las registra. PaginaCampos
+incluye contexto, versión, hasNext y las claves de esa versión (ClavesVersion, donde
+determined=false significa que no se pueden conocer, no que falten); la persistencia pagina el snapshot inmutable
 antes de devolverlo, sin mezclar sus campos con los actuales.
 
 ## Verificación

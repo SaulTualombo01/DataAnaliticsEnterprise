@@ -37,7 +37,7 @@ en un localizador estructurado, sin concatenarlos como SQL o interpretar su cont
 
 ## Acceso protegido — actualización M1-06
 
-Desde el20/11/2026 el descubrimiento usa AccesoPostgresProtegido y la API pública
+Desde el20/11/2026 el descubrimiento usa AccesoFuentesProtegido y la API pública
 SecretosApi de TC-11 con el proveedor real de M1. Se retiró el adaptador provisional
 AccesoPostgresConfigurado. Los alias TIC_SOURCE_* no se consultan en producción;
 las referencias anteriores requieren ingreso explícito de material y vinculación
@@ -83,15 +83,46 @@ migraciones ni checksums. CatalogoApi.listarRestricciones usa m1.dictionary.read
 y devuelve DTO públicos con miembros ordenados y estado de resolución.
 
 Si la fuente cambia, se deshabilita o se revoca el permiso antes de publicar,
-la publicación se rechaza. Un localizador ya catalogado produce conflicto y
-revierte todo el lote, incluidas tablas nuevas previas al conflicto. No se
-implementa todavía redescubrimiento/idempotencia de M1-11, detección de bajas ni
-restauración. Un esquema vacío no retira activos existentes.
+la publicación se rechaza.
+
+## Redescubrimiento sin duplicar (M1-11)
+
+Volver a descubrir una fuente, PostgreSQL o MySQL, reconcilia el resultado con el
+catálogo vigente en la misma transacción de publicación. No hay migración nueva:
+se usan el estado `missing` y las tablas de ejecución y resultado de V64.
+
+- **Identidad estable.** Un activo se reconoce por su fuente, esquema y nombre.
+  Un campo se reconoce por su ruta dentro del activo, y una restricción por su
+  definición completa. Los IDs ya catalogados se conservan, así que las
+  concesiones por ASSET, los recibos TC13 y las etiquetas siguen siendo válidos.
+- **Contenido manual.** Las descripciones, los sinónimos y las etiquetas del
+  activo y de sus campos nunca se sobrescriben.
+- **Versiones.** Solo un cambio técnico crea una versión nueva: nombre, tipos,
+  nulabilidad, posición, columnas nuevas o ausentes, restricciones o estado. La
+  versión nueva es la siguiente de la cadena, enlaza la anterior y queda
+  auditada como `m1.assets.rediscover`, con `revision`+1. Si no hay cambios, el
+  resultado es `UNCHANGED` y solo se actualiza `last_discovery_at`.
+- **Ausencias.** Una columna que desaparece queda en `missing` y conserva su ID.
+  Un activo activo del alcance pedido (los esquemas de la solicitud, o la base
+  en MySQL) que el origen ya no devuelve pasa a `missing`. Recibe una versión
+  nueva y el evento `m1.assets.missing`, y aparece en `missing_tables`. Nada se
+  borra. Si reaparece, recupera su mismo ID como `CHANGED`.
+- **Activos retirados.** No se reactivan.
+- **Alcance parcial.** Los activos de esquemas fuera de la solicitud no se tocan.
+  Un fallo o un límite excedido no publica nada, de modo que nunca se infiere una
+  desaparición a partir de un resultado parcial.
+- **Seguimiento.** Cada publicación crea una `ejecucion_descubrimiento` en estado
+  COMPLETED y un `resultado_descubrimiento_activo` por activo, con su resultado,
+  la versión anterior y la nueva. El evento `m1.discovery.complete` añade
+  `execution_id` y los conteos por resultado.
+- **Renombrados.** No se detectan. Un renombrado aparece como un activo ausente
+  más uno nuevo, que el responsable debe revisar.
 
 ## Resultado y errores
 
-Resultado contiene correlación, fuente/proyecto, instante y recibos de tablas
-con IDs, versión y conteos de columnas/restricciones. Los detalles se consultan
+Resultado contiene correlación, fuente/proyecto, instante, `execution_id`,
+recibos de tablas con IDs, versión vigente, conteos de columnas activas y
+restricciones, y `outcome` (CREATED, CHANGED o UNCHANGED), más `missing_tables`. Los detalles se consultan
 mediante CatalogoApi con sus permisos propios. La fecha es la de publicación de
 la observación; no hay lectura de filas ni fecha de extracción de contenido.
 

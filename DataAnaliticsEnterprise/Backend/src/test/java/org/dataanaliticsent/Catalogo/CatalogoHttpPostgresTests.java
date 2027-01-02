@@ -73,6 +73,48 @@ class CatalogoHttpPostgresTests {
         }
     }
 
+    @Test void diccionarioMuestraVersionProcedenciaYClavesDelOrigen() throws Exception {
+        Fixture f=fixture("GESTOR_CATALOGO"); var child=descubrirChild(f);
+        try(Browser b=login(f)) {
+            var d=data(b.get(ruta(f,child.assetId())));
+            assertEquals("postgresql",d.get("source_type")); assertEquals("declared",d.get("structure_origin"));
+            assertEquals(1,d.get("metadata_version_number")); assertNotNull(d.get("metadata_version_created_at"));
+            assertEquals(List.of(),d.get("synonyms"));
+            var campos=porNombre(b.get(campos(f,child)));
+            assertEquals(List.of(clave("primary_key","child_pkey",1,1,null)),campos.get("id").get("keys"));
+            assertEquals(List.of(),campos.get("amount").get("keys"));
+            assertEquals(List.of(clave("foreign_key","child_parent_fk",1,2,destino("m103_core","parent","code","resolved"))),campos.get("code").get("keys"));
+            assertEquals(List.of(clave("foreign_key","child_parent_fk",2,2,destino("m103_core","parent","tenant","resolved"))),campos.get("tenant").get("keys"));
+            assertEquals(List.of(clave("foreign_key","child_hidden_fk",1,1,destino("m103_target","hidden_target",null,"not_accessible"))),campos.get("hidden_ref").get("keys"));
+        }
+    }
+
+    @Test void redescubrimientoConservaAportesManualesEnElDiccionario() throws Exception {
+        Fixture f=fixture("GESTOR_CATALOGO"); var child=descubrirChild(f);
+        jdbc.sql("UPDATE catalogo.activo SET business_description='Pedidos de clientes',synonyms='{ventas,ordenes}' WHERE id=:id").param("id",child.assetId()).update();
+        jdbc.sql("UPDATE catalogo.campo SET business_description='Importe con IVA',synonyms='{total}',native_type='numeric(8,2)' WHERE asset_id=:id AND name='amount'")
+                .param("id",child.assetId()).update();
+        var nueva=descubrirChild(f);
+        assertEquals(DescubrimientoPostgresApi.Cambio.CHANGED,nueva.outcome());
+        try(Browser b=login(f)) {
+            var d=data(b.get(ruta(f,child.assetId())));
+            assertEquals("Pedidos de clientes",d.get("business_description")); assertEquals(List.of("ventas","ordenes"),d.get("synonyms"));
+            assertEquals(2,d.get("metadata_version_number"));
+            var amount=porNombre(b.get(campos(f,nueva))).get("amount");
+            assertEquals("numeric(10,2)",amount.get("native_type")); assertEquals("Importe con IVA",amount.get("business_description"));
+            assertEquals(List.of("total"),amount.get("synonyms"));
+            assertNull(porNombre(b.get(campos(f,child))).get("amount").get("business_description"));
+        }
+    }
+
+    @Test void versionAnteriorAlRegistroDeClavesLasDeclaraDesconocidas() throws Exception {
+        Fixture f=fixture("GESTOR_CATALOGO"); var a=alta(f,false); UUID antigua=segundaVersion(f,a,false);
+        try(Browser b=login(f)) {
+            var r=b.get(ruta(f,a.id())+"/fields?metadata_version_id="+antigua); assertEquals(200,r.statusCode());
+            assertTrue(lista(r).stream().allMatch(c->c.containsKey("keys") && c.get("keys")==null));
+        }
+    }
+
     @Test void anonimoNoSeAutenticaConCabecerasDelCliente() throws Exception {
         Fixture f=fixture("GESTOR_CATALOGO"); var a=alta(f,false);
         try(Browser b=new Browser()) {
@@ -242,12 +284,31 @@ class CatalogoHttpPostgresTests {
         }
     }
 
-    private UUID segundaVersion(Fixture f,RegistroActivo a) throws Exception {
+    private DescubrimientoPostgresApi.TablaRegistrada descubrirChild(Fixture f) {
+        return como(f,()->descubrimiento.descubrir(new DescubrimientoPostgresApi.Solicitud(f.project(),f.source(),List.of("m103_core"))))
+                .tables().stream().filter(t->t.name().equals("child")).findFirst().orElseThrow();
+    }
+    private String campos(Fixture f,DescubrimientoPostgresApi.TablaRegistrada t) {
+        return ruta(f,t.assetId())+"/fields?metadata_version_id="+t.metadataVersionId()+"&page_size=100";
+    }
+    private Map<Object,Map<String,Object>> porNombre(HttpResponse<String> r) {
+        assertEquals(200,r.statusCode(),r.body());
+        return lista(r).stream().collect(java.util.stream.Collectors.toMap(c->c.get("name"),c->c));
+    }
+    private Map<String,Object> clave(String kind,String name,int position,int size,Map<String,Object> target) {
+        var k=new java.util.HashMap<String,Object>(Map.of("kind",kind,"name",name,"position",position,"size",size)); k.put("target",target); return k;
+    }
+    private Map<String,Object> destino(String namespace,String name,String field,String resolution) {
+        var d=new java.util.HashMap<String,Object>(Map.of("namespace",namespace,"name",name,"resolution",resolution)); d.put("field_name",field); return d;
+    }
+    private UUID segundaVersion(Fixture f,RegistroActivo a) throws Exception { return segundaVersion(f,a,true); }
+    private UUID segundaVersion(Fixture f,RegistroActivo a,boolean conClaves) throws Exception {
         String raw=jdbc.sql("SELECT state_payload::text FROM versionado.version_recurso WHERE id=:id").param("id",a.metadataVersionId()).query(String.class).single();
         ObjectNode node=(ObjectNode)json.readTree(raw); UUID next=UUID.randomUUID(),event=UUID.randomUUID();
         ((ObjectNode)node.get("activo")).put("metadataVersionId",next.toString());
         ((ObjectNode)node.get("activo")).put("revision",1);
         ((ObjectNode)node.get("campos").get(0)).put("name","id_v2");
+        if(!conClaves) node.remove("restricciones");
         String payload=json.writeValueAsString(node);
         jdbc.sql("INSERT INTO auditoria.evento(id,actor_type,actor_id,project_id,resource_type,resource_id,action,occurred_at,outcome) VALUES(:id,'USER',:actor,:project,'catalogo.activo',:asset,'fixture.version',now(),'SUCCESS')")
                 .param("id",event).param("actor",f.user()).param("project",f.project()).param("asset",a.id()).update();

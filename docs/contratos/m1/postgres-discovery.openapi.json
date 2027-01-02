@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "M1-08 adaptador HTTP de descubrimiento PostgreSQL",
+    "title": "M1-08 adaptador HTTP de descubrimiento PostgreSQL y MySQL",
     "version": "1.0.0",
     "description": "Adaptador del servicio Java existente con revisión esperada, sesión/CSRF y permiso m1.discovery.execute sobre SOURCE. Solo metadatos. Primera catalogación; repetir alcance ya registrado devuelve409 sin sobrescribir historia. data.request_id identifica la operación Java, no es un recibo consultable; meta.request_id es correlación HTTP."
   },
@@ -305,7 +305,306 @@
               }
             }
           }
+        },
+        "description": "M1-11: un nuevo descubrimiento reconcilia con el catálogo vigente sin duplicar: conserva los IDs de activos y campos, las descripciones y los sinónimos; solo un cambio técnico crea versión; los activos del alcance que ya no aparecen pasan a missing."
+      }
+    },
+    "/projects/{project_id}/sources/{source_id}/mysql-discoveries": {
+      "parameters": [
+        {
+          "name": "project_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
+        },
+        {
+          "name": "source_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          }
         }
+      ],
+      "post": {
+        "operationId": "discoverMysqlMetadata",
+        "x-required-permission": "m1.discovery.execute",
+        "security": [
+          {
+            "session": [],
+            "csrf": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "JSON exacto hasta 16 KiB con solo expected_revision. El alcance es la base configurada en la fuente MySQL; solo se catalogan las tablas que la cuenta puede ver.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverMysql"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Metadatos creados",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problema seguro",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "description": "Correlación HTTP del servidor"
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "M1-11: un nuevo descubrimiento reconcilia con el catálogo vigente sin duplicar: conserva los IDs de activos y campos, las descripciones y los sinónimos; solo un cambio técnico crea versión; los activos del alcance que ya no aparecen pasan a missing."
       }
     }
   },
@@ -376,6 +675,14 @@
           "constraint_count": {
             "type": "integer",
             "minimum": 0
+          },
+          "outcome": {
+            "description": "M1-11: CREATED (alta), CHANGED (versión nueva con IDs conservados) o UNCHANGED (sin versión nueva).",
+            "enum": [
+              "CREATED",
+              "CHANGED",
+              "UNCHANGED"
+            ]
           }
         },
         "required": [
@@ -384,7 +691,8 @@
           "namespace",
           "name",
           "column_count",
-          "constraint_count"
+          "constraint_count",
+          "outcome"
         ]
       },
       "Discovery": {
@@ -410,11 +718,23 @@
             "type": "string",
             "format": "date-time"
           },
+          "execution_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
           "tables": {
             "type": "array",
             "maxItems": 50,
             "items": {
               "$ref": "#/components/schemas/Table"
+            }
+          },
+          "missing_tables": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/MissingTable"
             }
           }
         },
@@ -423,7 +743,9 @@
           "project_id",
           "source_id",
           "completed_at",
-          "tables"
+          "tables",
+          "execution_id",
+          "missing_tables"
         ]
       },
       "Meta": {
@@ -521,6 +843,50 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "DiscoverMysql": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "M1-09: descubre la base configurada en la fuente MySQL; no admite esquemas.",
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9223372036854775807
+          }
+        },
+        "required": [
+          "expected_revision"
+        ]
+      },
+      "MissingTable": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "M1-11: activo catalogado del alcance que el origen ya no devuelve; queda en estado missing con versión nueva, sin borrarse.",
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "metadata_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "metadata_version_id",
+          "namespace",
+          "name"
         ]
       }
     }

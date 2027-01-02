@@ -89,7 +89,8 @@ class CsvHttpPostgresTests {
             assertEquals(a.get("asset_id"),data(again).get("asset_id"));assertEquals(a.get("metadata_version_id"),data(again).get("metadata_version_id"));
             assertEquals(1,count(f,"catalogo.activo"));assertEquals(1,count(f,"versionado.version_recurso"));assertEquals(2,count(f,"catalogo.ejecucion_descubrimiento"));
             var detail=b.get("/api/v1/projects/"+f.project()+"/assets/"+a.get("asset_id"));assertEquals(200,detail.statusCode());assertFalse(detail.body().contains("NO_EXPONER_CELDA"));
-            var fields=b.get("/api/v1/projects/"+f.project()+"/assets/"+a.get("asset_id")+"/fields?metadata_version_id="+a.get("metadata_version_id"));assertEquals(200,fields.statusCode());assertTrue(fields.body().contains("integer"));
+            assertEquals("csv",data(detail).get("source_type"));assertEquals("inferred",data(detail).get("structure_origin"));
+            var fields=b.get("/api/v1/projects/"+f.project()+"/assets/"+a.get("asset_id")+"/fields?metadata_version_id="+a.get("metadata_version_id"));assertEquals(200,fields.statusCode());assertTrue(fields.body().contains("integer"));assertTrue(fields.body().contains("\"keys\":null"));
             String history=jdbc.sql("SELECT state_payload::text FROM versionado.version_recurso WHERE project_id=:project").param("project",f.project()).query(String.class).single();assertFalse(history.contains("NO_EXPONER_CELDA"));
             String audit=jdbc.sql("SELECT string_agg(safe_details::text,',') FROM auditoria.evento WHERE project_id=:project").param("project",f.project()).query(String.class).single();assertFalse(audit.contains("NO_EXPONER_CELDA"));
             assertEquals(403,b.get(files(f)+"/"+UUID.randomUUID()).statusCode());

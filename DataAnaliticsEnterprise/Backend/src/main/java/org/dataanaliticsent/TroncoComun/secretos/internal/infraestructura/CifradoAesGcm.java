@@ -35,7 +35,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
         } catch(RuntimeException e) { throw new IllegalStateException("Configuracion de claves TC11 invalida"); }
     }
     private static SecretosException unavailable(){return new SecretosException(SecretosException.Codigo.CIFRADO_NO_DISPONIBLE);}
-    public Cifrado cifrar(Vinculo v,CredencialPostgres material) {
+    public Cifrado cifrar(Vinculo v,CredencialConexion material) {
         SecretKeySpec key=keys.get(active);if(key==null)throw unavailable();
         byte[] plain=serializar(material);
         try {
@@ -46,7 +46,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
         } catch(GeneralSecurityException e) { throw unavailable(); }
         finally {Arrays.fill(plain,(byte)0);}
     }
-    public CredencialPostgres abrir(Vinculo v,Cifrado encrypted) {
+    public CredencialConexion abrir(Vinculo v,Cifrado encrypted) {
         if(encrypted==null)throw unavailable();
         SecretKeySpec key=keys.get(encrypted.keyId());if(key==null)throw unavailable();
         byte[] plain=null;
@@ -62,6 +62,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
         try {
             var stream=new ByteArrayOutputStream();
             try(var out=new DataOutputStream(stream)) {
+                // Etiqueta fija de formato: cambiarla impediría abrir las credenciales ya cifradas.
                 out.writeUTF("tic-secret-postgres-v1");out.writeUTF(v.id().toString());out.writeUTF(v.project().toString());
                 out.writeUTF(v.source().toString());out.writeLong(v.revision());out.writeUTF(key);
                 out.writeUTF(v.destino().host());out.writeInt(v.destino().port());out.writeUTF(v.destino().database());out.writeUTF(v.destino().sslmode());
@@ -69,7 +70,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
             return stream.toByteArray();
         } catch(IOException e){throw unavailable();}
     }
-    private static byte[] serializar(CredencialPostgres material) {
+    private static byte[] serializar(CredencialConexion material) {
         char[] user=material.usuario(),password=material.clave();
         try {
             ByteBuffer buffer=ByteBuffer.allocate(8+2*(user.length+password.length));
@@ -78,7 +79,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
             return buffer.array();
         } finally {Arrays.fill(user,'\0');Arrays.fill(password,'\0');}
     }
-    private static CredencialPostgres deserializar(byte[] plain) {
+    private static CredencialConexion deserializar(byte[] plain) {
         ByteBuffer buffer=ByteBuffer.wrap(plain);
         if(buffer.remaining()<8)throw unavailable();
         int u=buffer.getInt(),p=buffer.getInt();
@@ -86,7 +87,7 @@ public final class CifradoAesGcm implements CifradorSecretos {
         char[] user=new char[u],password=new char[p];
         try {
             for(int i=0;i<u;i++)user[i]=buffer.getChar();for(int i=0;i<p;i++)password[i]=buffer.getChar();
-            return new CredencialPostgres(user,password);
+            return new CredencialConexion(user,password);
         } finally {Arrays.fill(user,'\0');Arrays.fill(password,'\0');}
     }
     @Override public String toString(){return "CifradoAesGcm[protegido]";}

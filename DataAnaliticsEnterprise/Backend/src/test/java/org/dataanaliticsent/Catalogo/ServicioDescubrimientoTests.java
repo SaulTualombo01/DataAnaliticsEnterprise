@@ -36,10 +36,16 @@ class ServicioDescubrimientoTests {
         fuente=new FuenteDatos(source,project,"Origen",FuenteDatos.Tipo.POSTGRESQL,FuenteDatos.Estado.ENABLED,
                 Map.of("host","localhost","port","5432","database","origen"),"fixture",actor,now,now,0);
         when(datos.buscarFuente(project,source)).thenReturn(Optional.of(fuente));
+        when(publicador.publicar(any(),any(),any(),any(),any(),any())).thenAnswer(inv->{
+            List<EstadoCatalogo> estados=inv.getArgument(3);
+            return new ResultadoPublicacion(UUID.randomUUID(),estados.stream().map(e->new DescubrimientoPostgresApi.TablaRegistrada(
+                    e.activo().id(),e.activo().metadataVersionId(),e.activo().originNamespace(),e.activo().originObjectPath(),
+                    e.campos().size(),e.restricciones().size())).toList(),List.of());
+        });
         api=servicio(publicador);
     }
     private DescubrimientoPostgresApi servicio(PublicadorDescubrimiento publisher) {
-        return new ServicioDescubrimientoPostgres(identidad,autorizacion,datos,extractor,publisher,
+        return new ServicioDescubrimientoMetadatos(identidad,autorizacion,datos,extractor,mock(ExtractorMysql.class),publisher,
                 Clock.fixed(now,ZoneOffset.UTC),new LimitesDescubrimiento());
     }
     private DescubrimientoPostgresApi.Solicitud solicitud() {

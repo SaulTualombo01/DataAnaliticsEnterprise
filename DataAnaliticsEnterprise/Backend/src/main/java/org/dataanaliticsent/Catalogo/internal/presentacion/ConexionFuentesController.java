@@ -5,7 +5,7 @@ import java.util.*;
 import jakarta.servlet.http.*;
 import org.dataanaliticsent.Catalogo.*;
 import org.dataanaliticsent.TroncoComun.errores.ProblemasHttp;
-import org.dataanaliticsent.TroncoComun.secretos.CredencialPostgres;
+import org.dataanaliticsent.TroncoComun.secretos.CredencialConexion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.*;
@@ -42,7 +42,7 @@ public class ConexionFuentesController {
         if(!req.isSecure()&&!(local&&Set.of("127.0.0.1","::1","0:0:0:0:0:0:0:1").contains(req.getRemoteAddr())))throw new ConexionFuenteException(ConexionFuenteException.Codigo.INSECURE_TRANSPORT);
         var n=body(req,Set.of("expected_revision","expected_credential_revision","username","password","reason"));ParametrosCatalogo.query(req,Set.of());
         char[] u=text(n,"username").toCharArray(),p=text(n,"password").toCharArray();
-        try(var material=new CredencialPostgres(u,p)){
+        try(var material=new CredencialConexion(u,p)){
             Long expected=n.get("expected_credential_revision").isNull()?null:revision(n,"expected_credential_revision");
             result(api.guardar(id(project_id,"project_id"),id(source_id,"source_id"),revision(n,"expected_revision"),expected,material,text(n,"reason")),req,res);
         }finally{Arrays.fill(u,'\0');Arrays.fill(p,'\0');}

@@ -8,7 +8,7 @@ public class ProveedorFuentesSecretosCatalogo implements ProveedorFuentesSecreto
     private final RepositorioCatalogo repo;
     public ProveedorFuentesSecretosCatalogo(RepositorioCatalogo repo){this.repo=repo;}
     public Optional<Fuente> consultar(UUID project,UUID source){
-        return repo.buscarFuente(project,source).filter(f->f.type()==FuenteDatos.Tipo.POSTGRESQL).map(f->new Fuente(f.projectId(),f.id(),
-            DestinoFuentePostgres.destino(f),f.status()==FuenteDatos.Estado.ENABLED,f.status()==FuenteDatos.Estado.RETIRED));
+        return repo.buscarFuente(project,source).filter(f->f.type()==FuenteDatos.Tipo.POSTGRESQL||f.type()==FuenteDatos.Tipo.MYSQL).map(f->new Fuente(f.projectId(),f.id(),
+            DestinoFuenteConexion.destino(f),f.status()==FuenteDatos.Estado.ENABLED,f.status()==FuenteDatos.Estado.RETIRED));
     }
 }

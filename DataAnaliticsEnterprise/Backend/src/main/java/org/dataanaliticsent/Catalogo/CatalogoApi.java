@@ -22,8 +22,16 @@ public interface CatalogoApi {
 
     Optional<PaginaCampos> consultarCamposVersion(UUID proyectoId, UUID activoId, UUID versionId, int page, int pageSize);
     record PaginaCampos(UUID organizationId, UUID projectId, UUID assetId, UUID metadataVersionId,
-            int page, int pageSize, List<CampoCatalogo> fields, boolean hasNext) {
+            int page, int pageSize, List<CampoCatalogo> fields, boolean hasNext, ClavesVersion keys) {
         public PaginaCampos { fields = List.copyOf(fields); }
+    }
+
+    /**
+     * Claves de la versión consultada. determined=false significa que la estructura no permite conocerlas
+     * (inferida de un archivo o versión anterior a su registro); no equivale a "sin claves".
+     */
+    record ClavesVersion(boolean determined, List<RestriccionCatalogo> constraints) {
+        public ClavesVersion { constraints = List.copyOf(constraints); }
     }
 
     enum TipoRestriccion { PK, UNIQUE, FK }
@@ -36,6 +44,7 @@ public interface CatalogoApi {
         public RestriccionCatalogo { members = List.copyOf(members); }
     }
 
+    enum TipoFuente { POSTGRESQL, MYSQL, CSV, JSON, REST }
     enum TipoActivo { TABLE, CSV_DATASET, JSON_COLLECTION, API_COLLECTION }
     enum OrigenEstructura { DECLARED, INFERRED }
     enum EstadoActivo { ACTIVE, MISSING, RETIRED }
@@ -66,7 +75,8 @@ public interface CatalogoApi {
             String originNamespace, String originObjectPath, EstadoActivo status,
             OrigenEstructura structureOrigin, String businessDescription, List<String> synonyms,
             UUID metadataVersionId, Instant lastDiscoveryAt, Instant updatedAt, long revision,
-            UUID organizationId, List<String> tags) {
+            UUID organizationId, List<String> tags, TipoFuente sourceType,
+            long metadataVersionNumber, Instant metadataVersionCreatedAt) {
         public DetalleActivo { synonyms = List.copyOf(synonyms); tags = List.copyOf(tags); }
     }
 
