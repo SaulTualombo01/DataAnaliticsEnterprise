@@ -31,8 +31,11 @@ incorpora estos formularios: esta entrega se integra únicamente en modulo1_cata
 - Consultar el estado del acceso PostgreSQL, ingresar/reemplazar material completo,
   deshabilitarlo y retirarlo mediante TC-11. No se recupera material anterior.
 - Probar PostgreSQL y distinguir éxito, rechazo de credenciales, indisponibilidad y timeout.
-- Descubrir CSV y PostgreSQL y abrir los activos devueltos en el diccionario real.
-  El lector CSV muestra el tipo lógico inferido en lugar de csv:text.
+- Registrar y descubrir JSON (M1-10) indicando la ruta de la colección, validada al
+  escribir; los errores explican qué estructura no se admite. Véase [Json.md](Json.md).
+- Descubrir CSV, JSON, PostgreSQL y MySQL y abrir los activos devueltos en el diccionario real.
+  El lector CSV muestra el tipo lógico inferido en lugar de csv:text. En JSON muestra
+  el tipo lógico, y el detalle observado en arreglos y campos mixtos.
 - Mantener el acceso manual por identificador a activos ya conocidos.
 
 Solo se muestran acciones concedidas para el proyecto/fuente. SOURCE no asciende

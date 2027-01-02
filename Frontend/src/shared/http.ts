@@ -48,7 +48,7 @@ export function createHttpGateway(fetcher: typeof fetch = fetch): Gateway {
     sources:createSourcesClient({
       get:(path,signal)=>request(path,{signal}),
       async write(method,path,body,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method,signal,headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)},75000);},
-      async upload(path,file,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method:'POST',signal,headers:{...headers,'Content-Type':'text/csv; charset=utf-8'},body:file},75000);},
+      async upload(path,file,contentType,signal){const headers=await csrf();if(signal?.aborted)throw new DOMException('Aborted','AbortError');return request(path,{method:'POST',signal,headers:{...headers,'Content-Type':contentType},body:file},75000);},
     }),
     platform: createPlatformClient({
       get: (path, signal) => request(path,{signal}),

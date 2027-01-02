@@ -52,7 +52,7 @@ public class FuentesController {
     @PostMapping public void crear(@PathVariable String project_id,HttpServletRequest req,HttpServletResponse res) throws IOException {
         var body=body(req,Set.of("name","type","configuration","reason"));
         ParametrosCatalogo.query(req,Set.of());
-        String type=text(body,"type");if(!Set.of("postgresql","csv").contains(type))throw new FuentesException(FuentesException.Tipo.INVALIDA);
+        String type=text(body,"type");if(!Set.of("postgresql","mysql","csv","json").contains(type))throw new FuentesException(FuentesException.Tipo.INVALIDA);
         var r=api.registrar(new FuentesApi.Alta(id(project_id,"project_id"),text(body,"name"),FuentesApi.Tipo.valueOf(type.toUpperCase(Locale.ROOT)),config(body),text(body,"reason")));
         res.setStatus(201);res.setHeader("Location","/api/v1/projects/"+r.projectId()+"/sources/"+r.id());recibo(r,req,res);
     }

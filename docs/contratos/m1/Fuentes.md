@@ -1,6 +1,7 @@
-# M1-05 — Gestión de fuentes PostgreSQL y CSV
+# M1-05 — Gestión de fuentes PostgreSQL, MySQL, CSV y JSON
 
-Base técnica implementada 1.2.0, 21 de noviembre de 2026. M1-07 agrega CSV.
+Contrato 1.3.0, 2 de enero de 2027. Base técnica 1.2.0 del 21 de noviembre de 2026;
+M1-07 agregó CSV, M1-09 MySQL y M1-10 JSON.
 M1-06 añade sslmode opcional;
 el valor omitido conserva verify-full y las solicitudes anteriores siguen siendo válidas. Contratos adyacentes:
 fuentes.openapi.json, fuentes.schema.json y fuentes.examples.json.
@@ -49,9 +50,11 @@ Alta de ejemplo, sin conectarse al origen:
 }
 ```
 
-El alta admite PostgreSQL y CSV. CSV requiere carga previa mediante [Csv.md](Csv.md)
+El alta admite PostgreSQL, MySQL, CSV y JSON. CSV requiere carga previa mediante [Csv.md](Csv.md)
 y configuración exacta file_ref/encoding/delimiter del mismo proyecto.
-MySQL, JSON y REST conservan su planificación posterior. Los DTO de
+JSON requiere carga previa mediante [Json.md](Json.md) y configuración exacta
+file_ref/records_pointer, igual a la del archivo cargado. MySQL usa la configuración
+de PostgreSQL ([ConexionMysql.md](ConexionMysql.md)). REST conserva su planificación posterior. Los DTO de
 lectura admiten los tipos del modelo existente para futuras incorporaciones.
 
 PUT requiere name, configuration, expected_revision y reason; reemplaza nombre

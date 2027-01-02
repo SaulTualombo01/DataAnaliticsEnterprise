@@ -9,7 +9,7 @@ public interface RepositorioCatalogo {
     void registrarFuente(FuenteDatos fuente);
     Optional<FuenteDatos> buscarFuente(UUID projectId, UUID sourceId);
     void registrarActivo(EstadoCatalogo estado, UUID actorId, UUID requestId);
-    void registrarDescubrimiento(FuenteDatos esperada, List<String> schemas, List<EstadoCatalogo> estados,
+    ResultadoPublicacion registrarDescubrimiento(FuenteDatos esperada, List<String> schemas, List<EstadoCatalogo> estados,
             UUID actorId, UUID requestId, java.time.Instant instante);
     List<RestriccionDatos> listarRestricciones(UUID projectId, UUID assetId);
     Optional<ActivoDatos> buscarActivo(UUID projectId, UUID assetId);

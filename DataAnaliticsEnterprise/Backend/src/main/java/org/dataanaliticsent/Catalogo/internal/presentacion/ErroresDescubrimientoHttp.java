@@ -10,7 +10,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.*;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes=DescubrimientoPostgresController.class)
+@RestControllerAdvice(assignableTypes=DescubrimientoMetadatosController.class)
 public class ErroresDescubrimientoHttp extends ErroresConexionFuentesHttp {
     private final ProblemasHttp salida;
     public ErroresDescubrimientoHttp(ProblemasHttp salida){super(salida);this.salida=salida;}

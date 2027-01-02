@@ -36,7 +36,7 @@ public class ServicioSecretos implements SecretosApi {
         if(!p.equals(f.projectId())||!s.equals(f.sourceId())||(conectar&&(!f.habilitada()||f.retirada())))throw error(NO_DISPONIBLE);
         return f;
     }
-    private void transporte(DestinoPostgres d){
+    private void transporte(DestinoConexion d){
         if(d==null)throw error(INVALIDO);
         if(d.sslmode().equals("verify-full"))return;
         if(localInseguro&&d.sslmode().equals("disable")&&Set.of("localhost","127.0.0.1").contains(d.host()))return;
@@ -49,14 +49,14 @@ public class ServicioSecretos implements SecretosApi {
         if(expected<1)throw error(INVALIDO);
         if(e.referencia().revision()!=expected)throw error(CONFLICTO);
     }
-    private static CifradorSecretos.Vinculo vinculo(Referencia r,DestinoPostgres d,long rev){
+    private static CifradorSecretos.Vinculo vinculo(Referencia r,DestinoConexion d,long rev){
         return new CifradorSecretos.Vinculo(r.id(),r.projectId(),r.sourceId(),rev,d);
     }
     private void auditar(UUID actor,Referencia ref,String action){
         datos(()->{repo.auditar(actor,ref,action,correlacion.actual());return null;});
     }
     @Override @Transactional
-    public Referencia registrar(UUID p,UUID s,DestinoPostgres d,CredencialPostgres material,String reason){
+    public Referencia registrar(UUID p,UUID s,DestinoConexion d,CredencialConexion material,String reason){
         if(material==null)throw error(INVALIDO);
         try(material){
             UUID actor=identidad.usuarioId();var f=fuente(actor,p,s,"m1.sources.credentials.write",false);motivo(reason);transporte(d);
@@ -72,7 +72,7 @@ public class ServicioSecretos implements SecretosApi {
         fuente(identidad.usuarioId(),p,s,"m1.sources.read",false);return entrada(p,s,ref,false).referencia();
     }
     @Override @Transactional
-    public Referencia reemplazar(UUID p,UUID s,UUID ref,long expected,DestinoPostgres d,CredencialPostgres material,String reason){
+    public Referencia reemplazar(UUID p,UUID s,UUID ref,long expected,DestinoConexion d,CredencialConexion material,String reason){
         if(material==null)throw error(INVALIDO);
         try(material){
             UUID actor=identidad.usuarioId();var f=fuente(actor,p,s,"m1.sources.credentials.write",false);motivo(reason);transporte(d);
@@ -108,14 +108,14 @@ public class ServicioSecretos implements SecretosApi {
         fuente(identidad.usuarioId(),p,s,"m1.sources.credentials.write",false);
         return cambiar(p,s,ref,expected,reason,entrada(p,s,ref,true).referencia().status(),true);
     }
-    private void comprobarUso(UUID actor,Entrada e,DestinoPostgres d,String permission){
+    private void comprobarUso(UUID actor,Entrada e,DestinoConexion d,String permission){
         var r=e.referencia();var f=fuente(actor,r.projectId(),r.sourceId(),permission,true);
         var now=entrada(r.projectId(),r.sourceId(),r.id(),false).referencia();
         if(now.status()!=Estado.ACTIVE||now.revision()!=r.revision()||!e.destino().equals(d)||!f.destino().equals(d))throw error(NO_DISPONIBLE);
         transporte(d);
     }
     @Override @Transactional(propagation=Propagation.NOT_SUPPORTED)
-    public <T>T usarPostgres(UUID p,UUID s,UUID ref,DestinoPostgres d,Uso uso,Function<CredencialPostgres,T> conector){
+    public <T>T usarConexion(UUID p,UUID s,UUID ref,DestinoConexion d,Uso uso,Function<CredencialConexion,T> conector){
         if(uso==null||conector==null)throw error(INVALIDO);
         String permission=switch(uso){case PROBAR_CONEXION->"m1.sources.connection.test";case DESCUBRIR_METADATOS->"m1.discovery.execute";};
         UUID actor=identidad.usuarioId();fuente(actor,p,s,permission,true);

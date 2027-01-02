@@ -18,7 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.dataanaliticsent.TroncoComun.secretos.*;
 import org.dataanaliticsent.TroncoComun.secretos.internal.dominio.CifradorSecretos;
-import org.dataanaliticsent.Catalogo.internal.infraestructura.AccesoPostgresProtegido;
+import org.dataanaliticsent.Catalogo.internal.infraestructura.AccesoFuentesProtegido;
 import org.dataanaliticsent.Catalogo.internal.dominio.*;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -38,7 +38,7 @@ class ConexionFuentesHttpPostgresTests {
     @Autowired UserDetailsService usuarios;
     @Autowired DescubrimientoPostgresApi discovery;
     @Autowired RepositorioCatalogo repo;
-    @Autowired AccesoPostgresProtegido acceso;
+    @Autowired AccesoFuentesProtegido acceso;
     @MockitoSpyBean CifradorSecretos cifrador;
     @AfterEach void resetear(){SecurityContextHolder.clearContext();reset(cifrador);}
     @AfterAll static void evidencia()throws Exception{

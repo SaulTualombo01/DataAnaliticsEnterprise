@@ -164,12 +164,19 @@ class FuentesHttpPostgresTests {
                 var value=new LinkedHashMap<String,Object>(Map.of("name","Inválida","type","postgresql","configuration",CONFIG,"reason","Prueba"));value.put(extra,"NO_GUARDAR_ESTE_SECRETO");
                 assertEquals(422,write(b,"POST",ruta(f),json.writeValueAsString(value)).statusCode());
             }
-            for(String type:List.of("mysql","csv","json","rest","POSTGRESQL"))assertEquals(422,write(b,"POST",ruta(f),alta("Tipo").replace("postgresql",type)).statusCode());
+            for(String type:List.of("csv","json","rest","POSTGRESQL"))assertEquals(422,write(b,"POST",ruta(f),alta("Tipo").replace("postgresql",type)).statusCode());
             for(String raw:List.of("{}","null","[]","{invalido"))assertEquals(422,write(b,"POST",ruta(f),raw).statusCode());
             var bad=new HashMap<>(CONFIG);bad.put("password","NO_GUARDAR_ESTE_SECRETO");
             assertEquals(422,write(b,"POST",ruta(f),json.writeValueAsString(Map.of("name","No","type","postgresql","configuration",bad,"reason","Prueba"))).statusCode());
             assertEquals(0,count(f));assertEquals(0,events(f,"m1.sources.create"));
             UUID id=crear(b,f,"Revisión");assertEquals(422,write(b,"PUT",ruta(f)+"/"+id,json.writeValueAsString(Map.of("name","No","configuration",CONFIG,"reason","Sin revisión"))).statusCode());
+        }
+    }
+    @Test void registraMysqlPorHttpYSuDescubrimientoLlegaAlCasoDeUso()throws Exception{
+        F f=fixture("GESTOR_CATALOGO");try(var b=sesion(f)){
+            var r=write(b,"POST",ruta(f),alta("Tienda").replace("postgresql","mysql").replace("5432","3306"));assertEquals(201,r.statusCode(),r.body());
+            var id=UUID.fromString((String)data(r).get("id"));assertEquals("mysql",data(b.get(ruta(f)+"/"+id)).get("type"));
+            assertEquals(422,write(b,"POST",ruta(f)+"/"+id+"/mysql-discoveries","{\"expected_revision\":0}").statusCode());
         }
     }
     @Test void validaDestinoSinConectarseNiAceptarUrlsOCamposLibres()throws Exception{
