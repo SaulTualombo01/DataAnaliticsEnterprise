@@ -14,8 +14,26 @@ inyectar esta interfaz y usar sus DTO, sin acceder al repositorio o al dominio i
 | listarCampos(proyectoId, activoId) | m1.dictionary.read sobre ASSET | Lista de CampoCatalogo ordenada por posición/ID |
 | listarRestricciones(proyectoId, activoId) | m1.dictionary.read sobre ASSET | Claves declaradas y miembros ordenados; destino resuelto o referencia explícita |
 | consultarCamposVersion(proyectoId, activoId, versionId, page, pageSize) | m1.dictionary.read; además m1.metadata.history.read si la versión no es actual | Optional de PaginaCampos, con contexto real y campos de la versión solicitada |
+| existeActivo(proyectoId, activoId) | Ninguno de M1 (servidor a servidor) | boolean; solo pertenencia al proyecto |
+| consultarMetadatosTecnicos(proyectoId, activoId) | Ninguno de M1 (servidor a servidor) | Optional de MetadatosTecnicos; vacío si el activo no es del proyecto |
 
-La identidad procede de `IdentidadActualApi.usuarioId()`. Las firmas no aceptan
+### Consultas de servidor a servidor
+
+`existeActivo` y `consultarMetadatosTecnicos` sirven a M2, M3 y M4. No leen la identidad
+ni comprueban permisos: **el consumidor debe autorizar al usuario sobre el activo antes
+de llamarlas**, y no exponer la respuesta por HTTP sin esa comprobación. No sustituyen
+los permisos TC13 para leer contenido.
+
+`MetadatosTecnicos` contiene organización, proyecto, activo, fuente, versión vigente,
+nombre, estado y campos (ID, nombre, posición, tipo lógico, nulabilidad y estado). Excluye
+localizadores de origen, tipo nativo, descripciones, sinónimos, etiquetas y credenciales.
+
+- Los campos proceden de la versión inmutable `metadataVersionId`, la misma que valida
+  TC13, y van ordenados por posición.
+- Incluye activos MISSING/RETIRED y campos MISSING con su estado; el consumidor decide
+  si los acepta. Para una operación nueva debe exigir ACTIVE.
+
+Los demás métodos siguen estas reglas. La identidad procede de `IdentidadActualApi.usuarioId()`. Las firmas no aceptan
 un actor ni un rol. Autorización valida cuenta, contexto, asignación y pertenencia
 real del recurso antes de leer el repositorio. No existe un actor técnico universal.
 Cada llamada vuelve a evaluar los permisos vigentes. Un permiso de escritura no

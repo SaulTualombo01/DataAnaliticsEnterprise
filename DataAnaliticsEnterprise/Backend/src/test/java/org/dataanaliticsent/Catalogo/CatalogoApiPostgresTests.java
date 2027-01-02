@@ -64,6 +64,46 @@ class CatalogoApiPostgresTests {
         assertFalse(api.existeActivo(null, activo.id()));
     }
 
+    @Test void metadatosTecnicosSoloFiltranPorProyectoSinPermisoM1NiIdentidad() {
+        Fixture gestor = fixture("GESTOR_CATALOGO");
+        var registro = api.registrarActivo(alta(gestor, "clientes"));
+        Fixture otro = fixture("GESTOR_CATALOGO");
+        UUID organizacion = jdbc.sql("SELECT organization_id FROM contexto.proyecto WHERE id=:id")
+                .param("id", gestor.project()).query(UUID.class).single();
+        when(identidad.usuarioId()).thenThrow(new IdentidadNoVerificadaException());
+
+        var metadatos = api.consultarMetadatosTecnicos(gestor.project(), registro.id()).orElseThrow();
+        assertEquals(organizacion, metadatos.organizationId());
+        assertEquals(gestor.project(), metadatos.projectId());
+        assertEquals(registro.id(), metadatos.assetId());
+        assertEquals(gestor.source(), metadatos.sourceId());
+        assertEquals(registro.metadataVersionId(), metadatos.metadataVersionId());
+        assertEquals("clientes", metadatos.name());
+        assertEquals(EstadoActivo.ACTIVE, metadatos.status());
+        assertEquals(List.of("id", "nombre"), metadatos.fields().stream().map(CampoTecnico::name).toList());
+        assertEquals(List.of(TipoLogico.INTEGER, TipoLogico.STRING),
+                metadatos.fields().stream().map(CampoTecnico::logicalType).toList());
+        assertEquals(false, metadatos.fields().getFirst().nullable());
+        assertNull(metadatos.fields().getLast().nullable());
+        assertEquals(jdbc.sql("SELECT id FROM catalogo.campo WHERE asset_id=:id ORDER BY position")
+                .param("id", registro.id()).query(UUID.class).list(),
+                metadatos.fields().stream().map(CampoTecnico::id).toList());
+
+        assertTrue(api.consultarMetadatosTecnicos(otro.project(), registro.id()).isEmpty());
+        assertTrue(api.consultarMetadatosTecnicos(gestor.project(), UUID.randomUUID()).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "retired"})
+    void metadatosTecnicosInformanElEstadoDeActivosNoVigentes(String estado) {
+        Fixture f = fixture("GESTOR_CATALOGO");
+        var registro = api.registrarActivo(alta(f, "clientes"));
+        jdbc.sql("UPDATE catalogo.activo SET status=:status WHERE id=:id")
+                .param("status", estado).param("id", registro.id()).update();
+        assertEquals(EstadoActivo.valueOf(estado.toUpperCase(java.util.Locale.ROOT)),
+                api.consultarMetadatosTecnicos(f.project(), registro.id()).orElseThrow().status());
+    }
+
     @Test void identidadAusenteNoRegistraNiConsulta() {
         Fixture f = fixture("GESTOR_CATALOGO");
         when(identidad.usuarioId()).thenThrow(new IdentidadNoVerificadaException());

@@ -1,6 +1,7 @@
 package org.dataanaliticsent.Catalogo.internal.aplicacion;
 
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -85,6 +86,22 @@ public class ServicioCatalogo implements CatalogoApi {
     public boolean existeActivo(UUID proyectoId, UUID activoId) {
         if (proyectoId == null || activoId == null) return false;
         return datos.buscarActivo(proyectoId, activoId).isPresent();
+    }
+
+    @Override
+    public Optional<MetadatosTecnicos> consultarMetadatosTecnicos(UUID proyectoId, UUID activoId) {
+        if (proyectoId == null || activoId == null) return Optional.empty();
+        return datos.buscarActivo(proyectoId, activoId).map(a -> {
+            // Los campos salen de la versión inmutable: un redescubrimiento simultáneo no puede mezclarlos con otra versión.
+            var version = datos.consultarVersion(proyectoId, activoId, a.metadataVersionId())
+                    .orElseThrow(() -> new IllegalStateException("El activo no tiene una versión de metadatos legible"));
+            var campos = version.campos().stream()
+                    .sorted(Comparator.comparingInt(CampoDatos::position).thenComparing(CampoDatos::id))
+                    .map(c -> new CampoTecnico(c.id(), c.name(), c.position(), TipoLogico.valueOf(c.logicalType().name()),
+                            c.nullable(), EstadoCampo.valueOf(c.status().name()))).toList();
+            return new MetadatosTecnicos(datos.organizacionDelProyecto(proyectoId), a.projectId(), a.id(), a.sourceId(),
+                    a.metadataVersionId(), a.name(), EstadoActivo.valueOf(a.status().name()), campos);
+        });
     }
 
     @Override

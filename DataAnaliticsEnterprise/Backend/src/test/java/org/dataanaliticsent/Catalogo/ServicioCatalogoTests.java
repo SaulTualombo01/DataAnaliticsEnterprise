@@ -101,6 +101,34 @@ class ServicioCatalogoTests {
                 SolicitudAcceso.TipoRecurso.ASSET, asset));
     }
 
+    @Test void metadatosTecnicosSalenDeLaVersionVigenteSinIdentidadNiPermisoM1() {
+        UUID asset = UUID.randomUUID(), version = UUID.randomUUID(), organization = UUID.randomUUID();
+        var activo = new ActivoDatos(asset, project, source, "clientes", ActivoDatos.Tipo.TABLE, "public", "clientes",
+                ActivoDatos.Estado.MISSING, ActivoDatos.Origen.DECLARED, null, List.of(), version, now, now, 3);
+        var nombre = campo(asset, "nombre", 2, CampoDatos.TipoLogico.STRING, null, CampoDatos.Estado.MISSING);
+        var id = campo(asset, "id", 1, CampoDatos.TipoLogico.INTEGER, false, CampoDatos.Estado.ACTIVE);
+        when(datos.buscarActivo(project, asset)).thenReturn(Optional.of(activo));
+        when(datos.consultarVersion(project, asset, version))
+                .thenReturn(Optional.of(new EstadoCatalogo(activo, List.of(nombre, id))));
+        when(datos.organizacionDelProyecto(project)).thenReturn(organization);
+
+        assertEquals(new MetadatosTecnicos(organization, project, asset, source, version, "clientes", EstadoActivo.MISSING,
+                List.of(new CampoTecnico(id.id(), "id", 1, TipoLogico.INTEGER, false, EstadoCampo.ACTIVE),
+                        new CampoTecnico(nombre.id(), "nombre", 2, TipoLogico.STRING, null, EstadoCampo.MISSING))),
+                api.consultarMetadatosTecnicos(project, asset).orElseThrow());
+        verifyNoInteractions(identidad, autorizacion);
+        verify(datos, never()).listarCampos(any(), any());
+    }
+
+    @Test void metadatosTecnicosVaciosParaActivoAjenoONulo() {
+        UUID asset = UUID.randomUUID();
+        when(datos.buscarActivo(project, asset)).thenReturn(Optional.empty());
+        assertTrue(api.consultarMetadatosTecnicos(project, asset).isEmpty());
+        assertTrue(api.consultarMetadatosTecnicos(null, asset).isEmpty());
+        assertTrue(api.consultarMetadatosTecnicos(project, null).isEmpty());
+        verify(datos, never()).consultarVersion(any(), any(), any());
+    }
+
     @Test void conflictoDePersistenciaNoExponeSqlNiDatosPrivados() {
         doThrow(new DataIntegrityViolationException("SQL con dato privado"))
                 .when(datos).registrarActivo(any(), any(), any());
@@ -108,6 +136,12 @@ class ServicioCatalogoTests {
         assertFalse(error.getMessage().contains("SQL"));
         assertFalse(error.getMessage().contains("dato privado"));
         assertNull(error.getCause());
+    }
+
+    private CampoDatos campo(UUID asset, String name, int position, CampoDatos.TipoLogico tipo, Boolean nullable,
+            CampoDatos.Estado estado) {
+        return new CampoDatos(UUID.randomUUID(), project, asset, name, name, position, "nativo", tipo, nullable,
+                "descripción de negocio", List.of(), estado);
     }
 
     private FuenteDatos fuente(FuenteDatos.Estado estado) {

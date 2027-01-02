@@ -16,6 +16,13 @@ public interface CatalogoApi {
      * su propia autorización antes de usar la respuesta. No usar para decidir acceso a contenido: eso es TC13.
      */
     boolean existeActivo(UUID proyectoId, UUID activoId);
+    /**
+     * Metadatos técnicos vigentes para otros módulos, de servidor a servidor: no exige permiso M1 ni identidad.
+     * Cada consumidor DEBE autorizar al usuario sobre el activo antes de llamar y no exponer la respuesta sin hacerlo.
+     * Vacío si el activo no pertenece al proyecto. Incluye activos y campos no vigentes, con su estado.
+     * No contiene localizadores de origen, descripciones, credenciales ni contenido; leer contenido es TC13.
+     */
+    Optional<MetadatosTecnicos> consultarMetadatosTecnicos(UUID proyectoId, UUID activoId);
     List<CampoCatalogo> listarCampos(UUID proyectoId, UUID activoId);
 
     List<RestriccionCatalogo> listarRestricciones(UUID proyectoId, UUID activoId);
@@ -41,6 +48,15 @@ public interface CatalogoApi {
     enum EstadoActivo { ACTIVE, MISSING, RETIRED }
     enum TipoLogico { STRING, INTEGER, NUMBER, BOOLEAN, DATE, DATETIME, OBJECT, ARRAY, MIXED, UNKNOWN }
     enum EstadoCampo { ACTIVE, MISSING }
+
+    /** Los campos corresponden a metadataVersionId y van ordenados por posición. */
+    record MetadatosTecnicos(UUID organizationId, UUID projectId, UUID assetId, UUID sourceId,
+            UUID metadataVersionId, String name, EstadoActivo status, List<CampoTecnico> fields) {
+        public MetadatosTecnicos { fields = List.copyOf(fields); }
+    }
+
+    record CampoTecnico(UUID id, String name, int position, TipoLogico logicalType, Boolean nullable,
+            EstadoCampo status) { }
 
     /** Solo metadatos técnicos: no acepta actor, IDs nuevos, credenciales ni filas empresariales. */
     record AltaActivo(UUID projectId, UUID sourceId, String name, TipoActivo kind,
