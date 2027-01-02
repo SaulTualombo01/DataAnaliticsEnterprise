@@ -15,8 +15,9 @@ import tools.jackson.core.*;
 public class DescubrimientoMetadatosController {
     private final DescubrimientoPostgresApi api;private final DescubrimientoMysqlApi mysql;private final ProblemasHttp salida;
     public DescubrimientoMetadatosController(DescubrimientoPostgresApi api,DescubrimientoMysqlApi mysql,ProblemasHttp salida){this.api=api;this.mysql=mysql;this.salida=salida;}
-    record Tabla(UUID asset_id,UUID metadata_version_id,String namespace,String name,int column_count,int constraint_count){}
-    record Resultado(UUID request_id,UUID project_id,UUID source_id,Instant completed_at,List<Tabla> tables){}
+    record Tabla(UUID asset_id,UUID metadata_version_id,String namespace,String name,int column_count,int constraint_count,String outcome){}
+    record Ausente(UUID asset_id,UUID metadata_version_id,String namespace,String name){}
+    record Resultado(UUID request_id,UUID project_id,UUID source_id,Instant completed_at,UUID execution_id,List<Tabla> tables,List<Ausente> missing_tables){}
     private static final JsonMapper JSON=JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
     @PostMapping("/api/v1/projects/{project_id}/sources/{source_id}/postgres-discoveries")
     public void descubrir(@PathVariable String project_id,@PathVariable String source_id,HttpServletRequest req,HttpServletResponse res)throws IOException {
@@ -49,7 +50,8 @@ public class DescubrimientoMetadatosController {
         return bytes;
     }
     private void responder(HttpServletRequest req,HttpServletResponse res,DescubrimientoPostgresApi.Resultado r)throws IOException{
-        res.setStatus(201);salida.datos(req,res,new Resultado(r.requestId(),r.projectId(),r.sourceId(),r.completedAt(),r.tables().stream()
-            .map(t->new Tabla(t.assetId(),t.metadataVersionId(),t.namespace(),t.name(),t.columnCount(),t.constraintCount())).toList()));
+        res.setStatus(201);salida.datos(req,res,new Resultado(r.requestId(),r.projectId(),r.sourceId(),r.completedAt(),r.executionId(),r.tables().stream()
+            .map(t->new Tabla(t.assetId(),t.metadataVersionId(),t.namespace(),t.name(),t.columnCount(),t.constraintCount(),t.outcome().name())).toList(),
+            r.missingTables().stream().map(t->new Ausente(t.assetId(),t.metadataVersionId(),t.namespace(),t.name())).toList()));
     }
 }

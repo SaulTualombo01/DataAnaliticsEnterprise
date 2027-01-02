@@ -74,7 +74,6 @@ public class ServicioDescubrimientoMetadatos implements DescubrimientoPostgresAp
             if (ids.put(tabla.locator(),UUID.randomUUID()) != null) throw new IllegalArgumentException("Tabla repetida en metadatos");
         }
         List<EstadoCatalogo> estados = new ArrayList<>();
-        List<TablaRegistrada> recibos = new ArrayList<>();
         for (var tabla : tablas) {
             UUID asset = ids.get(tabla.locator()), version = UUID.randomUUID();
             var activo = new ActivoDatos(asset,fuente.projectId(),fuente.id(),tabla.locator().name(),ActivoDatos.Tipo.TABLE,
@@ -92,9 +91,9 @@ public class ServicioDescubrimientoMetadatos implements DescubrimientoPostgresAp
                         k.members().stream().map(m -> new RestriccionDatos.Miembro(m.position(),fieldIds.get(m.sourceFieldName()),m.targetFieldName())).toList());
             }).toList();
             estados.add(new EstadoCatalogo(activo,campos,restricciones));
-            recibos.add(new TablaRegistrada(asset,version,tabla.locator().namespace(),tabla.locator().name(),campos.size(),restricciones.size()));
         }
-        publicador.publicar(actor,fuente,schemas,List.copyOf(estados),requestId,ahora);
-        return new Resultado(requestId,fuente.projectId(),fuente.id(),ahora,recibos);
+        // La reconciliación con el catálogo vigente puede sustituir estos IDs por los ya catalogados.
+        var publicado=publicador.publicar(actor,fuente,schemas,List.copyOf(estados),requestId,ahora);
+        return new Resultado(requestId,fuente.projectId(),fuente.id(),ahora,publicado.tablas(),publicado.executionId(),publicado.ausentes());
     }
 }
