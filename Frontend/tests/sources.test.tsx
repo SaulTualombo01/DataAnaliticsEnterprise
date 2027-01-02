@@ -110,4 +110,40 @@ describe('operaciones visibles y formularios',()=>{
     render(<SourceExecution api={stub({csv})} source={{...source,type:'csv'}} permitted testAllowed={false} grants={grants('m1.assets.read','m1.dictionary.read')} expired={vi.fn()} openAsset={open}/>);
     await user.click(screen.getByRole('button',{name:'Descubrir metadatos'}));await screen.findByText(/los tipos no certifican/);await user.click(screen.getByRole('button',{name:'Abrir diccionario de Ventas'}));expect(open).toHaveBeenCalledWith(other);
   });
+  it('sube el JSON con su ruta de colección y su tipo de contenido',async()=>{
+    const file=new File(['{"pedidos":[{"id":1}]}'],'pedidos.json',{type:'application/json'}),receipt={id:sourceId,project_id:project,size_bytes:file.size,sha256:'0'.repeat(64),encoding:'utf-8',records_pointer:'/pedidos',field_count:1,sampled_records:1,sample_complete:true,created_at:at};
+    const fetcher=vi.fn<typeof fetch>().mockResolvedValueOnce(response({header_name:'X-CSRF-TOKEN',token:'synthetic'})).mockResolvedValueOnce(response(receipt));
+    expect(await createHttpGateway(fetcher).sources!.uploadJson(project,file,'/pedidos')).toEqual(receipt);
+    expect(fetcher.mock.calls[1][0]).toContain('/json-files?records_pointer=%2Fpedidos');expect(fetcher.mock.calls[1][1]).toMatchObject({method:'POST',body:file,headers:{'Content-Type':'application/json; charset=utf-8','X-CSRF-TOKEN':'synthetic'}});
+  });
+  it('la creación JSON valida la ruta al escribir y registra la referencia con su ruta',async()=>{
+    const user=userEvent.setup(),uploadJson=vi.fn().mockResolvedValue({id:sourceId,project_id:project,records_pointer:'/pedidos',field_count:7,sampled_records:2,sample_complete:true}),create=vi.fn().mockResolvedValue({id:sourceId}),done=vi.fn();
+    render(<CreateSource api={stub({uploadJson,create})} project={project} expired={vi.fn()} close={vi.fn()} done={done}/>);
+    await user.selectOptions(screen.getByLabelText('Tipo de fuente'),'json');await user.type(screen.getByLabelText('Nombre de la fuente'),'Pedidos');
+    const pointer=screen.getByLabelText(/Ruta de la colección/),load=screen.getByRole('button',{name:'Cargar archivo'}) as HTMLButtonElement;
+    await user.type(pointer,'pedidos');expect(screen.getByRole('alert').textContent).toMatch(/empieza con/);expect(load.disabled).toBe(true);
+    await user.clear(pointer);await user.type(pointer,'/pedidos');expect(screen.queryByRole('alert')).toBeNull();
+    await user.upload(screen.getByLabelText('Archivo JSON'),new File(['{"pedidos":[{"id":1}]}'],'pedidos.json',{type:'application/json'}));await user.click(load);await screen.findByText(/7 campos; 2 registros analizados/);
+    await user.type(screen.getByLabelText('Motivo del cambio'),'Catalogar');await user.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Registrar fuente'}));
+    await waitFor(()=>expect(done).toHaveBeenCalled());expect(uploadJson.mock.calls[0][2]).toBe('/pedidos');expect(create.mock.calls[0].slice(2,4)).toEqual(['json',{file_ref:sourceId,records_pointer:'/pedidos'}]);
+  });
+  it('un JSON no admitido explica el motivo sin registrar la fuente',async()=>{
+    const user=userEvent.setup(),uploadJson=vi.fn().mockRejectedValue(new ApiError(422,'JSON_RECORDS_UNSUPPORTED')),create=vi.fn();
+    render(<CreateSource api={stub({uploadJson,create})} project={project} expired={vi.fn()} close={vi.fn()} done={vi.fn()}/>);
+    await user.selectOptions(screen.getByLabelText('Tipo de fuente'),'json');await user.upload(screen.getByLabelText('Archivo JSON'),new File(['[1]'],'x.json',{type:'application/json'}));await user.click(screen.getByRole('button',{name:'Cargar archivo'}));
+    await screen.findByText(/arreglo de objetos o un solo objeto/);expect((within(screen.getByRole('dialog')).getByRole('button',{name:'Registrar fuente'}) as HTMLButtonElement).disabled).toBe(true);expect(create).not.toHaveBeenCalled();
+  });
+  it('descubrimiento JSON indica la muestra de registros y abre el activo',async()=>{
+    const user=userEvent.setup(),open=vi.fn(),json=vi.fn().mockResolvedValue({asset_id:other,metadata_version_id:other,field_count:7,sampled_records:1000,sample_complete:false,outcome:'created'});
+    render(<SourceExecution api={stub({json})} source={{...source,type:'json'}} permitted testAllowed grants={grants('m1.assets.read','m1.dictionary.read')} expired={vi.fn()} openAsset={open}/>);
+    expect(screen.queryByRole('button',{name:'Probar conexión'})).toBeNull();
+    await user.click(screen.getByRole('button',{name:'Descubrir metadatos'}));await screen.findByText(/no certifican los registros restantes/);await user.click(screen.getByRole('button',{name:'Abrir diccionario de Ventas'}));expect(open).toHaveBeenCalledWith(other);
+  });
+  it.each(['mysql','json'])('el detalle de una fuente %s ofrece el descubrimiento',async type=>{
+    const row={...source,type,configuration:type==='json'?{file_ref:other,records_pointer:''}:source.configuration};
+    const list=vi.fn().mockResolvedValue({data:[row],meta:{request_id:other,page_info:{page:1,page_size:25,returned_count:1,has_next:false}}});
+    render(<Sources api={stub({list,detail:vi.fn().mockResolvedValue(row),credentials:vi.fn().mockResolvedValue(credential)})} context={context} grants={grants('m1.sources.read','m1.discovery.execute')} expired={vi.fn()} openAsset={vi.fn()}/>);
+    await userEvent.setup().click(await screen.findByRole('button',{name:'Gestionar Ventas'}));expect(await screen.findByRole('button',{name:'Descubrir metadatos'})).toBeTruthy();
+    if(type==='json')expect(screen.getByText('Documento completo')).toBeTruthy();
+  });
 });

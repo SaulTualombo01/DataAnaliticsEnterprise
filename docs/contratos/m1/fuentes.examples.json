@@ -123,5 +123,17 @@
       },
       "reason": "Registrar origen autorizado"
     }
+  },
+  "create_json": {
+    "schema": "CreateSource",
+    "body": {
+      "name": "Pedidos JSON",
+      "type": "json",
+      "configuration": {
+        "file_ref": "22222222-2222-4222-8222-222222222222",
+        "records_pointer": "/pedidos"
+      },
+      "reason": "Registrar archivo de prueba"
+    }
   }
 }

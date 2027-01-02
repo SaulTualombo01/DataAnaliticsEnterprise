@@ -2,8 +2,8 @@
   "openapi": "3.1.1",
   "info": {
     "title": "M1-05 gestión de fuentes",
-    "version": "1.2.0",
-    "description": "Fuentes PostgreSQL, MySQL (M1-09) y CSV. MySQL usa la misma configuración de red que PostgreSQL y su propia lista de destinos del operador. CSV exige file_ref previamente cargado en el mismo proyecto. Operaciones CSV en csv.openapi.json y conexión PostgreSQL en conexion.openapi.json; sin pantallas nuevas."
+    "version": "1.3.0",
+    "description": "Fuentes PostgreSQL, MySQL (M1-09), CSV y JSON (M1-10). MySQL usa la misma configuración de red que PostgreSQL y su propia lista de destinos del operador. CSV y JSON exigen file_ref previamente cargado en el mismo proyecto. Operaciones de archivos en csv.openapi.json y json.openapi.json; conexión en conexion.openapi.json."
   },
   "servers": [
     {
@@ -1692,6 +1692,9 @@
           },
           {
             "$ref": "#/components/schemas/CsvConfiguration"
+          },
+          {
+            "$ref": "#/components/schemas/JsonConfiguration"
           }
         ]
       },
@@ -1707,7 +1710,9 @@
           "type": {
             "enum": [
               "postgresql",
-              "csv"
+              "mysql",
+              "csv",
+              "json"
             ]
           },
           "configuration": {
@@ -1730,7 +1735,10 @@
             "if": {
               "properties": {
                 "type": {
-                  "const": "postgresql"
+                  "enum": [
+                    "postgresql",
+                    "mysql"
+                  ]
                 }
               }
             },
@@ -1754,6 +1762,22 @@
               "properties": {
                 "configuration": {
                   "$ref": "#/components/schemas/CsvConfiguration"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "json"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "configuration": {
+                  "$ref": "#/components/schemas/JsonConfiguration"
                 }
               }
             }
@@ -2226,6 +2250,27 @@
           "file_ref",
           "encoding",
           "delimiter"
+        ]
+      },
+      "JsonConfiguration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "records_pointer": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(?:/(?:[^~/]|~[01])*)*$",
+            "description": "JSON Pointer RFC 6901 hacia la colección; cadena vacía es el documento completo. Solo recorre miembros de objetos."
+          }
+        },
+        "required": [
+          "file_ref",
+          "records_pointer"
         ]
       }
     },

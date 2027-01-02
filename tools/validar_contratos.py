@@ -132,6 +132,23 @@ def main():
             assert 'NO_EXPONER_CELDA' not in json.dumps(body)
             if response['schema']!='Problem':assert not set(body['data'])&{'records','rows','values','path','password','credential_ref'}
     print(f'M1-07: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas sin celdas.')
+    json_schema=json.loads((connection_folder/'json.schema.json').read_text(encoding='utf-8'))
+    Draft202012Validator.check_schema(json_schema)
+    validate(json.loads((connection_folder/'json.openapi.json').read_text(encoding='utf-8')))
+    samples=json.loads((connection_folder/'json.examples.json').read_text(encoding='utf-8'))
+    for sample in samples.values():
+        Draft202012Validator({**json_schema,'$ref':'#/$defs/'+sample['schema']},format_checker=FormatChecker()).validate(sample['body'])
+    evidence=ROOT/'DataAnaliticsEnterprise/target/contract-evidence/m110.json'
+    count=0
+    if evidence.exists():
+        responses=json.loads(evidence.read_text(encoding='utf-8'));count=len(responses)
+        for response in responses:
+            body=response['body']
+            Draft202012Validator({**json_schema,'$ref':'#/$defs/'+response['schema']},format_checker=FormatChecker()).validate(body)
+            assert response['request_id_header']==body.get('request_id',body.get('meta',{}).get('request_id'))
+            assert 'NO_EXPONER_CELDA' not in json.dumps(body)
+            if response['schema']!='Problem':assert not set(body['data'])&{'records','rows','values','path','password','credential_ref'}
+    print(f'M1-10: contratos y {len(samples)} ejemplos validos; {count} respuestas HTTP reales validadas sin valores.')
     discovery=json.loads((connection_folder/'postgres-discovery.schema.json').read_text(encoding='utf-8'))
     Draft202012Validator.check_schema(discovery)
     validate(json.loads((connection_folder/'postgres-discovery.openapi.json').read_text(encoding='utf-8')))
